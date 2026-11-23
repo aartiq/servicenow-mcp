@@ -436,6 +436,10 @@ const LEAN_CORE_TOOL_NAMES = new Set([
 const SEARCH_SYNONYMS: Record<string, string[]> = {
   ticket: ['incident', 'task', 'request'],
   remediation: ['vulnerability', 'remediation'],
+  blast: ['impact'],
+  radius: ['impact'],
+  depends: ['impact', 'relationship'],
+  how_many: ['count', 'aggregate'],
   vul: ['vulnerability'],
   vit: ['vulnerability'],
   'zero-day': ['threat', 'vulnerability'],
@@ -468,7 +472,7 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   file: ['attachment'],
   user: ['user'],
   users: ['user'],
-  count: ['count', 'aggregate'],
+  count: ['count', 'record_count', 'aggregate'],
   chart: ['visualize', 'chart'],
   graph: ['visualize', 'kg'],
   llm: ['provider', 'model'],
@@ -516,6 +520,7 @@ function searchTerms(query: string): string[] {
 /** Search the full catalog by keyword, returning ranked matches. */
 export function searchTools(query: string, limit = 25): Array<{ name: string; description: string; score: number }> {
   const terms = searchTerms(query);
+  const countIntent = /\b(count|how many|number of|total)\b/i.test(query);
   const scored = ALL_TOOLS.map((t) => {
     const name = t.name.toLowerCase();
     const parts = name.split('_');
@@ -527,6 +532,9 @@ export function searchTools(query: string, limit = 25): Array<{ name: string; de
       else if (name.includes(term)) score += 4;
       if (desc.includes(term)) score += 2;
     }
+    // Counting questions ("count incidents", "how many changes") want a counting tool, not one
+    // that merely mentions the table.
+    if (countIntent && /(^|_)(count|aggregate)(_|$)/.test(name)) score += 10;
     return { name: t.name, description: t.description || '', score };
   }).filter((t) => t.score > 0);
   scored.sort((x, y) => y.score - x.score || x.name.length - y.name.length);
