@@ -34,7 +34,8 @@
         },
         {
           "name": "SERVICENOW_BASIC_PASSWORD",
-          "description": "ServiceNow password (for basic auth)"
+          "description": "ServiceNow password (for basic auth)",
+          "isSecret": true
         },
         {
           "name": "SERVICENOW_OAUTH_CLIENT_ID",
@@ -42,7 +43,8 @@
         },
         {
           "name": "SERVICENOW_OAUTH_CLIENT_SECRET",
-          "description": "OAuth application client secret (for oauth auth)"
+          "description": "OAuth application client secret (for oauth auth)",
+          "isSecret": true
         },
         {
           "name": "WRITE_ENABLED",
