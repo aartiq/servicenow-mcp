@@ -62,12 +62,12 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'update_asset',
-      description: 'Update an IT asset record. **[Write]**',
+      description: 'Update fields on an IT asset record (alm_asset) by sys_id. Returns the updated record. Use track_asset_lifecycle to change the lifecycle stage, retire_asset to retire it and get_asset to read it first. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           sys_id: { type: 'string', description: 'Asset sys_id' },
-          fields: { type: 'object', description: 'Fields to update' },
+          fields: { type: 'object', description: 'Field values to set, for example { "assigned_to": "<user sys_id>", "location": "<location sys_id>" }' },
         },
         required: ['sys_id', 'fields'],
       },
@@ -123,13 +123,13 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'track_asset_lifecycle',
-      description: 'Track asset lifecycle events and stage transitions',
+      description: 'Move an asset (alm_asset) to a new lifecycle stage by setting its install status and substatus: in_stock, in_use, in_maintenance, retired, disposed, missing or in_transit, with optional work notes. Finds the asset by asset tag or sys_id. Returns the updated asset. Use retire_asset to retire with retirement details, update_asset for other fields and get_asset to check the current state. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           asset_id: { type: 'string', description: 'Asset tag or sys_id' },
-          new_stage: { type: 'string', description: 'Lifecycle stage: in_stock/in_use/in_maintenance/retired/disposed' },
-          notes: { type: 'string', description: 'Transition notes' },
+          new_stage: { type: 'string', description: 'Lifecycle stage: in_stock, in_use, in_maintenance, retired, disposed, missing or in_transit' },
+          notes: { type: 'string', description: 'Transition notes, added as a work note' },
         },
         required: ['asset_id', 'new_stage'],
       },

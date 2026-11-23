@@ -21,7 +21,7 @@ export function getNowAssistToolDefinitions() {
   return [
     {
       name: 'nlq_query',
-      description: 'Ask a natural language question and get structured ServiceNow data (ServiceNow NLQ API)',
+      description: 'Answer a plain-English question about ServiceNow data. ServiceNow Natural Language Query has no public REST API, so the question is answered with AI Search and the result includes a note saying so. Returns AI Search matches for the question. Use aggregate_report for counts and averages such as "how many P1 incidents were opened this week", query_records when you can write the filter, and ai_search when you want to choose the sources yourself. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -34,7 +34,7 @@ export function getNowAssistToolDefinitions() {
     },
     {
       name: 'ai_search',
-      description: 'Semantic AI-powered search across KB, catalog, incidents (ServiceNow AI Search)',
+      description: 'Semantic search across knowledge articles, catalog items and incidents with ServiceNow AI Search, optionally limited to some sources or one AI Search application. Returns ranked matches with their source. Use it for free-text questions when you don\'t know the table or the exact words. Use query_records to read a known table with a filter, search_knowledge for keyword search in the knowledge base, and natural_language_search only for a quick text match on incidents. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -33,12 +33,12 @@ export function getCmdbReconciliationToolDefinitions() {
     },
     {
       name: 'cmdb_find_orphans',
-      description: 'Find CIs with no relationships in cmdb_rel_ci',
+      description: 'Find CIs with no relationships: scans up to `limit` active CIs of a class and keeps those that are neither parent nor child in cmdb_rel_ci. Returns the scanned count, the orphan count and the orphan CIs with class, operational status and life cycle fields. Use cmdb_find_stale for CIs not updated recently, cmdb_find_duplicates for duplicates, and cmdb_health_dashboard for overall CMDB health. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          ci_class: { type: 'string', description: 'CI class table (default cmdb_ci)' },
-          limit: { type: 'number', description: 'Max orphan CIs to return (default 50)' },
+          ci_class: { type: 'string', description: 'CI class table to scan, for example cmdb_ci_server (default cmdb_ci)' },
+          limit: { type: 'number', description: 'How many active CIs to scan (default 50). Only scanned CIs are checked, so raise it for a fuller result.' },
         },
         required: [],
       },

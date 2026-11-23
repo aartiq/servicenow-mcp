@@ -45,7 +45,7 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'list_programs',
-      description: 'List SPM programs (pm_program).',
+      description: 'List Strategic Portfolio Management programs (pm_program), the groups of related projects, with an optional encoded query. Returns the programs and a count. Use list_portfolios for the level above, list_projects for projects, and list_demands for incoming requests. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

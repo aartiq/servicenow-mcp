@@ -58,12 +58,12 @@ export function getUpdateSetToolDefinitions() {
   return [
     {
       name: 'get_current_update_set',
-      description: 'Get the currently active Update Set for the session',
+      description: 'Show the update set your changes are being captured in right now, read from your current update set user preference. If no preference is set, it returns up to 5 in-progress update sets to choose from. Use switch_update_set or ensure_active_update_set to change it, list_update_sets to browse update sets, and get_changeset to look up a specific one. Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
     },
     {
       name: 'list_update_sets',
-      description: 'List Update Sets by state (in progress, complete, ignore)',
+      description: 'List update sets (sys_update_set) filtered by state (in progress, complete, ignore) and an optional encoded query. Returns sys_id, name, state, description, release and last update for each. Use get_current_update_set to see which update set your changes are captured in now, preview_update_set to see what one contains, and get_changeset to look one up by name. list_changesets returns the same records with fewer filters. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -112,12 +112,12 @@ export function getUpdateSetToolDefinitions() {
     },
     {
       name: 'preview_update_set',
-      description: 'Preview all changes contained in an Update Set',
+      description: 'List the changes inside an update set (sys_update_xml): each customer update\'s name, type, action and payload, plus the update set record and the change count. Use it to review an update set before completing or moving it. Use get_changeset for the update set record alone and export_update_set for the XML file. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          sys_id: { type: 'string', description: 'Update Set sys_id' },
-          limit: { type: 'number', description: 'Max records to list (default 100)' },
+          sys_id: { type: 'string', description: 'sys_id of the update set (see list_update_sets)' },
+          limit: { type: 'number', description: 'Max customer updates to list (default 100)' },
         },
         required: ['sys_id'],
       },

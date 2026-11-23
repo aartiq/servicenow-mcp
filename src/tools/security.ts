@@ -52,7 +52,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'list_security_incidents',
-      description: 'List security incidents with filters (severity, state, category)',
+      description: 'List Security Incident Response incidents (sn_si_incident) filtered by state, severity, category or an encoded query, with display values. Returns the incidents and a count. Use get_security_incident for one incident in detail, list_vulnerabilities for vulnerable items, and get_security_dashboard for totals. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -221,7 +221,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'scan_vulnerabilities',
-      description: 'Trigger a vulnerability scan for specified CIs or groups. **[Write]**',
+      description: 'Explains how vulnerability scans reach ServiceNow. It does not start a scan: Vulnerability Response imports results from a connected scanner (Qualys, Tenable, Rapid7 and others), so this returns NOT_SUPPORTED with that guidance. Start the scan in the scanner, then use list_vulnerabilities to review imported vulnerable items. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

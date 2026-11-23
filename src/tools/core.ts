@@ -37,7 +37,7 @@ export function getCoreToolDefinitions() {
   return [
     {
       name: 'query_records',
-      description: 'Query ServiceNow records with filtering, field selection, pagination, and sorting',
+      description: 'Read records from one ServiceNow table with an encoded query, chosen fields, sort order and a row limit (Table API). Returns the matching records and a count. This is the default way to read data when you know the table. Use get_record for one record by sys_id, aggregate_report or run_aggregate_query for counts and averages instead of listing rows, ai_search for free-text search across knowledge, catalog and incidents, and fluent_query when you prefer [field, operator, value] conditions to an encoded query string. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -163,7 +163,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'search_cmdb_ci',
-      description: 'Search for configuration items (CIs) in the CMDB',
+      description: 'Search configuration items in the base CMDB table (cmdb_ci) with an encoded query, for example sys_class_name=cmdb_ci_server^operational_status=1. Returns up to 100 CIs and a count. Use get_cmdb_ci for one CI in detail, list_relationships for its relationships and cmdb_impact_analysis for what depends on it. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -220,7 +220,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'list_active_events',
-      description: 'Monitor critical infrastructure events',
+      description: 'List Event Management events (em_event) with an optional encoded query, for example severity=1 for critical events. Returns the events and a count. Use list_event_log for the platform event log and get_record to read one event in full. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -248,11 +248,11 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'natural_language_search',
-      description: 'Search ServiceNow using plain English',
+      description: 'Find incidents whose short description or description contains the given text (a LIKE match on the incident table). Returns the matching incidents and a count. Despite the name it searches incidents only. Use ai_search to search knowledge, catalog and incidents semantically, and query_records to search any other table with an encoded query. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Plain English query' },
+          query: { type: 'string', description: 'Text to look for in incident short descriptions and descriptions, for example "email server down"' },
           limit: { type: 'number', description: 'Max results (default: 10)' },
         },
         required: ['query'],
@@ -320,7 +320,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'run_discovery_scan',
-      description: '[Write] Trigger a ServiceNow Discovery scan for network/infrastructure',
+      description: 'Start a Discovery run for an existing Discovery schedule by creating a discovery_status record, optionally on a named MID server. Returns the status record to track. Use list_discovery_schedules to find the schedule sys_id and list_mid_servers to pick a MID server. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

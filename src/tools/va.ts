@@ -18,13 +18,13 @@ export function getVaToolDefinitions() {
   return [
     {
       name: 'create_va_topic',
-      description: 'Create a new Virtual Agent conversation topic. **[Write]**',
+      description: 'Create a Virtual Agent topic record (sys_cs_topic) with a name, description, category and active flag. It creates the topic shell only; build the conversation flow in Virtual Agent Designer. Returns the new topic. Use list_va_topics_full to see existing topics and update_va_topic to change one. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Topic name (display name)' },
           description: { type: 'string', description: 'What this topic handles' },
-          category: { type: 'string', description: 'Topic category sys_id' },
+          category: { type: 'string', description: 'Topic category sys_id (see list_va_categories)' },
           active: { type: 'boolean', description: 'Activate immediately (default true)' },
           fulfillment_type: { type: 'string', description: 'Fulfillment type: "itsm_integration", "custom", "web_service"' },
         },
@@ -56,7 +56,7 @@ export function getVaToolDefinitions() {
     },
     {
       name: 'list_va_topics_full',
-      description: 'List all Virtual Agent topics with category and status details',
+      description: 'List Virtual Agent topics (sys_cs_topic) with category, active flag, description and fulfillment type, filtered by active state, category title or an encoded query. Use get_va_topic for one topic, get_virtual_agent_topics for a shorter list, and list_va_categories for categories. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

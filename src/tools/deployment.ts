@@ -17,8 +17,8 @@ export function getDeploymentToolDefinitions() {
   return [
     {
       name: 'find_artifact',
-      description: 'Search for platform artifacts by name, type, or scope (business rules, scripts, widgets, etc.)',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Artifact name or pattern' }, type: { type: 'string', description: 'Artifact type: business_rule, script_include, client_script, ui_policy, ui_action, widget, flow, sys_properties' }, scope: { type: 'string', description: 'Application scope name' }, limit: { type: 'number' } }, required: ['name'] },
+      description: 'Find platform configuration by name: business rules, script includes, client scripts, UI policies, UI actions, widgets, flows and system properties (name LIKE match, optional scope). Without a type it searches all application files (sys_metadata). Returns sys_id, name, class, scope, active and last update. Use find_script_references to search inside script bodies, and get_business_rule, get_script_include and similar tools to read one artifact. Read-only.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Artifact name or pattern' }, type: { type: 'string', description: 'Artifact type: business_rule, script_include, client_script, ui_policy, ui_action, widget, flow, sys_properties' }, scope: { type: 'string', description: 'Application scope name' }, limit: { type: 'number', description: 'Max results (default 25)' } }, required: ['name'] },
     },
     {
       name: 'validate_artifact',
@@ -52,13 +52,13 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'execute_background_script',
-      description: 'Execute a background script on the instance (server-side JavaScript). **[Scripting]**',
-      inputSchema: { type: 'object', properties: { script: { type: 'string', description: 'JavaScript code to execute' }, scope: { type: 'string', description: 'Application scope (default global)' } }, required: ['script'] },
+      description: 'Run server-side JavaScript as a background script and return a compact result: action (executed or failed), output and how it ran. There is no REST endpoint for background scripts, so it runs through the configured script endpoint or a one-time, self-deleting scheduled job, and a "return" value in the script becomes the output. Use execute_script for the raw execution result, fluent_exec when you need rollback and an execution history record, and run_fix_script for a saved fix script. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { script: { type: 'string', description: 'Server-side JavaScript to run. A "return" value is captured as the output.' }, scope: { type: 'string', description: 'Application scope (default global)' } }, required: ['script'] },
     },
     {
       name: 'import_cmdb_data',
-      description: 'Import CI data into CMDB via import set. **[Write]**',
-      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Target CMDB table (e.g. cmdb_ci_server)' }, data: { type: 'array', items: { type: 'object' }, description: 'Array of records to import' } }, required: ['table', 'data'] },
+      description: 'Create CI records directly in a CMDB class table, one per item in data, up to 50 per call. Each record is inserted with the Table API, without an import set or Identification and Reconciliation, so existing CIs are not matched and duplicates are possible. Returns a created or failed status per record. Use search_cmdb_ci to check for existing CIs first and cmdb_reconcile to clean up duplicates. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Target CMDB table (e.g. cmdb_ci_server)' }, data: { type: 'array', items: { type: 'object' }, description: 'Records to create, as objects of field values, for example [{ "name": "web01", "ip_address": "10.0.0.5" }]. Only the first 50 are processed.' } }, required: ['table', 'data'] },
     },
     {
       name: 'analyze_data_quality',

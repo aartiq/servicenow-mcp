@@ -40,7 +40,7 @@ export function getSysPropertiesToolDefinitions() {
     },
     {
       name: 'list_system_properties',
-      description: 'List system properties with optional filtering',
+      description: 'List system properties (sys_properties) filtered by category, type or an encoded query. Returns name, value, description, type and category. Use get_system_property to read one by name, search_system_properties to search by text, and find_property_usage to see where a property is used. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

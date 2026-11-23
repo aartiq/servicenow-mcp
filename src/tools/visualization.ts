@@ -103,7 +103,7 @@ export function getVisualizationToolDefinitions() {
   return [
     {
       name: 'visualize_aggregate',
-      description: 'Build a real-time chart of ServiceNow records grouped by a field (e.g. incidents by priority, cases by state). Returns chart-ready data, a Teams Adaptive Card (Chart.*) to drop into a Copilot Studio "Send an adaptive card" step, a markdown table, and a summary. Read-only.',
+      description: 'Count chart of records grouped by one field, for example incidents by priority or cases by state. Returns chart-ready data, a Teams Adaptive Card chart for a Copilot Studio "Send an adaptive card" step, a markdown table and a summary. Counts only. Use aggregate_report when you also need averages, sums or durations, and visualize_trend for counts over time. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -119,7 +119,7 @@ export function getVisualizationToolDefinitions() {
     },
     {
       name: 'aggregate_report',
-      description: 'Server-side aggregate REPORT grouped by a field, in ONE query with no 1000-row truncation. Returns per-group record count PLUS averages/sums/mins/maxes of numeric or duration fields — the right tool for a periodic summary like "incident volume by category with average resolution time". Do NOT list raw records for this; use this. For task tables (incident, problem, change_request, cases, etc.) it INCLUDES average resolution time automatically even if avg_fields is omitted. Duration fields come back pre-formatted (e.g. "21 14:03:10"). Returns a stats table (markdown), the rows, a count chart Adaptive Card, and a summary. Read-only.',
+      description: 'Grouped statistics in one server-side query (Stats API, no 1000-row cap): the record count per group plus averages, sums, minimums and maximums of numeric or duration fields. For task tables (incident, problem, change_request, cases) it adds average resolution time even when avg_fields is omitted, and durations come back formatted (for example "21 14:03:10"). Returns a markdown stats table, the rows, an Adaptive Card count chart and a summary. Use it for summaries such as incident volume by category with average resolution time, instead of listing raw records. Use visualize_aggregate when you only need a count chart, run_aggregate_query for plain counts as raw JSON, and visualize_trend or trend_query for counts over time. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -138,7 +138,7 @@ export function getVisualizationToolDefinitions() {
     },
     {
       name: 'visualize_trend',
-      description: 'Build a real-time trend line of ServiceNow record counts over time (e.g. incidents opened per day). Returns chart-ready series, a Teams Adaptive Card line chart, a markdown table, and a summary. Read-only.',
+      description: 'Trend line of record counts over time, bucketed by day, week or month on a date field, for example incidents opened per day. Returns a chart-ready series, a Teams Adaptive Card line chart, a markdown table and a summary. Use trend_query when each month must be split by a second field such as priority, and visualize_aggregate for counts by category without a time axis. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

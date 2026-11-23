@@ -336,11 +336,11 @@ export function getPerformanceToolDefinitions() {
     },
     {
       name: 'get_pa_job',
-      description: 'Get details of a Performance Analytics collection job',
+      description: 'Get a Performance Analytics data collection job (sysauto_pa) with the indicators it collects (pa_job_indicators, up to 200). Returns the job fields, the indicator list and the indicator count. Use list_pa_jobs to find job sys_ids and get_pa_indicator for an indicator\'s details. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          sys_id: { type: 'string', description: 'PA job sys_id' },
+          sys_id: { type: 'string', description: 'sys_id of the PA job (sysauto_pa), from list_pa_jobs' },
         },
         required: ['sys_id'],
       },

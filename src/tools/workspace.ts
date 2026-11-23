@@ -34,8 +34,8 @@ export function getWorkspaceToolDefinitions() {
     },
     {
       name: 'update_uib_page',
-      description: 'Update an existing UI Builder page (title and/or route path). **[Write]**',
-      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'UIB page sys_id' }, title: { type: 'string' }, path: { type: 'string' }, layout: { type: 'string' } }, required: ['sys_id'] },
+      description: 'Rename a UI Builder page or change its route path: updates the screen collection (sys_ux_screen_type) and every route that points to it (sys_ux_app_route). Returns the page and how many routes were updated. Use list_uib_pages to find the page sys_id. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'UIB page sys_id' }, title: { type: 'string', description: 'New page title (also applied to its routes)' }, path: { type: 'string', description: 'New route path for every route that points to the page' }, layout: { type: 'string', description: 'Ignored. Layout is not stored on the page record.' } }, required: ['sys_id'] },
     },
     {
       name: 'delete_uib_page',
@@ -50,13 +50,13 @@ export function getWorkspaceToolDefinitions() {
     },
     {
       name: 'create_uib_component',
-      description: 'Create a custom UI Builder component (macroponent). **[Scripting]**',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Component name' }, label: { type: 'string', description: 'Display label (macroponents have no label field, so it is used as the description when none is given)' }, description: { type: 'string' }, category: { type: 'string', description: 'Component category (e.g. component, page, primitives)' } }, required: ['name', 'label'] },
+      description: 'Create a custom UI Builder component record (sys_ux_macroponent) with a name, category and description. Macroponents have no label field, so the label is stored as the description when none is given. Returns the new record. Use list_uib_components to find existing components and update_uib_component to change one. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Component name' }, label: { type: 'string', description: 'Display label (macroponents have no label field, so it is used as the description when none is given)' }, description: { type: 'string', description: 'Component description' }, category: { type: 'string', description: 'Component category (e.g. component, page, primitives)' } }, required: ['name', 'label'] },
     },
     {
       name: 'update_uib_component',
-      description: 'Update a UI Builder component. **[Scripting]**',
-      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'Component sys_id' }, label: { type: 'string' }, description: { type: 'string' } }, required: ['sys_id'] },
+      description: 'Update a UI Builder component record (sys_ux_macroponent) by sys_id. Macroponents have no label field, so label is stored as the description when no description is given. Returns the updated record. Use list_uib_components to find the sys_id. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'Component sys_id' }, label: { type: 'string', description: 'New display label, stored as the description when description is not given' }, description: { type: 'string', description: 'New component description' } }, required: ['sys_id'] },
     },
     // ─── UIB Data Brokers ──────────────────────────────────────────
     {
@@ -87,18 +87,18 @@ export function getWorkspaceToolDefinitions() {
     },
     {
       name: 'configure_workspace_list',
-      description: 'Add or update a list view in an agent workspace. **[Write]**',
-      inputSchema: { type: 'object', properties: { workspace_sys_id: { type: 'string', description: 'Workspace sys_id (sys_aw_master_config)' }, table: { type: 'string', description: 'List table' }, title: { type: 'string', description: 'List title' }, query: { type: 'string', description: 'Encoded query filter (stored in the list condition)' }, columns: { type: 'string', description: 'Comma-separated field names' }, category: { type: 'string', description: 'List category sys_id or title (default: the workspace\'s first category, created if none)' }, order: { type: 'number', description: 'List order (default 100)' } }, required: ['workspace_sys_id', 'table', 'title'] },
+      description: 'Create a list in a configurable workspace (sys_aw_list) with a table, title, encoded query condition, columns and order, under a list category that is created if the workspace has none. It adds a new list each time and does not update an existing one. Returns the new list record. Use list_workspaces to find the workspace sys_id. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { workspace_sys_id: { type: 'string', description: 'Workspace sys_id (sys_aw_master_config)' }, table: { type: 'string', description: 'List table' }, title: { type: 'string', description: 'List title' }, query: { type: 'string', description: 'Encoded query filter (stored in the list condition)' }, columns: { type: 'string', description: 'Comma-separated field names (default number,short_description,state,sys_updated_on)' }, category: { type: 'string', description: 'List category sys_id or title (default: the workspace\'s first category, created if none)' }, order: { type: 'number', description: 'List order (default 100)' } }, required: ['workspace_sys_id', 'table', 'title'] },
     },
     // ─── UX App Configuration ──────────────────────────────────────
     {
       name: 'create_ux_app_route',
-      description: 'Register a new route (URL path) in a UX app. **[Write]**',
-      inputSchema: { type: 'object', properties: { app_sys_id: { type: 'string', description: 'UX app config (sys_ux_app_config) or experience (sys_ux_page_registry) sys_id' }, path: { type: 'string', description: 'Route path' }, page_sys_id: { type: 'string', description: 'Target UIB page (screen collection) sys_id' }, title: { type: 'string', description: 'Route title' } }, required: ['app_sys_id', 'path', 'page_sys_id'] },
+      description: 'Add a route (sys_ux_app_route) to a UX app config that points a URL path at a UI Builder page (screen collection). Accepts the app config sys_id or an experience (sys_ux_page_registry) sys_id and resolves its config. Returns the new route. Use list_uib_pages to find pages and create_uib_page to make one. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { app_sys_id: { type: 'string', description: 'UX app config (sys_ux_app_config) or experience (sys_ux_page_registry) sys_id' }, path: { type: 'string', description: 'Route path segment, for example "my-cases"' }, page_sys_id: { type: 'string', description: 'Target UIB page (screen collection) sys_id' }, title: { type: 'string', description: 'Route title' } }, required: ['app_sys_id', 'path', 'page_sys_id'] },
     },
     {
       name: 'create_ux_experience',
-      description: 'Create a new UX Experience (app shell) configuration. **[Write]**',
+      description: 'Create a UX experience (app shell): a UX app config (sys_ux_app_config) plus a page registry entry (sys_ux_page_registry) with a URL path and landing route, linked to a parent UX application. Returns the registry record and the app config sys_id. Use create_ux_app_route to add routes and list_ux_apps to find the parent application. Requires WRITE_ENABLED=true.',
       inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Experience name' }, app_sys_id: { type: 'string', description: 'UX parent application (sys_ux_app) sys_id' }, landing_page: { type: 'string', description: 'Landing route path (default home)' }, path: { type: 'string', description: 'Experience URL path (default: derived from name)' } }, required: ['name', 'app_sys_id'] },
     },
   ];

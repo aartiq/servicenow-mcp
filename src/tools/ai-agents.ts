@@ -26,7 +26,7 @@ export function getAiAgentsToolDefinitions() {
     },
     {
       name: 'list_ai_agents',
-      description: 'List AI agent definitions (AI Agent Studio, sn_aia_agent) with their active flag from sn_aia_agent_config',
+      description: 'List AI agent definitions (AI Agent Studio, sn_aia_agent) with their active flag from sn_aia_agent_config. Use get_ai_agent for one agent\'s tools, versions and ACLs, get_agent_access_matrix for who can run each agent, and list_agent_teams for multi-agent teams. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

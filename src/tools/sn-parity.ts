@@ -103,7 +103,7 @@ export function getSnParityToolDefinitions() {
     },
     {
       name: 'mcp_health_check',
-      description: 'Health check: confirm the instance is reachable and the configured credentials resolve to a valid user. Parity with ServiceNow MCP "Health Check"',
+      description: 'Check that this NowAIKit server can reach the configured ServiceNow instance and that its credentials sign in as a valid user. Returns ok, reachable, authenticated and the user, or the authentication error. Run it first when tools fail with 401 or 403. Use sn_mcp_status instead to check the instance\'s own ServiceNow MCP servers (MCP Server Console). Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
     },
     {

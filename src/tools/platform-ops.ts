@@ -105,12 +105,12 @@ export function getPlatformOpsToolDefinitions() {
     },
     {
       name: 'run_fix_script',
-      description: 'Execute a fix script (sys_script_fix) by name or sys_id on the server. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true',
+      description: 'Run a saved fix script (sys_script_fix), found by name or sys_id, by executing its script body on the server. Returns the fix script name and the output. Use execute_script or execute_background_script for ad hoc code that isn\'t saved as a fix script, and fluent_exec when you need rollback. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Fix script name' },
-          sys_id: { type: 'string', description: 'sys_id of the fix script' },
+          name: { type: 'string', description: 'Exact fix script name (give name or sys_id)' },
+          sys_id: { type: 'string', description: 'sys_id of the fix script (give name or sys_id)' },
         },
         required: [],
       },

@@ -198,16 +198,16 @@ export function getCatalogToolDefinitions() {
     },
     {
       name: 'create_catalog_variable',
-      description: '[Write] Add a form variable to a service catalog item',
+      description: 'Add a variable (question) to a catalog item (item_option_new) with a type, label, order and mandatory flag. Type names such as string, reference, select_box or checkbox are mapped to ServiceNow type numbers, or pass the number. Returns the new variable. Use create_catalog_ui_policy to show, hide or require variables, and get_catalog_item to read the item. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           cat_item_id: { type: 'string', description: 'Catalog item sys_id' },
-          name: { type: 'string', description: 'Variable name' },
+          name: { type: 'string', description: 'Variable name used in scripts, lowercase with no spaces, for example "laptop_model"' },
           question_text: { type: 'string', description: 'Label shown to user' },
           type: { type: 'string', description: 'Variable type: string/reference/select_box/checkbox/date/date_time/integer (single line text)/multi_line_text/email/yes_no/multiple_choice/numeric_scale/list_collector/url/label, or a raw type number' },
           order: { type: 'number', description: 'Display order (default: 100)' },
-          mandatory: { type: 'boolean', description: 'Required field' },
+          mandatory: { type: 'boolean', description: 'Make the variable required (default false)' },
         },
         required: ['cat_item_id', 'name', 'question_text', 'type'],
       },

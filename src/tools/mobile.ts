@@ -34,18 +34,18 @@ export function getMobileToolDefinitions() {
     },
     {
       name: 'create_mobile_applet',
-      description: 'Create a mobile applet in a mobile app. **[Write]**',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Applet name' }, table: { type: 'string', description: 'Applet data table (a data item is created for it)' }, icon: { type: 'string', description: 'Applet icon (sys_sg_icon sys_id or name; default: a list icon)' }, app_config: { type: 'string', description: 'Parent app config sys_id (screens are reached via launchers, so this is not stored)' }, query: { type: 'string', description: 'Encoded query for the data item' }, description: { type: 'string' } }, required: ['name', 'table'] },
+      description: 'Create a mobile list screen (sys_sg_list_screen) backed by a new data item (sys_sg_data_item) for a table and optional encoded query, with an icon. Returns the screen and the data item sys_id. Add the screen to a launcher or navigation tab in Mobile App Builder before users can reach it. Use list_mobile_applets to see existing ones. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Applet name' }, table: { type: 'string', description: 'Applet data table (a data item is created for it)' }, icon: { type: 'string', description: 'Applet icon (sys_sg_icon sys_id or name; default: a list icon)' }, app_config: { type: 'string', description: 'Parent app config sys_id (screens are reached via launchers, so this is not stored)' }, query: { type: 'string', description: 'Encoded query for the data item' }, description: { type: 'string', description: 'Screen description' } }, required: ['name', 'table'] },
     },
     {
       name: 'list_mobile_layouts',
-      description: 'List mobile layout configurations',
-      inputSchema: { type: 'object', properties: { limit: { type: 'number' } }, required: [] },
+      description: 'List mobile card layouts (sys_sg_view_config) with their table, card template, description and active flag. Use create_mobile_layout to add one. Read-only.',
+      inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max records (default 25)' } }, required: [] },
     },
     {
       name: 'create_mobile_layout',
-      description: 'Create a mobile layout for a specific view. **[Write]**',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Layout name' }, table: { type: 'string', description: 'Target table' }, type: { type: 'string', description: 'Layout type: list, form, detail (informational; cards are used by all of them)' }, template: { type: 'string', description: 'Card template (sys_sg_view_template sys_id or name; default: the first active template)' }, description: { type: 'string' } }, required: ['name', 'table'] },
+      description: 'Create a mobile card layout (sys_sg_view_config) for a table, using a card template (sys_sg_view_template, default the first active one). Returns the new layout. Use list_mobile_layouts to see existing layouts. Requires WRITE_ENABLED=true.',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Layout name' }, table: { type: 'string', description: 'Target table' }, type: { type: 'string', description: 'Layout type: list, form, detail (informational; cards are used by all of them)' }, template: { type: 'string', description: 'Card template (sys_sg_view_template sys_id or name; default: the first active template)' }, description: { type: 'string', description: 'Layout description' } }, required: ['name', 'table'] },
     },
     {
       name: 'configure_offline_sync',

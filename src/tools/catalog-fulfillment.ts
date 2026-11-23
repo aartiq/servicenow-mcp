@@ -42,13 +42,13 @@ export function getCatalogFulfillmentToolDefinitions() {
     },
     {
       name: 'list_catalog_tasks',
-      description: 'List catalog fulfillment tasks (SCTASK), optionally by request item, assignment group, or state',
+      description: 'List catalog fulfillment tasks (sc_task, SCTASK numbers), filtered by parent request item, assignment group or active flag. Returns the tasks and a count. Use get_request_item for the parent RITM, list_my_tasks for your tasks across task types, and complete_catalog_task to close one. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           request_item: { type: 'string', description: 'Parent RITM sys_id' },
           assignment_group: { type: 'string', description: 'Assignment group sys_id' },
-          active: { type: 'boolean', description: 'Filter to active tasks only' },
+          active: { type: 'boolean', description: 'true for open tasks, false for closed ones; omit for both' },
           limit: { type: 'number', description: 'Max records (default 50)' },
         },
         required: [],

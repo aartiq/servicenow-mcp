@@ -56,7 +56,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_train_incident_classifier',
-      description: 'Trigger training of the incident classification ML solution. **[Write]**',
+      description: 'Start training of the Predictive Intelligence classification solution on incident, or the solution you name. It finds the solution definition and submits a training job through the server-side sn_ml API, which needs SCRIPTING_ENABLED=true; without it you get the solution and how to train it in the UI. dry_run only resolves the solution. Use ml_auto_categorize to classify incidents and ml_model_training_history for past training runs. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -68,7 +68,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_train_change_risk',
-      description: 'Trigger training of the change risk prediction ML model. **[Write]**',
+      description: 'Start training of the Predictive Intelligence classification solution on change_request, or the solution you name. It finds the solution definition and submits a training job through the server-side sn_ml API, which needs SCRIPTING_ENABLED=true; without it you get the solution and how to train it in the UI. dry_run only resolves the solution. Use ml_predict_change_risk to score a change and ml_model_training_history for past training runs. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -80,7 +80,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_train_anomaly_detector',
-      description: 'Trigger training of an anomaly detection model for a specific table/field. **[Write]**',
+      description: 'Explains how to set up anomaly detection for a table and field. It does not train anything: ServiceNow has no API for training anomaly detectors, so the result says where to configure it (ML Workbench or Health Log Analytics). Use ml_detect_anomalies to look for outliers in existing data now. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -14,7 +14,7 @@ export function getAiAgentExecToolDefinitions() {
   return [
     {
       name: 'list_ai_agent_executions',
-      description: 'List recent Now Assist AI Agent execution plans (sn_aia_execution_plan)',
+      description: 'List recent AI agent runs (sn_aia_execution_plan), one row per run. Use get_ai_agent_execution for one run\'s steps and tool calls, and get_ai_runtime_metrics for totals, latencies and failure counts across runs. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -27,7 +27,7 @@ export function getAiAgentExecToolDefinitions() {
     },
     {
       name: 'get_ai_agent_execution',
-      description: 'Get an AI Agent execution plan with its steps/tool calls (sn_aia_execution_plan + sn_aia_execution_task)',
+      description: 'Get one AI agent run (sn_aia_execution_plan) with its steps and tool calls (sn_aia_execution_task). Use list_ai_agent_executions to find runs and get_ai_runtime_metrics for totals across runs. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -144,7 +144,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'list_changesets',
-      description: 'List update sets (changesets) (requires SCRIPTING_ENABLED=true)',
+      description: 'List update sets (sys_update_set) by state, with name, state, description and application. It returns the same records as list_update_sets, which also accepts an encoded query and is usually the better choice. Use get_changeset for one update set. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -156,7 +156,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_changeset',
-      description: 'Get details of an update set (requires SCRIPTING_ENABLED=true)',
+      description: 'Get one update set record (sys_update_set) by sys_id or exact name: state, description, application, release and dates. Use get_current_update_set to find the update set your session is writing to, and preview_update_set to list the changes inside it. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -167,11 +167,11 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'commit_changeset',
-      description: 'Commit an update set (requires SCRIPTING_ENABLED=true)',
+      description: 'Mark an update set complete by setting its state to complete on sys_update_set, the same change complete_update_set makes. It does not move the update set to another instance or commit a retrieved update set. Returns the updated record. Use preview_update_set to review it first and export_update_set to get the XML for another instance. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
-          sys_id: { type: 'string', description: 'System ID of the update set' },
+          sys_id: { type: 'string', description: 'sys_id of the update set to mark complete (see list_update_sets)' },
         },
         required: ['sys_id'],
       },

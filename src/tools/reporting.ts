@@ -36,22 +36,22 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'run_aggregate_query',
-      description: 'Run a grouped aggregate (COUNT, SUM, AVG) query on any table (latest release: /api/now/stats/{table})',
+      description: 'Raw record counts per group from the Stats API (/api/now/stats/{table}), returned as JSON. It always computes COUNT: the aggregate argument is accepted for compatibility, but SUM, AVG, MIN and MAX are not calculated, and every group is returned. Use aggregate_report for averages, sums and durations with a formatted table, visualize_aggregate for a chart, and trend_query for counts over time. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           table: { type: 'string', description: 'Table to query (e.g., "incident", "task_sla")' },
           group_by: { type: 'string', description: 'Field to group results by (e.g., "priority", "state", "assignment_group")' },
-          aggregate: { type: 'string', description: 'Aggregate function: COUNT (default), SUM, AVG, MIN, MAX' },
+          aggregate: { type: 'string', description: 'Accepted for compatibility. Only COUNT is computed; use aggregate_report for AVG, SUM, MIN or MAX.' },
           query: { type: 'string', description: 'Optional encoded query filter' },
-          limit: { type: 'number', description: 'Max groups (default: 20)' },
+          limit: { type: 'number', description: 'Accepted for compatibility; every group is returned.' },
         },
         required: ['table', 'group_by'],
       },
     },
     {
       name: 'trend_query',
-      description: 'Get time-bucketed trend data for a table (useful for monthly/weekly trend charts)',
+      description: 'Monthly counts for the last N months (default 6), with each month split by a second field such as priority or state. Runs one Stats API query per month on the date field you choose and returns the raw groups per period as JSON. Use visualize_trend for a single day, week or month series with a ready-made chart, and aggregate_report for one grouped summary with averages. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -59,7 +59,7 @@ export function getReportingToolDefinitions() {
           date_field: { type: 'string', description: 'Date field to bucket by (e.g., "opened_at", "sys_created_on")' },
           group_by: { type: 'string', description: 'Secondary grouping field (e.g., "priority", "state")' },
           query: { type: 'string', description: 'Optional encoded query filter' },
-          periods: { type: 'number', description: 'Number of months to look back (default: 6)' },
+          periods: { type: 'number', description: 'Number of calendar months to look back, including the current month (default 6)' },
         },
         required: ['table', 'date_field', 'group_by'],
       },
@@ -80,7 +80,7 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'export_report_data',
-      description: 'Export raw table data as structured JSON for use in external reports',
+      description: 'Export up to 1000 records from a table as JSON with the fields you choose, a count and an export timestamp, ready for an external report or spreadsheet. Use query_records for normal reads, aggregate_report for grouped statistics, and export_update_set for update set XML. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -235,13 +235,13 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'create_scheduled_report',
-      description: '[Write] Schedule a report for recurring email delivery (sysauto_report)',
+      description: 'Email an existing report (sys_report) on a daily, weekly or monthly schedule as PDF, CSV, XLSX or PNG by creating a scheduled report job (sysauto_report). Returns the schedule record. Use list_reports or get_report to find the report sys_id, and create_report to make the report first. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
-          report_id: { type: 'string', description: 'Report sys_id' },
+          report_id: { type: 'string', description: 'sys_id of the report (sys_report) to send' },
           frequency: { type: 'string', description: 'Frequency: daily/weekly/monthly' },
-          recipients: { type: 'string', description: 'Email addresses' },
+          recipients: { type: 'string', description: 'Comma-separated email addresses' },
           day_of_week: { type: 'string', description: 'Day of week (for weekly frequency)' },
           day_of_month: { type: 'number', description: 'Day of month (for monthly frequency)' },
           format: { type: 'string', description: 'Export format: pdf/csv/xlsx' },
@@ -254,13 +254,13 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'create_kpi',
-      description: '[Write] Create a Key Performance Indicator from ServiceNow data',
+      description: 'Create a Performance Analytics indicator (pa_indicators) from a table, an aggregate (COUNT, AVG, SUM, MIN or MAX), an optional field and an encoded query. It links the indicator to the table through an indicator source (pa_cubes), created if needed. Returns the indicator, the indicator source sys_id and whether the source was created. Use create_pa_indicator for the full set of indicator options and get_pa_indicator to read one. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'KPI name' },
           table: { type: 'string', description: 'Source table' },
-          field: { type: 'string', description: 'Aggregate field' },
+          field: { type: 'string', description: 'Field to aggregate, needed for AVG, SUM, MIN and MAX (not for COUNT)' },
           aggregate: { type: 'string', description: 'Aggregate function: COUNT/AVG/SUM/MIN/MAX' },
           conditions: { type: 'string', description: 'Encoded query filter' },
           unit: { type: 'string', description: 'Display unit' },

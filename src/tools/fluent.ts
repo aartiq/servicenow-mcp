@@ -127,10 +127,7 @@ export function getFluentToolDefinitions() {
   return [
     {
       name: 'fluent_query',
-      description:
-        'GlideQuery-style fluent query builder. Supports select, where, aggregate (COUNT/AVG/SUM/MIN/MAX), ' +
-        'orderBy, limit, and groupBy. Returns records or aggregate results. ' +
-        'Example: { table: "incident", where: [["active","=",true],["priority","<",3]], select: ["number","short_description"], limit: 10 }',
+      description: 'Query a table with structured conditions instead of an encoded query string: where and orWhere arrays of [field, operator, value], select, orderBy, limit (max 200), and optional COUNT, AVG, SUM, MIN or MAX aggregates with groupBy. Runs through this server\'s REST connection and returns records or aggregate results. Use query_records when you already have an encoded query, and fluent_sdk_query only inside a ServiceNow SDK (Fluent) project, where it goes through the now-sdk CLI. Read-only. Example: { table: "incident", where: [["active","=",true],["priority","<",3]], select: ["number","short_description"], limit: 10 }',
       inputSchema: {
         type: 'object',
         properties: {
@@ -220,11 +217,7 @@ export function getFluentToolDefinitions() {
     },
     {
       name: 'execute_script',
-      description:
-        'Execute a server-side script on the ServiceNow instance (Background Script). ' +
-        'Supports GlideRecord, GlideQuery, GlideAggregate, and all server-side APIs. ' +
-        'Returns the script output. Use for complex queries that cannot be expressed via REST. ' +
-        'REQUIRES WRITE_ENABLED=true.',
+      description: 'Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can\'t express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). Write output with gs.print() or gs.info(). It runs through the configured script endpoint or a one-time scheduled job, and there is no rollback. Use fluent_exec when the run should be recorded in Script Execution History with rollback, run_fix_script for a saved fix script, and execute_background_script for a compact action and output result. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -242,10 +235,7 @@ export function getFluentToolDefinitions() {
     },
     {
       name: 'fluent_sdk_query',
-      description:
-        'Run `now-sdk query <table>`: a read-only Table API query through the ServiceNow SDK CLI using its saved ' +
-        'credentials (no browser). Ideal while authoring Fluent code: resolve sys_ids, inspect schemas, check existing ' +
-        'records, read choice values. Example: { table: "sys_user_role", query: "name=admin", fields: ["sys_id","name"], limit: 1 }',
+      description: 'Query a table through the ServiceNow SDK CLI (`now-sdk query <table>`) using the SDK\'s saved credentials, not this server\'s connection. Use it while authoring Fluent code to resolve sys_ids, inspect schemas, check existing records and read choice values. Use query_records for normal reads through this server\'s connection, and fluent_query for structured conditions over REST. Read-only. Example: { table: "sys_user_role", query: "name=admin", fields: ["sys_id","name"], limit: 1 }',
       inputSchema: {
         type: 'object',
         properties: {
@@ -424,10 +414,7 @@ export function getFluentToolDefinitions() {
     },
     {
       name: 'fluent_exec',
-      description:
-        'Run a server-side script on the instance through the SDK (`now-sdk exec`, 4.14+). Unlike a plain background ' +
-        'script, the run is recorded on a Script Execution History record with your reason, and record changes can be ' +
-        'rolled back from there. REQUIRES FLUENT_ENABLED=true and SCRIPTING_ENABLED=true.',
+      description: 'Run server-side JavaScript through the ServiceNow SDK (`now-sdk exec`, 4.14+) so the run is recorded on a Script Execution History record with your reason, and record changes can be rolled back from there. Use execute_script or execute_background_script for a quick run without the SDK, and run_fix_script for a saved fix script. REQUIRES FLUENT_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

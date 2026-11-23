@@ -92,11 +92,11 @@ export function getCsmToolDefinitions() {
     },
     {
       name: 'list_csm_accounts',
-      description: 'List customer accounts with optional search filter',
+      description: 'List Customer Service Management customer accounts (customer_account), optionally filtered by text in the name. Only active accounts unless active is false. Returns the accounts and a count. Use get_csm_account for one account, list_csm_contacts for its contacts and list_csm_cases for its cases. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Search accounts by name' },
+          query: { type: 'string', description: 'Text the account name contains, for example "Acme"' },
           active: { type: 'boolean', description: 'Filter to active accounts only (default true)' },
           limit: { type: 'number', description: 'Max records to return (default 50)' },
         },

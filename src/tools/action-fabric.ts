@@ -297,9 +297,7 @@ export function getActionFabricToolDefinitions() {
   return [
     {
       name: 'sn_mcp_status',
-      description:
-        'Check whether this instance\'s own MCP servers (ServiceNow MCP Server Console, Action Fabric) are usable from here: ' +
-        'endpoint health, OAuth/JWT readiness of the current connection, and each server\'s status and tool count, with fixes.',
+      description: 'Check whether the instance\'s own ServiceNow MCP servers (MCP Server Console, Action Fabric) can be used from here: endpoint health, OAuth (JWT) readiness of the current connection, and each server\'s status and tool count, with fixes. Use mcp_health_check instead to test this NowAIKit server\'s own connection and login. Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
       annotations: READ,
     },

@@ -166,8 +166,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'get_ai_runtime_metrics',
-      description:
-        'AI runtime health over a time window: AI agent executions by agent and state with average duration, LLM tokens and p95 latencies (sn_aia_execution_plan), agent tool calls and failures (sn_aia_tools_execution), slowest agents from the p95 report metrics (sn_aia_report_metric), MCP server calls and errors (sn_mcp_execution_logs, sn_mcp_usage_job_history), Now Assist usage and assists (sys_gen_ai_usage_log, sys_gen_ai_log_detail), agent performance events (sn_aia_perf_event) and A2A traffic (sn_aia_external_agent_exec_history). Read-only.',
+      description: 'Totals and latencies for AI usage across a time window, for health dashboards and reviews. Use list_ai_agent_executions or get_ai_agent_execution to inspect individual runs, and list_external_agent_runs for A2A message detail. AI runtime health over a time window: AI agent executions by agent and state with average duration, LLM tokens and p95 latencies (sn_aia_execution_plan), agent tool calls and failures (sn_aia_tools_execution), slowest agents from the p95 report metrics (sn_aia_report_metric), MCP server calls and errors (sn_mcp_execution_logs, sn_mcp_usage_job_history), Now Assist usage and assists (sys_gen_ai_usage_log, sys_gen_ai_log_detail), agent performance events (sn_aia_perf_event) and A2A traffic (sn_aia_external_agent_exec_history). Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -181,8 +180,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'list_ai_inventory_cis',
-      description:
-        'AI and MCP configuration items in the CMDB: AI functions (cmdb_ci_function_ai), MCP servers (cmdb_ci_function_mcp, with mcp_url), AI applications (cmdb_ci_appl_ai_application) and AI model deployments (cmdb_ci_ai_model_deployment), with owner, life cycle and linked AI Control Tower asset. mode=gaps finds CIs with no asset and AI assets (alm_ai_digital_asset) with no CI. Read-only.',
+      description: 'CMDB view of AI assets. Use list_ai_agents for AI Agent Studio definitions and get_ai_model_providers for which LLM each skill uses. AI and MCP configuration items in the CMDB: AI functions (cmdb_ci_function_ai), MCP servers (cmdb_ci_function_mcp, with mcp_url), AI applications (cmdb_ci_appl_ai_application) and AI model deployments (cmdb_ci_ai_model_deployment), with owner, life cycle and linked AI Control Tower asset. mode=gaps finds CIs with no asset and AI assets (alm_ai_digital_asset) with no CI. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -197,8 +195,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'get_agent_access_matrix',
-      description:
-        'Who can run each AI agent: its execute ACLs (type gen_ai_agent, falling back to the "*" wildcard rule), the roles on them (flagging roles that do not exist), whether the agent is active and exposed over A2A, its run-as user, and its role masking (sys_agent_access_role_configuration). Agents with no execute ACL of their own are flagged, because Brazil makes AI agent access deny-by-default. Read-only.',
+      description: 'Access review for AI agents. Use list_ai_agents to simply list agents. Who can run each AI agent: its execute ACLs (type gen_ai_agent, falling back to the "*" wildcard rule), the roles on them (flagging roles that do not exist), whether the agent is active and exposed over A2A, its run-as user, and its role masking (sys_agent_access_role_configuration). Agents with no execute ACL of their own are flagged, because Brazil makes AI agent access deny-by-default. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -213,7 +210,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'list_agent_teams',
-      description: 'AI Agent Studio teams (sn_aia_team) with their member agents and memory scope (sn_aia_team_member), and how often each team ran (sn_aia_execution_plan). Read-only.',
+      description: 'Multi-agent teams. Use list_ai_agents for single agents. AI Agent Studio teams (sn_aia_team) with their member agents and memory scope (sn_aia_team_member), and how often each team ran (sn_aia_execution_plan). Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -232,7 +229,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'list_external_agent_runs',
-      description: 'A2A and external agent traffic (sn_aia_external_agent_exec_history): inbound and outbound messages and tasks with protocol, method, state and the record they relate to, plus totals by direction and state. Payloads are left out unless include_payload is true. Read-only.',
+      description: 'Message-level log of agent-to-agent (A2A) and external agent traffic. Use get_ai_runtime_metrics for totals across all AI usage. A2A and external agent traffic (sn_aia_external_agent_exec_history): inbound and outbound messages and tasks with protocol, method, state and the record they relate to, plus totals by direction and state. Payloads are left out unless include_payload is true. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {

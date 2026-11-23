@@ -96,14 +96,14 @@ export function getChangeToolDefinitions() {
     },
     {
       name: 'schedule_cab_meeting',
-      description: '[Write] Schedule a Change Advisory Board (CAB) meeting',
+      description: 'Record a CAB meeting on a change request: sets the CAB date, marks CAB as required and adds a work note with the date, duration and attendee groups. It does not send calendar invites or create a CAB meeting record. Returns the updated change. Use get_change_request to check the change first and submit_change_for_approval to send it for approval. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           change_id: { type: 'string', description: 'Change request number (CHG...) or sys_id' },
           date: { type: 'string', description: 'ISO date for the CAB meeting' },
           duration_minutes: { type: 'number', description: 'Meeting duration in minutes' },
-          attendees: { type: 'string', description: 'Comma-separated group names' },
+          attendees: { type: 'string', description: 'Comma-separated group names, written into the work note only' },
         },
         required: ['change_id', 'date'],
       },

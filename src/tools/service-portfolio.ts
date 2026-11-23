@@ -14,14 +14,14 @@ export function getServicePortfolioToolDefinitions() {
   return [
     {
       name: 'create_business_service',
-      description: 'Create a business service (cmdb_ci_service). Requires WRITE_ENABLED=true',
+      description: 'Create a business service CI (cmdb_ci_service) with an optional owner, support group and extra fields. Returns the new record. Use create_service_offering to add offerings under it, and list_application_services or cmdb_services_for_ci to find existing services. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Business service name' },
           owned_by: { type: 'string', description: 'Owner user sys_id' },
           support_group: { type: 'string', description: 'Support group sys_id' },
-          fields: { type: 'object', description: 'Additional field values' },
+          fields: { type: 'object', description: 'Other cmdb_ci_service field values, for example { "operational_status": "1" }' },
         },
         required: ['name'],
       },
