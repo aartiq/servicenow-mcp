@@ -6,10 +6,13 @@ It is written from the code. Where a control has a gap, the gap is listed under
 
 ## Reporting a vulnerability
 
-Please do not put exploit details in a public GitHub issue. Email **enterprise@nowaikit.com** with
-"Security" in the subject line, and include the version, how to reproduce the problem and what it
-lets an attacker do. If you can only use GitHub, open an issue that says you have a security report
-and leave the details out until we reply.
+Report vulnerabilities privately by email to **hello@nowaikit.com** (the address in
+[security.txt](https://nowaikit.com/.well-known/security.txt)), with "Security" in the subject line.
+Include the version, how to reproduce the problem and what it lets an attacker do. Please don't
+report vulnerabilities through GitHub issues, discussions or pull requests, since those are public.
+
+Scope, response times (we acknowledge within 3 working days and assess within 10) and safe harbour
+for good-faith research are on [nowaikit.com/security](https://nowaikit.com/security).
 
 Security fixes are made on the current major version. Please check that the problem still exists
 on the latest release before you report it.
