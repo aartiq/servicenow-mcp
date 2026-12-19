@@ -22,7 +22,9 @@ They work with any agent runtime that supports the Agent Skills format (**Claude
 
 ## Install
 
-**Claude Code:** copy a skill folder into `~/.claude/skills/` (global) or `.claude/skills/` (project), or point your skills path at this directory.
+**Served by the MCP server (no install):** NowAIKit serves these skills through the MCP Skills extension on protocol 2026-07-28. In Claude Code 2.1.331 or later, and in Claude connectors that load skills, they appear as `/nowaikit:<skill>` (the prefix is whatever name you gave the server). MCP skills must be on for your Claude plan or organization. Set `NOWAIKIT_MCP_SKILLS=false` on the server to stop serving them, for example if you also copy them in by hand and do not want them listed twice.
+
+**Claude Code (by hand):** copy a skill folder into `~/.claude/skills/` (global) or `.claude/skills/` (project), or point your skills path at this directory.
 
 **Cursor / Codex / others:** add this folder to the agent's skills/rules path per that tool's docs.
 

@@ -35,6 +35,8 @@ import {
 import { jobOwner, jobStore, TERMINAL, type Job } from './jobs.js';
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
+/** Extensions only the 2026-07-28 protocol carries. Hidden from 2025-era initialize results. */
+const MODERN_ONLY_EXTENSIONS = [TASKS_EXTENSION, 'io.modelcontextprotocol/skills'];
 const FIRST_MODERN_REVISION = '2026-07-28';
 
 /** Capabilities to merge into the server's: the 2025 `tasks` block and the 2026 extension. */
@@ -65,13 +67,16 @@ export class TaskAwareServer extends Server {
     };
   }
 
-  /** Each era sees only its own task vocabulary: 2025-era initialize never names the 2026 extension. */
+  /**
+   * Each era sees only its own vocabulary: 2025-era initialize never names the 2026-only extensions
+   * (tasks, skills).
+   */
   override getCapabilities(): ServerCapabilities {
     const caps = super.getCapabilities();
     const version = this.getNegotiatedProtocolVersion();
-    if (version && version < FIRST_MODERN_REVISION && caps.extensions?.[TASKS_EXTENSION]) {
+    if (version && version < FIRST_MODERN_REVISION && MODERN_ONLY_EXTENSIONS.some((e) => caps.extensions?.[e])) {
       const extensions = { ...caps.extensions };
-      delete extensions[TASKS_EXTENSION];
+      for (const e of MODERN_ONLY_EXTENSIONS) delete extensions[e];
       const out: ServerCapabilities = { ...caps, extensions };
       if (!Object.keys(extensions).length) delete out.extensions;
       return out;

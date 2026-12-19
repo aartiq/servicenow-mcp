@@ -99,6 +99,8 @@ that stores `false`. An instance with no stored flags follows the variable. See
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `NOWAIKIT_MCP_SKILLS` | `true` | Serve the bundled skills through the MCP Skills extension (`skills/list`, `skills/get`, `skill://` resources) on protocol 2026-07-28. Clients that do not support skills ignore it. `false` turns it off. |
+| `NOWAIKIT_SKILLS_DIR` | (bundled `skills/`) | Serve the skill folders in this directory instead of the bundled ones. Each folder needs a `SKILL.md` whose `name` matches the folder. |
 | `MCP_TOOL_DISCOVERY` | (unset) | `lean` advertises a small core plus `search_tools` and reaches the full catalog on demand. `core` advertises only the core CRUD tools. Unset advertises the whole package. Use `lean` for clients that cap tool count (Claude cloud tasks cap at 500). See [Tool packages](TOOL_PACKAGES.md). |
 | `MCP_TOOL_PACKAGE` | `full` | Load a role-specific subset. See [Tool packages](TOOL_PACKAGES.md). |
 

@@ -24,6 +24,7 @@ import { contextFor } from './tools/gate.js';
 import { clientSupportsApps, getAppResources, isAppResourceUri, readAppResource } from './apps/index.js';
 import { getResources, getResourceTemplates, readResource } from './resources/index.js';
 import { getPrompts, resolvePromptAsync } from './prompts/index.js';
+import { isSkillUri, readSkillResourceOrThrow, registerSkillHandlers, skillCapabilities } from './skills/serve.js';
 import { logger } from './utils/logging.js';
 import { ServiceNowError } from './utils/errors.js';
 import { connectTransport, getTransportType } from './transport/index.js';
@@ -103,6 +104,8 @@ export function createServer(options: CreateServerOptions = {}): Server {
         // Long-running tools run as MCP tasks: the 2025-11-25 `tasks` capability and the 2026-07-28
         // io.modelcontextprotocol/tasks extension, each shown only to its own era.
         ...TASK_CAPABILITIES,
+        // 2026-07-28 io.modelcontextprotocol/skills extension (NOWAIKIT_MCP_SKILLS=false turns it off).
+        extensions: { ...TASK_CAPABILITIES.extensions, ...skillCapabilities().extensions },
       },
       // 2026-07-28 cache fields (ignored on 2025-era responses). Private: lists depend on the
       // client's capabilities (MCP Apps) and, behind the gateway, on the caller. Lean tool lists grow
@@ -354,6 +357,7 @@ export function createServer(options: CreateServerOptions = {}): Server {
   // ─── Tasks (tasks/get, tasks/update, tasks/cancel, and 2025's tasks/result, tasks/list) ─────
 
   registerTaskHandlers(server);
+  registerSkillHandlers(server);
 
   // ─── Resources (@ mentions) ─────────────────────────────────────────────────
 
@@ -370,6 +374,8 @@ export function createServer(options: CreateServerOptions = {}): Server {
 
     // MCP Apps views are static HTML and need no instance connection.
     if (isAppResourceUri(uri)) return readAppResource(uri)!;
+    // Skill files (Skills extension) are static too.
+    if (isSkillUri(uri)) return readSkillResourceOrThrow(uri);
 
     try {
       // Same identity rules as tool calls: a delegated per-user token wins over base credentials.
