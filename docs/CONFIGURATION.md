@@ -123,6 +123,42 @@ the REST API at `/api`, health at `/health` (and `/api/health`).
 | `RETRY_DELAY_MS` | `1000` | Base backoff between retries (exponential). |
 | `REQUEST_TIMEOUT_MS` | `30000` | Per-request timeout. |
 
+## Proxy and custom certificates
+
+NowAIKit honours the standard proxy variables for every outbound request (the instance, the OAuth
+token endpoint, attachments, the docs tools and the CLI). Without them, a network that forces all
+traffic through a proxy shows up as a bare `fetch failed`.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `HTTPS_PROXY` (or `https_proxy`) | | Proxy for `https://` requests, e.g. `http://proxy.corp.example:8080`. This is the one that matters for a ServiceNow instance. Credentials in the URL are supported and are never logged. |
+| `HTTP_PROXY` (or `http_proxy`) | | Proxy for `http://` requests. |
+| `NO_PROXY` (or `no_proxy`) | | Comma-separated hosts or domain suffixes that bypass the proxy, e.g. `localhost,127.0.0.1,.corp.example`. |
+| `NODE_EXTRA_CA_CERTS` | | Path to a PEM file with extra certificate authorities. Set it when a TLS-inspecting proxy or an internal CA signs the certificates you see. This is a Node.js setting and is read once at startup, so it must be in the environment of the process (your MCP client's `env` block), not in `.env`. |
+| `NODE_USE_ENV_PROXY` | | `1` hands proxying to Node itself (Node 22.21+ and 24.5+). NowAIKit then leaves it alone. |
+
+Set them where the server process gets its environment. For an MCP client that is the `env` block
+of its config:
+
+```json
+{
+  "mcpServers": {
+    "nowaikit": {
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
+      "env": {
+        "HTTPS_PROXY": "http://proxy.corp.example:8080",
+        "NO_PROXY": "localhost,127.0.0.1",
+        "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/corp-ca.pem"
+      }
+    }
+  }
+}
+```
+
+`nowaikit doctor` prints the proxy in use, whether it was applied, and whether the CA file exists.
+TLS verification is never switched off: there is no setting for that.
+
 ## Long-running operations
 
 Some tools can take minutes: ATF suite runs, discovery scans, CMDB reconcile, transform maps, bulk

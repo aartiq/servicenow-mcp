@@ -9,6 +9,9 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { VERSION } from '../utils/version.js';
 import { detectClients } from './detect-clients.js';
+import { configureProxy, extraCaStatus, proxyStatus, readProxyEnv, type ProxyStatus } from '../utils/proxy.js';
+import { runWithToolCall } from '../utils/call-context.js';
+import { isAtfEnabled, isCmdbWriteEnabled, isScriptingEnabled, isWriteEnabled } from '../utils/permissions.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -116,6 +119,36 @@ function nodeCheck(): CheckResult {
     id: 'node', title: 'Node.js', status: ok ? 'ok' : 'fail', detail: `v${v}`,
     fix: ok ? undefined : 'Install Node.js 20 or newer from https://nodejs.org (22 LTS recommended).',
   };
+}
+
+/**
+ * Proxy and custom CA, as this process sees them. Behind a mandatory proxy the usual symptom is a
+ * bare "fetch failed", and behind a TLS-inspecting one a certificate error: both are settings, not
+ * NowAIKit faults, so say what is set and what to set.
+ */
+export function networkCheck(proxy: ProxyStatus, ca: { set: boolean; path?: string; exists?: boolean }): CheckResult {
+  const parts: string[] = [];
+  let status: CheckStatus = 'info';
+  let fix: string | undefined;
+  if (!proxy.configured) {
+    parts.push('no proxy (HTTPS_PROXY is not set)');
+  } else if (proxy.active) {
+    parts.push(`proxy ${proxy.httpsProxy || proxy.httpProxy} (via ${proxy.via === 'undici' ? 'undici' : 'Node'})${proxy.noProxy ? `, NO_PROXY ${proxy.noProxy}` : ''}`);
+    status = 'ok';
+  } else {
+    parts.push(`proxy ${proxy.httpsProxy || proxy.httpProxy} is set but not in use`);
+    status = 'fail';
+    fix = proxy.problem || 'Check the HTTPS_PROXY value.';
+  }
+  if (ca.set) {
+    if (ca.exists) parts.push(`extra CA ${ca.path}`);
+    else {
+      parts.push(`NODE_EXTRA_CA_CERTS points at ${ca.path}, which does not exist`);
+      status = 'fail';
+      fix = 'Point NODE_EXTRA_CA_CERTS at your organisation\'s CA bundle (a PEM file). Node reads it once at startup.';
+    }
+  }
+  return { id: 'network', title: 'Proxy and certificates', status, detail: parts.join('; '), fix };
 }
 
 async function versionCheck(offline?: boolean): Promise<CheckResult> {
@@ -250,7 +283,13 @@ async function instanceChecks(opts: DoctorOptions): Promise<CheckResult[]> {
     const msg = e instanceof Error ? ((e as any).cause?.code || e.message) : String(e);
     out.push({
       id: 'reach', title: 'Instance reachable', status: 'fail', detail: `${url}: ${msg}`,
-      fix: /ENOTFOUND/.test(String(msg)) ? 'The hostname does not resolve. Check the instance URL for typos.' : 'Check your network, VPN or proxy, and the instance URL.',
+      fix: /ENOTFOUND/.test(String(msg))
+        ? 'The hostname does not resolve. Check the instance URL for typos.'
+        : /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|certificate/i.test(String(msg))
+        ? 'The TLS certificate was not trusted. Behind a TLS-inspecting proxy, start with NODE_EXTRA_CA_CERTS=/path/to/your-ca.pem.'
+        : readProxyEnv().httpsProxy
+        ? 'Check your network or VPN, the HTTPS_PROXY value, and the instance URL.'
+        : 'Check your network or VPN and the instance URL. Behind a corporate proxy, set HTTPS_PROXY (and NO_PROXY for hosts that bypass it).',
     });
   }
   if (!reachable) return out;
@@ -323,15 +362,26 @@ async function instanceChecks(opts: DoctorOptions): Promise<CheckResult[]> {
     }
   } catch { /* optional */ }
 
-  // Permission gates as the server will apply them for this instance.
-  const flag = (k: string) => (process.env[k] || 'false').toLowerCase() === 'true';
-  const gates = ['WRITE_ENABLED', 'SCRIPTING_ENABLED', 'CMDB_WRITE_ENABLED', 'ATF_ENABLED'].map((k) => `${k.replace('_ENABLED', '').toLowerCase()} ${flag(k) ? 'on' : 'off'}`);
-  out.push({ id: 'gates', title: 'Permissions', status: 'info', detail: gates.join(', '), fix: flag('WRITE_ENABLED') ? undefined : 'Read-only. To allow changes, set writeEnabled for this instance in `nowaikit setup` (or WRITE_ENABLED=true).' });
+  // Permission tiers as the server will apply them to THIS instance: its own stored flags, with the
+  // environment as the ceiling (see utils/permissions.ts). Each instance can differ.
+  const info = manager.info(target);
+  const envHost = (() => { try { return new URL(process.env.SERVICENOW_INSTANCE_URL || '').host.toLowerCase(); } catch { return ''; } })();
+  const tiers = runWithToolCall(
+    { tool: 'doctor', instanceName: info?.name ?? target, instanceHost: info?.host ?? '', flags: info?.flags, envInstance: !!envHost && envHost === info?.host, writes: [], internal: 0 },
+    () => ({ write: isWriteEnabled(), scripting: isScriptingEnabled(), cmdb_write: isCmdbWriteEnabled(), atf: isAtfEnabled() }),
+  );
+  const gates = Object.entries(tiers).map(([k, on]) => `${k} ${on ? 'on' : 'off'}`);
+  out.push({
+    id: 'gates', title: 'Permissions', status: 'info', detail: `${gates.join(', ')} (for "${info?.name ?? target}")`,
+    fix: tiers.write ? undefined : 'Read-only. To allow changes, set writeEnabled for this instance in `nowaikit setup` (or WRITE_ENABLED=true).',
+  });
   return out;
 }
 
 export async function runDoctorChecks(opts: DoctorOptions = {}): Promise<CheckResult[]> {
-  const results: CheckResult[] = [nodeCheck()];
+  // Idempotent: the CLI entry already applied the proxy settings; this covers programmatic use.
+  if (!proxyStatus().configured) await configureProxy();
+  const results: CheckResult[] = [nodeCheck(), networkCheck(proxyStatus(), extraCaStatus())];
   const [version, instance, sdk] = await Promise.all([versionCheck(opts.offline), instanceChecks(opts), sdkCheck(opts.offline)]);
   results.push(version, ...instance, ...clientChecks(), sdk);
   return results;

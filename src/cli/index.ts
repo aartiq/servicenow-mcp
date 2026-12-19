@@ -14,6 +14,7 @@
  *   nowaikit run <capability> — run a capability in direct mode (BYOK)
  */
 import './suppress-warnings.js'; // must be first: installs the warning filter before ora/cli-spinners load
+import { configureProxy } from '../utils/proxy.js';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { execSync, spawn } from 'child_process';
@@ -152,6 +153,9 @@ const MCP_MODE = process.env.NOWAIKIT_MCP === "1"
   || LAUNCH_ARGS[0] === 'mcp'
   || (!process.stdout.isTTY && !process.stdin.isTTY && (LAUNCH_ARGS.length === 0 || ONLY_SERVER_FLAGS))
   || ONLY_SERVER_FLAGS;
+
+// HTTPS_PROXY / HTTP_PROXY / NO_PROXY apply to every CLI command (setup, auth, doctor, run), not only the server.
+await configureProxy();
 
 // Fire update check in background (non-blocking). Never in MCP mode — it writes to stdout.
 const updateCheckPromise: Promise<string | null> = MCP_MODE ? Promise.resolve(null) : checkForUpdate();
