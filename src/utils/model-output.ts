@@ -49,6 +49,82 @@ export function modelText(result: unknown): string {
   return JSON.stringify(compactValue(result));
 }
 
+// ─── Output cap ───────────────────────────────────────────────────────────────
+// One tool result must not be able to fill the model's context. A default list call returned
+// 555 KB (about 140,000 tokens) before this existed.
+
+const DEFAULT_MAX_OUTPUT_CHARS = 100_000; // about 25,000 tokens
+
+/** Largest tool result, in characters of the text the model reads. Infinity when the cap is off. */
+export function maxOutputChars(): number {
+  const raw = (process.env.NOWAIKIT_MAX_OUTPUT_CHARS || '').trim().toLowerCase();
+  if (!raw) return DEFAULT_MAX_OUTPUT_CHARS;
+  if (/^(0|off|false|no|none|unlimited)$/.test(raw)) return Infinity;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1000 ? Math.floor(n) : DEFAULT_MAX_OUTPUT_CHARS;
+}
+
+export interface CappedResult { result: unknown; truncated: boolean; originalChars?: number }
+
+/**
+ * Trim a tool result that is over the output cap, and say so in the result itself.
+ *
+ * Rows are dropped from the end of the result's main list (the largest array in it) until it fits,
+ * and the result gains `truncated: true`, `returned`, `omitted` and a `truncation_note` that says
+ * how many more there are and how to get them (fields, limit and offset). A result with no list to
+ * shorten, or a single row that is too large on its own, is cut as text with the same note.
+ */
+export function capResult(result: unknown, limit: number = maxOutputChars()): CappedResult {
+  if (!Number.isFinite(limit)) return { result, truncated: false };
+  const text = modelText(result);
+  if (text.length <= limit) return { result, truncated: false };
+  const originalChars = text.length;
+  const hint = (shown: number, total: number, what: string) =>
+    `Output truncated to fit the ${limit.toLocaleString('en-US')}-character limit: showing ${shown} of ${total} ${what}, ${total - shown} more not shown. ` +
+    `Ask for fewer columns with fields, or page with limit and offset (offset ${shown} continues from here). ` +
+    'Set NOWAIKIT_MAX_OUTPUT_CHARS to change the limit.';
+
+  // The list to shorten: the result itself, or its largest array property.
+  let key: string | undefined;
+  let rows: unknown[] | undefined;
+  if (Array.isArray(result)) {
+    rows = result;
+  } else if (isPlainObject(result)) {
+    let best = 0;
+    for (const [k, v] of Object.entries(result)) {
+      if (!Array.isArray(v) || v.length === 0) continue;
+      const size = JSON.stringify(v).length;
+      if (size > best) { best = size; key = k; rows = v; }
+    }
+  }
+
+  if (rows && rows.length > 1) {
+    const all = rows;
+    const build = (keep: number): Record<string, unknown> => {
+      const base = key !== undefined ? { ...(result as Record<string, unknown>) } : {};
+      base[key ?? 'items'] = all.slice(0, keep);
+      base['truncated'] = true;
+      base['returned'] = keep;
+      base['omitted'] = all.length - keep;
+      base['truncation_note'] = hint(keep, all.length, key ?? 'items');
+      return base;
+    };
+    // Largest prefix that fits (binary search: serialised size grows with the number of rows).
+    let lo = 0;
+    let hi = all.length - 1;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (modelText(build(mid)).length <= limit) lo = mid; else hi = mid - 1;
+    }
+    if (lo >= 1 && modelText(build(lo)).length <= limit) return { result: build(lo), truncated: true, originalChars };
+  }
+
+  // Nothing to shorten row by row: cut the text and say so.
+  const note = `\n... [Output truncated: the result was ${originalChars.toLocaleString('en-US')} characters, over the ${limit.toLocaleString('en-US')}-character limit, and ` +
+    `${(originalChars - limit).toLocaleString('en-US')} more are not shown. Narrow the request with fields, limit and offset, or a more specific query. Set NOWAIKIT_MAX_OUTPUT_CHARS to change the limit.]`;
+  return { result: text.slice(0, Math.max(0, limit - note.length)) + note, truncated: true, originalChars };
+}
+
 /** AI chat and coding clients pass tool results to a model; some (Claude Code among them) read structuredContent. */
 const AI_CLIENT = /claude|chatgpt|openai|cursor|copilot|vscode|visual studio|gemini|codex|windsurf|cline|continue|zed|goose|antigravity|jetbrains|kiro|amazon q/i;
 

@@ -48,6 +48,7 @@ export function getCoreToolDefinitions() {
           query: { type: 'string', description: 'Encoded query string (e.g., "active=true^priority=1")' },
           fields: { type: 'string', description: 'Comma-separated fields to return' },
           limit: { type: 'number', description: 'Max records (default: 10, max: 1000)' },
+          offset: { type: 'number', description: 'Rows to skip, for paging: pass the next_offset from the previous page. Sort with orderBy so pages are stable.' },
           orderBy: { type: 'string', description: 'Field to sort by. Prefix with "-" for descending' },
         },
         required: ['table'],
@@ -401,7 +402,17 @@ export async function executeCoreToolCall(
         // of reporting a permissions problem.
         throw await explainUnknownFields(client, params, err);
       }
-      return { count: response.count, records: response.records, summary: `Found ${response.count} record(s) in "${params.table}"` };
+      // A full page means there may be more. Say so, and say where the next page starts.
+      const pageSize = Math.min(Number(params.limit) > 0 ? Number(params.limit) : 10, 1000);
+      const offset = Number(params.offset) > 0 ? Number(params.offset) : 0;
+      const more = response.count >= pageSize;
+      return {
+        count: response.count,
+        records: response.records,
+        ...(more ? { has_more: true, next_offset: offset + response.count } : {}),
+        summary: `Found ${response.count} record(s) in "${params.table}"` +
+          (more ? `. This is a full page of ${pageSize}, so more may match: call again with offset ${offset + response.count}, or use get_table_record_count for the total.` : ''),
+      };
     }
     case 'get_table_schema':
       if (!args.table) throw new ServiceNowError('Table name is required', 'INVALID_REQUEST');

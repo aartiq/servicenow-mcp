@@ -11,14 +11,15 @@ export function getFlowToolDefinitions() {
   return [
     {
       name: 'list_flows',
-      description: 'List Flow Designer flows with optional filter by name, category, or active status',
+      description: 'List Flow Designer flows with optional filter by name, category, or active status. Returns the identifying columns of each flow (name, status, type, scope, last update), not the whole record: pass fields to choose others, or use get_flow for one flow in full.',
       inputSchema: {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Search flows by name or description' },
           active: { type: 'boolean', description: 'Filter to active flows only (default true)' },
           category: { type: 'string', description: 'Filter by category (e.g., "ITSM", "HR", "Security")' },
-          limit: { type: 'number', description: 'Max records to return (default 50)' },
+          limit: { type: 'number', description: 'Max records to return (default 50, max 500)' },
+          fields: { type: 'string', description: 'Comma-separated columns to return instead of the default list columns' },
         },
         required: [],
       },
@@ -267,6 +268,9 @@ async function runFlow(client: ServiceNowClient, flowSysId: string, inputs: Reco
   return exec?.result ?? exec;
 }
 
+/** Columns a flow list returns by default. */
+const FLOW_LIST_FIELDS = 'sys_id,name,internal_name,description,active,status,type,category,sys_scope,run_as,sys_updated_on,sys_updated_by';
+
 /** Result for create_flow / create_subflow: an empty draft shell, and what it is missing. */
 function emptyFlowResult(client: ServiceNowClient, kind: 'flow' | 'subflow', record: any, args: Record<string, any>) {
   const sysId = record && typeof record.sys_id === 'object' ? record.sys_id?.value : record?.sys_id;
@@ -298,7 +302,12 @@ export async function executeFlowToolCall(
       if (args.active !== false) parts.push('active=true');
       if (args.category) parts.push(`category=${qv(args.category)}`);
       if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({ table: 'sys_hub_flow', query: parts.join('^') || '', limit: args.limit ?? 50 });
+      // A flow record has more than 50 columns, most of them internal. A list returns the ones that
+      // identify a flow, unless the caller names its own. get_flow returns the full record.
+      return await client.queryRecords({
+        table: 'sys_hub_flow', query: parts.join('^') || '', limit: Math.min(Number(args.limit) > 0 ? Number(args.limit) : 50, 500),
+        fields: typeof args.fields === 'string' && args.fields.trim() ? args.fields : FLOW_LIST_FIELDS,
+      });
     }
     case 'get_flow': {
       if (!args.name_or_sysid) throw new ServiceNowError('name_or_sysid is required', 'INVALID_REQUEST');

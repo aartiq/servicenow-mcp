@@ -141,12 +141,13 @@ export function getCsmToolDefinitions() {
     },
     {
       name: 'list_csm_products',
-      description: 'List products and services available in the CSM catalog',
+      description: 'List products and services available in the CSM catalog. Returns the identifying columns of each service, not the whole record: pass fields to choose others, or use get_record for one in full.',
       inputSchema: {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Search products by name' },
-          limit: { type: 'number', description: 'Max records to return (default 50)' },
+          limit: { type: 'number', description: 'Max records to return (default 50, max 500)' },
+          fields: { type: 'string', description: 'Comma-separated columns to return instead of the default list columns' },
         },
         required: [],
       },
@@ -241,7 +242,11 @@ export async function executeCsmToolCall(
     }
     case 'list_csm_products': {
       const q = args.query ? `nameCONTAINS${qv(args.query)}` : '';
-      return await client.queryRecords({ table: 'cmdb_ci_service', query: q, limit: args.limit ?? 50 });
+      return await client.queryRecords({
+        table: 'cmdb_ci_service', query: q, limit: Math.min(Number(args.limit) > 0 ? Number(args.limit) : 50, 500),
+        // A service CI has well over 100 columns. A list returns the ones that identify it.
+        fields: typeof args.fields === 'string' && args.fields.trim() ? args.fields : 'sys_id,name,short_description,sys_class_name,operational_status,busines_criticality,service_classification,owned_by,sys_updated_on',
+      });
     }
     default:
       return null;

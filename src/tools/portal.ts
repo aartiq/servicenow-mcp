@@ -203,7 +203,7 @@ export function getPortalToolDefinitions() {
     // ── Themes & Branding ───────────────────────────────────────────────────
     {
       name: 'list_portal_themes',
-      description: 'List Service Portal themes (color palettes, CSS variables)',
+      description: 'List Service Portal themes by name. The CSS variables of a theme are large, so the list leaves them out: use get_portal_theme for one theme in full.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -402,7 +402,8 @@ export async function executePortalToolCall(
       return await client.queryRecords({
         table: 'sp_theme',
         limit: args.limit ?? 25,
-        fields: 'sys_id,name,css_variables,sys_updated_on',
+        // css_variables alone made a default list 150 KB. get_portal_theme returns it for one theme.
+        fields: 'sys_id,name,sys_scope,sys_updated_on,sys_updated_by',
       });
     }
     case 'get_portal_theme': {

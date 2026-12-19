@@ -10,7 +10,7 @@
  * delegated-auth context. Behaviour (result shape, permission gating) matches the
  * HTTP server's CallTool handler.
  */
-import { modelText } from './utils/model-output.js';
+import { modelText, capResult } from './utils/model-output.js';
 import { getTools, executeTool } from './tools/index.js';
 import { ServiceNowClient } from './servicenow/client.js';
 import { runWithDelegatedAuth, getDelegatedAuth, type DelegatedAuth } from './utils/request-context.js';
@@ -50,7 +50,8 @@ function formatToolResult(result: unknown): Record<string, unknown> {
       : {};
   return {
     content: [
-      { type: 'text', text: modelText(result) },
+      // The text is what a model reads, so it is held to the output cap. The structured object is not.
+      { type: 'text', text: modelText(capResult(result).result) },
     ],
     ...structured,
   };
