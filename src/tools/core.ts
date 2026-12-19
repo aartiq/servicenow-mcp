@@ -22,6 +22,7 @@ import { requireWrite, isWriteEnabled, isCmdbWriteEnabled, isScriptingEnabled, i
 import { instanceManager } from '../servicenow/instances.js';
 import { assertTableWrite } from '../utils/write-gate.js';
 import { runWithToolCall } from '../utils/call-context.js';
+import { interpretSearch } from './nl-search.js';
 import { contextFor } from './gate.js';
 
 /** Compute a before→after diff for the fields being changed. */
@@ -250,12 +251,12 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'natural_language_search',
-      description: 'Find incidents whose short description or description contains the given text (a LIKE match on the incident table). Returns the matching incidents and a count. Despite the name it searches incidents only. Use ai_search to search knowledge, catalog and incidents semantically, and query_records to search any other table with an encoded query. Read-only.',
+      description: 'Search records from a plain-language request such as "open p1 incidents about email", "changes for the payroll server in the last 7 days" or "knowledge articles on vpn". Keyword parsing, not a language model: it picks the table from the nouns (incidents, problems, changes, requests, requested items, catalog tasks, knowledge articles, catalog items, cases, users, groups, configuration items; incidents when none is named), applies common filters (open, closed, priority, unassigned, "assigned to me", today, this week, "last N days") and requires every remaining word to appear in the table\'s text fields. Returns the records, a count, and the interpreted table and encoded query so you can see what was searched. Use ai_search for semantic search and query_records for an exact encoded query. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Text to look for in incident short descriptions and descriptions, for example "email server down"' },
-          limit: { type: 'number', description: 'Max results (default: 10)' },
+          query: { type: 'string', description: 'What to look for, in plain words, for example "open incidents about the email server" or "users named garcia". Put a phrase in quotes to match it whole.' },
+          limit: { type: 'number', description: 'Max results (default: 10, max: 100)' },
         },
         required: ['query'],
       },
@@ -522,8 +523,24 @@ export async function executeCoreToolCall(
       if (!p.service_sys_id) throw new ServiceNowError('service_sys_id is required', 'INVALID_REQUEST');
       return await client.serviceMappingSummary(p.service_sys_id);
     }
-    case 'natural_language_search':
-      return await client.naturalLanguageSearch(args.query, args.limit);
+    case 'natural_language_search': {
+      // Keyword parsing into a table and an encoded query (see nl-search.ts). The interpretation is
+      // returned with the records, so nothing about what was searched is hidden.
+      const interpreted = interpretSearch(args.query);
+      const limit = Math.min(Number(args.limit) > 0 ? Number(args.limit) : 10, 100);
+      const found = await client.queryRecords({ table: interpreted.table, query: `${interpreted.query}^ORDERBYDESCsys_updated_on`, limit, displayValue: 'all' });
+      return {
+        count: found.count,
+        records: found.records,
+        interpreted,
+        summary: `Found ${found.count} of ${interpreted.table_label} (${interpreted.table})` +
+          `${interpreted.filters.length ? `, ${interpreted.filters.join(', ')}` : ''}` +
+          `${interpreted.keywords.length ? `, matching ${interpreted.keywords.map((k) => `"${k}"`).join(' and ')}` : ''}.` +
+          `${found.count >= limit ? ` Showing the first ${limit}: raise limit or narrow the request.` : ''}`,
+        note: 'Keyword search: the table and filters were picked from the words in the request, and every keyword must appear in a text field. ' +
+          'It is not semantic. Use ai_search for meaning-based search, or query_records with the query above to refine.',
+      };
+    }
 
     case 'natural_language_update': {
       requireWrite();

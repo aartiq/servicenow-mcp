@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { notSupported } from '../utils/not-supported.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -262,7 +263,7 @@ export function getNotificationToolDefinitions() {
     },
     {
       name: 'schedule_notification',
-      description: '[Write] Explain how to send a notification at a set time. ServiceNow notifications are event/condition driven and have no schedule of their own, so this returns NOT_SUPPORTED with the scheduled-job alternative and changes nothing',
+      description: 'Not supported: this does not schedule a notification and changes nothing. ServiceNow notifications are sent when their event fires or their record condition matches, and have no schedule of their own. The result is status "not_supported" with what triggers this notification and what to use instead: create_scheduled_job (queue the event at a set time) or create_scheduled_report.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -496,19 +497,21 @@ export async function executeNotificationToolCall(
       return { ...result, summary: `Sent emergency broadcast: "${args.subject}" to ${args.recipients}` };
     }
     case 'schedule_notification': {
-      requireWrite();
       if (!args.notification_id || !args.schedule)
         throw new ServiceNowError('notification_id and schedule are required', 'INVALID_REQUEST');
       // sysevent_email_action has no schedule column (the old implementation wrote a non-existent
       // "schedule" field and silently re-activated the notification). Notifications are sent when their
       // event fires or their record condition matches, so there is nothing to schedule on the rule itself.
       const rule = await client.getRecord('sysevent_email_action', args.notification_id, 'name,event_name,collection,generation_type,active');
-      throw new ServiceNowError(
-        `ServiceNow notifications cannot be scheduled: "${(rule as any).name}" is sent when ` +
-        `${(rule as any).event_name ? `the event "${(rule as any).event_name}" fires` : `a ${(rule as any).collection} record matches its condition`}. ` +
-        'To send it at a set time, create a scheduled job (create_scheduled_job) that queues that event for the record ' +
-        '(gs.eventQueue), or use create_scheduled_report for recurring report emails. Nothing was changed.',
-        'NOT_SUPPORTED',
+      const trigger = (rule as any).event_name ? `the event "${(rule as any).event_name}" fires` : `a ${(rule as any).collection} record matches its condition`;
+      return notSupported(
+        'schedule_notification',
+        `ServiceNow notifications cannot be scheduled. "${(rule as any).name}" is sent when ${trigger}`,
+        [
+          'create_scheduled_job with a script that queues the notification event for the record (gs.eventQueue) at the time you want.',
+          'create_scheduled_report for recurring report emails.',
+        ],
+        { notification: { sys_id: args.notification_id, name: (rule as any).name, event_name: (rule as any).event_name || null, table: (rule as any).collection || null, active: (rule as any).active } },
       );
     }
     default:

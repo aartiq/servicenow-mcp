@@ -5,6 +5,7 @@
 import { explainUnknownFields } from './core.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { notSupported } from '../utils/not-supported.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
@@ -197,7 +198,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'run_security_playbook',
-      description: 'Check how a security response playbook would run on an incident. ServiceNow has no API to start a playbook on demand, so this reports the playbook runs already on the incident and how to trigger it',
+      description: 'Not supported: this does not start a security playbook and changes nothing. ServiceNow has no API to start a playbook on demand. The result is status "not_supported" with the playbook runs already on the incident and how to trigger one (update the incident to meet the trigger with update_security_incident, or start it in the Security Incident workspace).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -222,7 +223,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'scan_vulnerabilities',
-      description: 'Explains how vulnerability scans reach ServiceNow. It does not start a scan: Vulnerability Response imports results from a connected scanner (Qualys, Tenable, Rapid7 and others), so this returns NOT_SUPPORTED with that guidance. Start the scan in the scanner, then use list_vulnerabilities to review imported vulnerable items. Requires WRITE_ENABLED=true.',
+      description: 'Not supported: this does not start a vulnerability scan and changes nothing. ServiceNow Vulnerability Response imports results from a connected scanner (Qualys, Tenable, Rapid7 and others), so the result is status "not_supported" with what to do instead. Start the scan in the scanner, then use list_vulnerabilities to review the imported vulnerable items.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -609,11 +610,19 @@ export async function executeSecurityToolCall(
         limit: 10,
         fields: 'sys_id,process_definition,state,sys_created_on',
       }).catch(() => ({ count: 0, records: [] as any[] }));
-      throw new ServiceNowError(
-        `ServiceNow has no API for starting a security playbook on demand. Playbook ${args.playbook_sys_id} runs when its trigger ` +
-        `conditions match the incident (Process Automation Designer). ${contexts.count ? `Playbook runs already on this incident: ${contexts.records.map((r: any) => r.sys_id).join(', ')}.` : 'No playbook has run on this incident yet.'} ` +
-        'Update the incident so it meets the playbook trigger, or start it from the Security Incident workspace.',
-        'NOT_SUPPORTED',
+      return notSupported(
+        'run_security_playbook',
+        'ServiceNow has no API for starting a security playbook on demand. A playbook runs when its trigger conditions match the incident (Process Automation Designer)',
+        [
+          'update_security_incident so the incident meets the playbook trigger conditions.',
+          'Start the playbook from the Security Incident workspace.',
+        ],
+        {
+          playbook_sys_id: args.playbook_sys_id,
+          incident_sys_id: args.incident_sys_id,
+          existing_playbook_runs: contexts.records,
+          note: contexts.count ? `${contexts.count} playbook run(s) already exist on this incident.` : 'No playbook has run on this incident yet.',
+        },
       );
     }
     case 'get_security_dashboard': {
@@ -646,14 +655,15 @@ export async function executeSecurityToolCall(
       };
     }
     case 'scan_vulnerabilities': {
-      requireWrite();
-      if (!args.ci_sys_ids?.length && !args.group) throw new ServiceNowError('ci_sys_ids or group is required', 'INVALID_REQUEST');
       // Vulnerability Response does not run scans itself (there is no sn_vul_scan_request table): scans run in the
       // connected scanner (Qualys, Tenable, Rapid7...) and results arrive through its integration.
-      throw new ServiceNowError(
-        'ServiceNow Vulnerability Response does not run scans itself. Start the scan in the connected scanner (Qualys, Tenable, Rapid7 and so on); ' +
-        'its Vulnerability Response integration then imports the results into sn_vul_vulnerable_item. Use list_vulnerabilities to review them.',
-        'NOT_SUPPORTED',
+      return notSupported(
+        'scan_vulnerabilities',
+        'ServiceNow Vulnerability Response does not run scans. It imports results from a connected scanner (Qualys, Tenable, Rapid7 and others)',
+        [
+          'Start the scan in the connected scanner. Its Vulnerability Response integration imports the results into sn_vul_vulnerable_item.',
+          'list_vulnerabilities to review the vulnerable items already imported.',
+        ],
       );
     }
     case 'create_grc_risk': {

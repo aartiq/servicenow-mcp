@@ -113,7 +113,9 @@ describe('Vulnerability Response tools', () => {
   it('run_security_playbook no longer needs WRITE_ENABLED (it does not write)', async () => {
     delete process.env.WRITE_ENABLED;
     c.queryRecords.mockResolvedValue({ count: 0, records: [] });
-    await expect(executeSecurityToolCall(c, 'run_security_playbook', { playbook_sys_id: ID, incident_sys_id: ID })).rejects.toThrow(/no API for starting a security playbook/);
+    const r = await executeSecurityToolCall(c, 'run_security_playbook', { playbook_sys_id: ID, incident_sys_id: ID });
+    expect(r).toMatchObject({ status: 'not_supported', performed: false });
+    expect(r.message).toMatch(/no API for starting a security playbook/);
   });
 });
 

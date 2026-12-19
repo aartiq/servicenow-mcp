@@ -159,7 +159,7 @@ export async function executeAppStudioToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
 
       // Determine the instance's REGISTERED vendor prefix so we never create an app under an
-      // arbitrary/guessed prefix (e.g. x_ukpn_...). ServiceNow custom apps must use the company code.
+      // arbitrary/guessed prefix (e.g. x_acme_...). ServiceNow custom apps must use the company code.
       const vendorCode = await getInstanceVendorPrefix(client);
       let scope: string = args.scope;
       let note: string | undefined;

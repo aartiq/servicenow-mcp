@@ -11,8 +11,11 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { fld, qv } from '../utils/query.js';
-import { requireWrite, requireScripting } from '../utils/permissions.js';
+import { isCmdbTable } from '../utils/table-tiers.js';
+import { assertTableWrite } from '../utils/write-gate.js';
+import { notSupported } from '../utils/not-supported.js';
+import { fld, qv, tbl } from '../utils/query.js';
+import { requireCmdbWrite, requireScripting, requireWrite } from '../utils/permissions.js';
 
 export function getDeploymentToolDefinitions() {
   return [
@@ -38,7 +41,7 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'rollback_deployment',
-      description: 'Rollback a deployment by reverting an update set. **[Write]**',
+      description: 'Not supported: this does not roll back or back out an update set and changes nothing. ServiceNow has no REST API for it. The result is status "not_supported" with the update set name and state and what to do instead: use "Back Out" on the committed update set on the instance, or fluent_cicd with action "rollback" for an application installed from the repository.',
       inputSchema: { type: 'object', properties: { update_set_sys_id: { type: 'string', description: 'Committed update set sys_id to rollback' }, reason: { type: 'string', description: 'Reason for rollback' } }, required: ['update_set_sys_id'] },
     },
     {
@@ -48,7 +51,7 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'create_solution_package',
-      description: 'Create a solution package from selected update sets for distribution. **[Write]**',
+      description: 'Not supported: this does not create a package and changes nothing. ServiceNow has no solution package object. The result is status "not_supported" with what to use instead: export_update_set per update set, batching update sets on the instance, or fluent_cicd with action "publish" for a scoped application.',
       inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Package name' }, description: { type: 'string' }, update_sets: { type: 'array', items: { type: 'string' }, description: 'Array of update set sys_ids to include' } }, required: ['name', 'update_sets'] },
     },
     {
@@ -58,8 +61,8 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'import_cmdb_data',
-      description: 'Create CI records directly in a CMDB class table, one per item in data, up to 50 per call. Each record is inserted with the Table API, without an import set or Identification and Reconciliation, so existing CIs are not matched and duplicates are possible. Returns a created or failed status per record. Use search_cmdb_ci to check for existing CIs first and cmdb_reconcile to clean up duplicates. Requires WRITE_ENABLED=true.',
-      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Target CMDB table (e.g. cmdb_ci_server)' }, data: { type: 'array', items: { type: 'object' }, description: 'Records to create, as objects of field values, for example [{ "name": "web01", "ip_address": "10.0.0.5" }]. Only the first 50 are processed.' } }, required: ['table', 'data'] },
+      description: 'Load configuration items into a CMDB class, one per item in data, up to 50 per call. For a CMDB class (cmdb_*) the rows go through ServiceNow Identification and Reconciliation (IRE): each row is matched against the class identification rules, so an existing CI is updated instead of duplicated, and the result reports created, updated, unchanged or failed per row. If IRE is not available to the account the rows are inserted directly and the result carries reconciliation: "skipped" with a warning that duplicates are possible (pass use_ire: true to fail instead). A table that is not a CMDB class is inserted directly with a warning. Use search_cmdb_ci to look at existing CIs, cmdb_find_duplicates to check afterwards and bulk_create_records for ordinary tables. Requires WRITE_ENABLED=true, and CMDB_WRITE_ENABLED=true for CMDB classes.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Target CMDB class (e.g. cmdb_ci_server)' }, data: { type: 'array', items: { type: 'object' }, description: 'Records to load, as objects of field values, for example [{ "name": "web01", "serial_number": "SN123", "ip_address": "10.0.0.5" }]. Include the identifying fields of the class (often name and serial_number). Only the first 50 are processed.' }, data_source: { type: 'string', description: 'Discovery source to record for reconciliation (default "ServiceNow"). Must be a value of the discovery_source choice list.' }, use_ire: { type: 'boolean', description: 'true: fail if Identification and Reconciliation cannot be used. false: skip it and insert directly. Default: use it, and fall back to direct inserts with a warning.' } }, required: ['table', 'data'] },
     },
     {
       name: 'analyze_data_quality',
@@ -67,6 +70,21 @@ export function getDeploymentToolDefinitions() {
       inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to analyse' }, required_fields: { type: 'string', description: 'Comma-separated fields that should be populated' }, days_stale: { type: 'number', description: 'Consider records stale after N days without update (default 180)' } }, required: ['table'] },
     },
   ];
+}
+
+/** Insert rows one by one with the Table API, reporting each outcome. A refusal by the write gate stops the batch. */
+async function tableInserts(client: ServiceNowClient, table: string, rows: Array<Record<string, any>>): Promise<Array<Record<string, any>>> {
+  const results: Array<Record<string, any>> = [];
+  for (const record of rows) {
+    try {
+      const result = await client.createRecord(table, record);
+      results.push({ status: 'created', ...result });
+    } catch (err) {
+      if (err instanceof ServiceNowError && /NOT_ENABLED|WRITE_GUARDRAIL/.test(err.code)) throw err;
+      results.push({ status: 'failed', error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return results;
 }
 
 export async function executeDeploymentToolCall(
@@ -128,10 +146,20 @@ export async function executeDeploymentToolCall(
     }
 
     case 'rollback_deployment': {
-      requireWrite();
       if (!args.update_set_sys_id) throw new ServiceNowError('update_set_sys_id is required', 'INVALID_REQUEST');
-      const us = await client.getRecord('sys_update_set', args.update_set_sys_id);
-      return { action: 'rollback_requested', update_set: us.name, state: us.state, note: 'Use ServiceNow Update Set rollback UI to confirm. Automated rollback requires admin background script.', reason: args.reason || '' };
+      const us = await client.getRecord('sys_update_set', args.update_set_sys_id, 'sys_id,name,state,application');
+      // Backing out an update set is a UI action on the instance. There is no REST API for it, and
+      // doing it with a generated script would skip the conflict preview the UI shows first.
+      return notSupported(
+        'rollback_deployment',
+        'ServiceNow has no REST API to back out an update set, so this tool cannot roll a deployment back',
+        [
+          `On the instance, open the committed update set "${String((us as any).name ?? args.update_set_sys_id)}" (Retrieved Update Sets, or Local Update Sets) and use "Back Out". Review the preview of what will be reverted first.`,
+          'fluent_cicd { action: "rollback" } for an application installed from the application repository.',
+          'validate_deployment to see what the update set contains before backing it out.',
+        ],
+        { update_set: { sys_id: args.update_set_sys_id, name: (us as any).name, state: (us as any).state }, reason: args.reason || '' },
+      );
     }
 
     case 'list_deployment_history': {
@@ -142,9 +170,19 @@ export async function executeDeploymentToolCall(
     }
 
     case 'create_solution_package': {
-      requireWrite();
       if (!args.name || !args.update_sets?.length) throw new ServiceNowError('name and update_sets are required', 'INVALID_REQUEST');
-      return { action: 'package_created', name: args.name, update_set_count: args.update_sets.length, note: 'Solution packaging requires Store app or manual export of listed update sets.' };
+      // There is no "solution package" record on the platform. Distribution is an XML export per
+      // update set, an update set batch, or an application published to the repository.
+      return notSupported(
+        'create_solution_package',
+        'ServiceNow has no solution package object, so nothing can be created for one',
+        [
+          'export_update_set for each update set, to get the XML to import on the target instance.',
+          'Batch the update sets on the instance (set a parent update set) so they preview and commit together.',
+          'fluent_cicd { action: "publish" } to publish a scoped application to the application repository.',
+        ],
+        { name: args.name, update_sets: args.update_sets },
+      );
     }
 
     case 'execute_background_script': {
@@ -163,16 +201,99 @@ export async function executeDeploymentToolCall(
     case 'import_cmdb_data': {
       requireWrite();
       if (!args.table || !args.data?.length) throw new ServiceNowError('table and data are required', 'INVALID_REQUEST');
-      const results = [];
-      for (const record of args.data.slice(0, 50)) {
+      const table = tbl(args.table, 'table');
+      const rows: Array<Record<string, any>> = args.data.slice(0, 50).filter((r: unknown) => r && typeof r === 'object' && !Array.isArray(r));
+      if (!rows.length) throw new ServiceNowError('data must be an array of objects, one per record.', 'INVALID_REQUEST');
+      const skipped = args.data.length - rows.length;
+
+      // A table that is not a CMDB class has no identification rules: plain inserts, with a warning.
+      if (!isCmdbTable(table)) {
+        const results = await tableInserts(client, table, rows);
+        return {
+          action: 'imported', table, total: args.data.length, processed: results.length,
+          created: results.filter((r) => r.status === 'created').length,
+          failed: results.filter((r) => r.status === 'failed').length,
+          reconciliation: 'not_applicable',
+          warning: `"${table}" is not a CMDB class (cmdb_*), so there is nothing to identify or reconcile against: every row was inserted as a new record and duplicates are possible. Use bulk_create_records for ordinary tables (it supports dry_run and rollback).`,
+          ...(skipped ? { skipped_rows: skipped } : {}),
+          results,
+        };
+      }
+
+      requireCmdbWrite(`Importing into "${table}" writes configuration items.`);
+      // Guardrails and tier for every row before anything is sent, so a batch is refused whole.
+      for (const row of rows) assertTableWrite(table, row);
+
+      // CMDB class: go through Identification and Reconciliation (IRE), the supported way to load
+      // CIs. IRE matches each row against the class's identification rules, so an existing CI is
+      // updated instead of duplicated, and reconciliation rules decide which source may set a field.
+      const dataSource = String(args.data_source || 'ServiceNow');
+      if (args.use_ire !== false) {
         try {
-          const result = await client.createRecord(args.table, record);
-          results.push({ status: 'created', ...result });
+          const resp = await client.apiRequest(
+            'POST',
+            `/api/now/identifyreconcile?sysparm_data_source=${encodeURIComponent(qv(dataSource, 'data_source'))}`,
+            { items: rows.map((values) => ({ className: table, values })) },
+          );
+          const items: any[] = resp?.result?.items ?? [];
+          const results = rows.map((row, i) => {
+            const item = items[i] ?? {};
+            const errors = [...(item.errors ?? []), ...(item.identificationAttempts ?? []).filter((a: any) => a?.attemptResult === 'ERROR').map((a: any) => ({ message: a?.info ?? 'identification error' }))];
+            const op = String(item.operation ?? '').toUpperCase();
+            // IRE answers "Unknown" for the sys_id of a row it could not identify or commit.
+            const hasId = !!item.sysId && item.sysId !== 'Unknown';
+            const status = errors.length && !hasId ? 'failed' : op === 'INSERT' ? 'created' : op === 'UPDATE' || op === 'UPDATE_WITH_UPGRADE' || op === 'UPDATE_WITH_DOWNGRADE' || op === 'UPDATE_WITH_SWITCH' ? 'updated' : op === 'NO_CHANGE' ? 'unchanged' : hasId ? 'processed' : 'failed';
+            return {
+              status,
+              operation: item.operation ?? null,
+              sys_id: hasId ? item.sysId : null,
+              name: row.name ?? null,
+              ...(item.identifierEntrySysId && item.identifierEntrySysId !== 'Unknown' ? { identifier_entry: item.identifierEntrySysId } : {}),
+              ...(errors.length ? { errors: errors.map((e: any) => e?.message ?? e?.error ?? String(e)).slice(0, 5) } : {}),
+              ...(item.warnings?.length ? { warnings: item.warnings.map((w: any) => w?.message ?? String(w)).slice(0, 5) } : {}),
+            };
+          });
+          const count = (st: string) => results.filter((r) => r.status === st).length;
+          return {
+            action: 'imported', table, total: args.data.length, processed: results.length,
+            created: count('created'), updated: count('updated'), unchanged: count('unchanged'), failed: count('failed'),
+            reconciliation: 'identification_and_reconciliation',
+            data_source: dataSource,
+            ...(skipped ? { skipped_rows: skipped } : {}),
+            results,
+            summary: `Loaded ${results.length} row(s) into ${table} through Identification and Reconciliation: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('failed')} failed.`,
+          };
         } catch (err) {
-          results.push({ status: 'failed', error: err instanceof Error ? err.message : String(err) });
+          // A refusal by our own gate is final. Anything else (the API is not available to this
+          // account, or the instance rejected the payload) falls back to plain inserts, loudly.
+          if (err instanceof ServiceNowError && /NOT_ENABLED|WRITE_GUARDRAIL|VALIDATION_ERROR/.test(err.code)) throw err;
+          const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
+          if (args.use_ire === true) {
+            throw new ServiceNowError(`Identification and Reconciliation refused the import: ${why}. Nothing was created. Check that this account may use the Identification and Reconciliation API and that each row carries the identifying fields of the class.`, 'IRE_FAILED');
+          }
+          const results = await tableInserts(client, table, rows);
+          return {
+            action: 'imported', table, total: args.data.length, processed: results.length,
+            created: results.filter((r) => r.status === 'created').length,
+            failed: results.filter((r) => r.status === 'failed').length,
+            reconciliation: 'skipped',
+            warning: `Identification and Reconciliation was not used (${why}), so the rows were inserted directly with the Table API. Existing CIs were NOT matched: check for duplicates with cmdb_find_duplicates, and merge them with cmdb_reconcile. Pass use_ire: true to fail instead of falling back.`,
+            ...(skipped ? { skipped_rows: skipped } : {}),
+            results,
+          };
         }
       }
-      return { action: 'imported', total: args.data.length, processed: results.length, results };
+
+      const results = await tableInserts(client, table, rows);
+      return {
+        action: 'imported', table, total: args.data.length, processed: results.length,
+        created: results.filter((r) => r.status === 'created').length,
+        failed: results.filter((r) => r.status === 'failed').length,
+        reconciliation: 'skipped',
+        warning: 'use_ire was false, so the rows were inserted directly with the Table API. Existing CIs were NOT matched and duplicates are possible: check with cmdb_find_duplicates.',
+        ...(skipped ? { skipped_rows: skipped } : {}),
+        results,
+      };
     }
 
     case 'analyze_data_quality': {

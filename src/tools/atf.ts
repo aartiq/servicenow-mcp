@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { notSupported } from '../utils/not-supported.js';
 import { qv, sid } from '../utils/query.js';
 import { requireAtf } from '../utils/permissions.js';
 
@@ -71,7 +72,7 @@ export function getAtfToolDefinitions() {
     },
     {
       name: 'run_atf_test',
-      description: 'Execute a single ATF test (requires ATF_ENABLED=true)',
+      description: 'Not supported: this does not run a single ATF test and changes nothing. The ServiceNow REST CI/CD API only runs suites. The result is status "not_supported" with what to use instead: fluent_cicd with action "test" (runs one test through the ServiceNow SDK), or run_atf_suite on a suite that contains the test.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -179,14 +180,18 @@ export async function executeAtfToolCall(
       return await client.getRecord('sys_atf_test', args.sys_id);
     }
     case 'run_atf_test': {
-      requireAtf();
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
-      // ServiceNow's CI/CD API runs test SUITES, not individual tests; there is no
-      // supported REST endpoint for a single ATF test.
-      throw new ServiceNowError(
-        `Running a single ATF test over REST is not supported by ServiceNow (only test suites can be run, via the CI/CD API). ` +
-        `Add test ${args.sys_id} to a suite and use run_atf_suite, or run it from the ATF UI.`,
-        'NOT_SUPPORTED'
+      // The REST CI/CD API runs test SUITES only. A single test can be run through the ServiceNow SDK
+      // CLI (fluent_cicd), which this tool does not wrap.
+      return notSupported(
+        'run_atf_test',
+        'the ServiceNow REST CI/CD API runs test suites, not single tests, so this tool cannot start one',
+        [
+          `fluent_cicd { action: "test", ... } to run test ${args.sys_id} through the ServiceNow SDK (needs FLUENT_ENABLED=true and WRITE_ENABLED=true).`,
+          'run_atf_suite on a suite that contains the test (needs ATF_ENABLED=true).',
+          'Run it from the test record in the ATF UI.',
+        ],
+        { test_sys_id: args.sys_id },
       );
     }
     case 'get_atf_suite_result': {

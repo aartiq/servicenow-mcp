@@ -135,14 +135,14 @@ export function getFlowToolDefinitions() {
     // ─── Flow Authoring ───────────────────────────────────────────────
     {
       name: 'create_flow',
-      description: 'Create a new Flow Designer flow. **[Write]**',
+      description: 'Create an empty draft flow record in Flow Designer (name, description, scope). It does not add a trigger, actions or logic: those cannot be written over REST, so trigger_type and trigger_table are reported back as ignored and the result has action "empty_draft_created" and runnable: false. Finish and publish it in Flow Designer, or build the whole flow as code in a ServiceNow SDK project (fluent_install). Returns the new record and its Flow Designer URL. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Flow name' },
           description: { type: 'string', description: 'Flow description' },
-          trigger_type: { type: 'string', description: 'Trigger type: record, schedule, inbound_email, rest (default record)' },
-          trigger_table: { type: 'string', description: 'Trigger table (for record triggers)' },
+          trigger_type: { type: 'string', description: 'Not applied: triggers cannot be created over REST. Accepted for compatibility and reported back as ignored. Add the trigger in Flow Designer.' },
+          trigger_table: { type: 'string', description: 'Not applied, see trigger_type.' },
           scope: { type: 'string', description: 'Application scope' },
         },
         required: ['name'],
@@ -150,7 +150,7 @@ export function getFlowToolDefinitions() {
     },
     {
       name: 'create_subflow',
-      description: 'Create a new reusable subflow. **[Write]**',
+      description: 'Create an empty draft subflow record in Flow Designer (name, description, scope). It does not add inputs, outputs, actions or logic: those cannot be written over REST, so the result has action "empty_draft_created" and runnable: false. Finish and publish it in Flow Designer, or build it as code in a ServiceNow SDK project (fluent_install). Returns the new record and its Flow Designer URL. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -267,6 +267,26 @@ async function runFlow(client: ServiceNowClient, flowSysId: string, inputs: Reco
   return exec?.result ?? exec;
 }
 
+/** Result for create_flow / create_subflow: an empty draft shell, and what it is missing. */
+function emptyFlowResult(client: ServiceNowClient, kind: 'flow' | 'subflow', record: any, args: Record<string, any>) {
+  const sysId = record && typeof record.sys_id === 'object' ? record.sys_id?.value : record?.sys_id;
+  const ignored = ['trigger_type', 'trigger_table'].filter((k) => args[k] !== undefined && args[k] !== '');
+  return {
+    action: 'empty_draft_created',
+    ...record,
+    has_trigger: false,
+    has_actions: false,
+    runnable: false,
+    ...(ignored.length ? { ignored_arguments: ignored } : {}),
+    ...(sysId ? { designer_url: `${client.instanceUrl}/$flow-designer.do#/${kind === 'flow' ? 'flow-designer' : 'sub-flow-designer'}/${sysId}` } : {}),
+    summary: `Created an empty draft ${kind} "${args.name}". It has no ${kind === 'flow' ? 'trigger, ' : 'inputs, '}actions or logic and cannot run yet.`,
+    note: `Only the ${kind} header (name, description, scope) can be written over REST. ` +
+      `${ignored.length ? `${ignored.join(' and ')} could not be applied: ` : ''}` +
+      `${kind === 'flow' ? 'Add the trigger and actions' : 'Add inputs, actions and outputs'} in Flow Designer on the instance, then publish it there or with publish_flow. ` +
+      'To build a complete flow as code, use a ServiceNow SDK (Fluent) project and fluent_install.',
+  };
+}
+
 export async function executeFlowToolCall(
   client: ServiceNowClient,
   name: string,
@@ -357,14 +377,17 @@ export async function executeFlowToolCall(
     case 'create_flow': {
       requireWrite();
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
-      const result = await client.createRecord('sys_hub_flow', { name: args.name, active: 'false', ...(args.description ? { description: args.description } : {}), ...(args.trigger_type ? { trigger_type: args.trigger_type } : {}), ...(args.trigger_table ? { trigger_table: args.trigger_table } : {}), ...(args.scope ? { sys_scope: args.scope } : {}) });
-      return { action: 'created', ...result };
+      // Only the flow header can be written over the Table API. Triggers, actions and logic live in
+      // Flow Designer's own model and are compiled on publish, so the record created here is an
+      // empty draft. Say that plainly: a bare "created" reads as "the flow exists and works".
+      const result = await client.createRecord('sys_hub_flow', { name: args.name, active: 'false', ...(args.description ? { description: args.description } : {}), ...(args.scope ? { sys_scope: args.scope } : {}) });
+      return emptyFlowResult(client, 'flow', result, args);
     }
     case 'create_subflow': {
       requireWrite();
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const result = await client.createRecord('sys_hub_flow', { name: args.name, type: 'subflow', active: 'false', ...(args.description ? { description: args.description } : {}), ...(args.scope ? { sys_scope: args.scope } : {}) });
-      return { action: 'created', ...result };
+      return emptyFlowResult(client, 'subflow', result, args);
     }
     case 'create_flow_action': {
       requireScripting();

@@ -15,6 +15,7 @@ import { join } from 'path';
 import { promisify } from 'util';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { fld, qv } from '../utils/query.js';
 import { requireWrite, requireFluent, requireScripting } from '../utils/permissions.js';
 import { batchHasWrites } from '../servicenow/batch.js';
 
@@ -469,37 +470,44 @@ interface FluentCondition {
   value: string | number | boolean;
 }
 
-function parseConditions(conditions: any[]): FluentCondition[] {
-  return conditions.map(c => {
+const UNARY_OPERATORS = new Set(['ISEMPTY', 'ISNOTEMPTY']);
+
+function parseConditions(conditions: any[], what: string): FluentCondition[] {
+  if (!Array.isArray(conditions)) {
+    throw new ServiceNowError(`${what} must be an array of [field, operator, value] conditions, e.g. [["active","=",true]].`, 'INVALID_REQUEST');
+  }
+  return conditions.map((c, i) => {
+    if (!Array.isArray(c) || c.length < 2 || c.length > 3) {
+      throw new ServiceNowError(`${what}[${i}] must be [field, operator, value] or [field, value].`, 'INVALID_REQUEST');
+    }
     if (c.length === 2) {
+      // [field, "ISEMPTY"] is a unary test, anything else is [field, value] with "=".
+      if (typeof c[1] === 'string' && UNARY_OPERATORS.has(c[1].toUpperCase())) return { field: c[0], operator: c[1], value: '' };
       return { field: c[0], operator: '=', value: c[1] };
     }
-    return { field: c[0], operator: c[1], value: c[2] };
+    return { field: c[0], operator: String(c[1]), value: c[2] };
   });
 }
 
+/** One condition as encoded-query text. Field names and values are checked, so neither can add a condition. */
+function encodeCondition(c: FluentCondition): string {
+  const field = fld(c.field, 'field');
+  const op = mapOperator(String(c.operator));
+  if (UNARY_OPERATORS.has(op)) return `${field}${op}`;
+  if (op === 'IN' || op === 'NOT IN') {
+    const list = Array.isArray(c.value) ? c.value : String(c.value ?? '').split(',');
+    return `${field}${op}${list.map((v: unknown) => qv(String(v).trim(), field)).join(',')}`;
+  }
+  return `${field}${op}${qv(c.value, field)}`;
+}
+
 function buildEncodedQuery(where?: any[], orWhere?: any[]): string {
-  const parts: string[] = [];
-
-  if (where && where.length > 0) {
-    const conditions = parseConditions(where);
-    for (const c of conditions) {
-      const op = mapOperator(c.operator);
-      parts.push(`${c.field}${op}${c.value}`);
-    }
-  }
-
+  const parts = where && where.length > 0 ? parseConditions(where, 'where').map(encodeCondition) : [];
   let query = parts.join('^');
-
   if (orWhere && orWhere.length > 0) {
-    const orConditions = parseConditions(orWhere);
-    for (const c of orConditions) {
-      const op = mapOperator(c.operator);
-      query += `^OR${c.field}${op}${c.value}`;
-    }
+    for (const c of parseConditions(orWhere, 'orWhere')) query += `^OR${encodeCondition(c)}`;
   }
-
-  return query;
+  return query.replace(/^\^OR/, '');
 }
 
 function mapOperator(op: string): string {
@@ -511,14 +519,22 @@ function mapOperator(op: string): string {
     '<': '<',
     '<=': '<=',
     'LIKE': 'LIKE',
+    'NOT LIKE': 'NOT LIKE',
     'STARTSWITH': 'STARTSWITH',
+    'ENDSWITH': 'ENDSWITH',
     'CONTAINS': 'LIKE',
+    'DOESNOTCONTAIN': 'NOT LIKE',
     'IN': 'IN',
     'NOT IN': 'NOT IN',
     'ISEMPTY': 'ISEMPTY',
     'ISNOTEMPTY': 'ISNOTEMPTY',
   };
-  return operatorMap[op.toUpperCase()] || '=';
+  const mapped = operatorMap[String(op).trim().toUpperCase()];
+  // An operator this tool does not know used to be treated as "=", which silently changed the question.
+  if (!mapped) {
+    throw new ServiceNowError(`Unknown operator "${op}". Use one of: ${Object.keys(operatorMap).join(', ')}.`, 'INVALID_REQUEST');
+  }
+  return mapped;
 }
 
 // ─── Execution ──────────────────────────────────────────────────────────────
@@ -534,78 +550,59 @@ export async function executeFluentToolCall(
       if (!table) throw new ServiceNowError('table is required', 'INVALID_REQUEST');
 
       const query = buildEncodedQuery(args.where, args.orWhere);
-      const limit = Math.min(args.limit || 20, 200);
-      const displayValue = args.displayValue ? 'true' : 'false';
+      const limit = Math.min(Number(args.limit) > 0 ? Number(args.limit) : 20, 200);
 
-      // Aggregate query path
+      // Aggregate query path: the Stats API computes the aggregate on the server, over every
+      // matching row. COUNT needs no field; AVG, SUM, MIN and MAX need the field to aggregate.
       if (args.aggregate) {
-        const aggType = args.aggregate.toUpperCase();
-        const params = new URLSearchParams();
-        if (query) params.set('sysparm_query', query);
-        params.set('sysparm_count', 'true');
-
-        if (args.groupBy) {
-          params.set('sysparm_group_by', args.groupBy);
+        const aggType = String(args.aggregate).toUpperCase();
+        if (!['COUNT', 'AVG', 'SUM', 'MIN', 'MAX'].includes(aggType)) {
+          throw new ServiceNowError(`aggregate must be COUNT, AVG, SUM, MIN or MAX, not "${args.aggregate}"`, 'INVALID_REQUEST');
         }
-
-        if (aggType !== 'COUNT' && args.aggregateField) {
-          params.set(`sysparm_${aggType.toLowerCase()}`, 'true');
-          params.set('sysparm_avg_fields', args.aggregateField);
-          params.set('sysparm_sum_fields', args.aggregateField);
-          params.set('sysparm_min_fields', args.aggregateField);
-          params.set('sysparm_max_fields', args.aggregateField);
+        if (aggType !== 'COUNT' && !args.aggregateField) {
+          throw new ServiceNowError(`aggregateField is required for ${aggType}: name the numeric or duration field to aggregate.`, 'INVALID_REQUEST');
         }
-
-        const result = await client.runAggregateQuery(table, args.groupBy || '', aggType, query || undefined);
+        const field = aggType === 'COUNT' ? undefined : fld(args.aggregateField, 'aggregateField');
+        const rows = await client.runStats(table, {
+          groupBy: args.groupBy || undefined,
+          query: query || undefined,
+          count: true,
+          avgFields: aggType === 'AVG' ? [field!] : undefined,
+          sumFields: aggType === 'SUM' ? [field!] : undefined,
+          minFields: aggType === 'MIN' ? [field!] : undefined,
+          maxFields: aggType === 'MAX' ? [field!] : undefined,
+          displayValue: !!args.displayValue,
+        });
+        const key = aggType.toLowerCase();
+        const valueOf = (row: any) => (aggType === 'COUNT' ? Number(row?.stats?.count ?? 0) : row?.stats?.[key]?.[field!] ?? null);
+        const result = args.groupBy
+          ? rows.map((row: any) => ({
+              group: Object.fromEntries(((row?.groupby_fields ?? []) as Array<{ field: string; value: unknown }>).map((g) => [g.field, g.value])),
+              value: valueOf(row),
+              count: Number(row?.stats?.count ?? 0),
+            }))
+          : { value: rows[0] ? valueOf(rows[0]) : aggType === 'COUNT' ? 0 : null, count: Number(rows[0]?.stats?.count ?? 0) };
         return {
           type: 'aggregate',
           operation: aggType,
-          field: args.aggregateField || null,
+          field: field || null,
           groupBy: args.groupBy || null,
+          query: query || null,
           result,
         };
       }
 
       // Select query path
       const fields = args.select ? args.select.join(',') : undefined;
-      const orderBy = args.orderBy || undefined;
-
       const result = await client.queryRecords({
         table,
         query: query || undefined,
         fields,
         limit,
-        orderBy,
+        orderBy: args.orderBy || undefined,
+        // Display values (reference names, choice labels) when asked for; raw values otherwise.
+        ...(args.displayValue ? { displayValue: true as const } : {}),
       });
-
-      // Apply display value if requested
-      if (args.displayValue) {
-        // Re-query with display_value parameter
-        const params = new URLSearchParams();
-        if (query) params.set('sysparm_query', query);
-        if (fields) params.set('sysparm_fields', fields);
-        params.set('sysparm_limit', limit.toString());
-        params.set('sysparm_display_value', displayValue);
-        params.set('sysparm_exclude_reference_link', 'true');
-        if (orderBy) {
-          if (orderBy.startsWith('-')) {
-            params.set('sysparm_query', (query ? query + '^' : '') + 'ORDERBYDESC' + orderBy.substring(1));
-          } else {
-            params.set('sysparm_query', (query ? query + '^' : '') + 'ORDERBY' + orderBy);
-          }
-        }
-
-        // Use queryRecords with display_value — need to pass through display_value parameter
-        // For now, return raw values with a note
-        return {
-          type: 'select',
-          table,
-          count: result.count,
-          records: result.records,
-          query: query || null,
-          fields: args.select || 'all',
-        };
-      }
 
       return {
         type: 'select',
@@ -614,6 +611,8 @@ export async function executeFluentToolCall(
         records: result.records,
         query: query || null,
         fields: args.select || 'all',
+        display_values: !!args.displayValue,
+        ...(result.count >= limit ? { truncated: true, note: `Showing the first ${limit} rows. More may match: raise limit (max 200) or use query_records with limit and offset to page.` } : {}),
       };
     }
 

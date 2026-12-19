@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { notSupported } from '../utils/not-supported.js';
 import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 
@@ -81,7 +82,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_train_anomaly_detector',
-      description: 'Explains how to set up anomaly detection for a table and field. It does not train anything: ServiceNow has no API for training anomaly detectors, so the result says where to configure it (ML Workbench or Health Log Analytics). Use ml_detect_anomalies to look for outliers in existing data now. Requires WRITE_ENABLED=true.',
+      description: 'Not supported: this does not train an anomaly detector and changes nothing. ServiceNow has no API for it, so the result is status "not_supported" with what to do instead: ml_detect_anomalies to look for outliers in existing data now, or ML Workbench / Health Log Analytics to configure a model.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -266,10 +267,17 @@ export async function executeMlToolCall(
     }
 
     case 'ml_train_anomaly_detector': {
-      requireWrite();
       if (!args.table || !args.field) throw new ServiceNowError('table and field are required', 'INVALID_REQUEST');
-      // No write happens here: anomaly detection models are configured in ML Workbench / Health Log Analytics.
-      return { action: 'not_submitted', table: args.table, field: args.field, note: 'NowAIKit cannot train anomaly detectors through the API. Configure anomaly detection models in ML Workbench.' };
+      // Anomaly detection models are configured in ML Workbench / Health Log Analytics, not over REST.
+      return notSupported(
+        'ml_train_anomaly_detector',
+        'ServiceNow has no API for training an anomaly detector',
+        [
+          'ml_detect_anomalies to look for outliers in the existing data right now (a statistical check, no model).',
+          'Configure an anomaly detection model in ML Workbench or Health Log Analytics on the instance.',
+        ],
+        { table: args.table, field: args.field },
+      );
     }
 
     case 'ml_evaluate_model': {

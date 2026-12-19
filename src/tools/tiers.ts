@@ -39,7 +39,7 @@ const WRITE_TOOLS = [
   'create_hr_case', 'update_hr_case', 'close_hr_case', 'update_hr_profile', 'create_hr_task',
   'create_onboarding_case', 'create_offboarding_case', 'create_csm_case', 'update_csm_case', 'close_csm_case',
   'create_security_incident', 'update_security_incident', 'update_vulnerability',
-  'create_change_from_remediation_task', 'scan_vulnerabilities', 'create_grc_risk', 'create_flow', 'create_subflow',
+  'create_change_from_remediation_task', 'create_grc_risk', 'create_flow', 'create_subflow',
   'update_flow', 'create_decision_table', 'create_decision_input', 'publish_decision_table', 'create_demand',
   'create_sla_definition', 'update_sla_definition', 'create_rota_schedule', 'add_roster_member',
   'create_on_call_override', 'update_request_item', 'complete_catalog_task', 'create_catalog_category',
@@ -48,15 +48,15 @@ const WRITE_TOOLS = [
   'create_service_offering', 'run_instance_scan', 'resubmit_ecc_probe', 'add_adhoc_approver',
   'recall_approval_request', 'submit_for_approval', 'advance_hr_case', 'create_portal', 'create_portal_page',
   'create_rest_message', 'create_import_set_row', 'fire_event', 'create_notification', 'update_notification',
-  'copy_attachment', 'delete_attachment', 'upload_attachment', 'send_emergency_broadcast', 'schedule_notification',
+  'copy_attachment', 'delete_attachment', 'upload_attachment', 'send_emergency_broadcast', 
   'create_dashboard', 'update_dashboard', 'create_pa_indicator', 'create_pa_breakdown', 'set_system_property',
   'delete_system_property', 'bulk_set_properties', 'import_properties', 'create_va_topic', 'update_va_topic',
   'create_asset', 'update_asset', 'retire_asset', 'track_asset_lifecycle', 'create_devops_change',
   'track_deployment', 'create_scoped_app', 'update_scoped_app', 'ml_train_incident_classifier',
-  'ml_train_change_risk', 'ml_train_anomaly_detector', 'create_uib_page', 'update_uib_page', 'delete_uib_page',
+  'ml_train_change_risk', 'create_uib_page', 'update_uib_page', 'delete_uib_page',
   'create_workspace', 'configure_workspace_list', 'create_ux_app_route', 'create_ux_experience',
   'create_mobile_app_config', 'create_mobile_applet', 'create_mobile_layout', 'configure_offline_sync',
-  'send_push_notification', 'rollback_deployment', 'create_solution_package', 'sn_mcp_activate_server',
+  'send_push_notification', 'sn_mcp_activate_server',
   'sn_a2a_send_message', 'sn_a2a_expose_agent', 'sn_mcp_create_server', 'sn_mcp_delete_server', 'sn_mcp_add_tool',
   'sn_mcp_remove_tool', 'sn_mcp_register_external_server', 'sn_mcp_unregister_external_server', 'attach_agent_tool',
   'detach_agent_tool', 'ask_otto', 'push_artifact',
@@ -80,7 +80,7 @@ const CMDB_TOOLS = [
 
 /** Test execution: ATF_ENABLED=true. */
 const ATF_TOOLS = [
-  'run_atf_suite', 'run_atf_test',
+  'run_atf_suite',
 ];
 
 /** Now Assist and AI reads: NOW_ASSIST_ENABLED=true. */
@@ -140,10 +140,13 @@ export function hasDeclaredTier(name: string): boolean {
 // ─── Annotations and the destructive list ────────────────────────────────────
 // One source for both the MCP tool annotations and the confirmation prompt in server.ts.
 
+/** Tools that exist to say "not supported, use this instead". Read tier, read-only annotation, never confirmed. */
+export const NOT_SUPPORTED_TOOLS = ['scan_vulnerabilities', 'ml_train_anomaly_detector', 'schedule_notification', 'rollback_deployment', 'create_solution_package', 'run_atf_test', 'run_security_playbook'];
+
 const DESTRUCTIVE_PREFIX = /^(delete_|retire_|remove_|close_|cancel_|reject_|rollback_|revoke_|deactivate_|detach_)/;
 const DESTRUCTIVE_NAMED = new Set([
   'delete_record', 'delete_attachment', 'delete_system_property', 'delete_uib_page',
-  'retire_asset', 'retire_knowledge_article', 'rollback_deployment', 'execute_background_script',
+  'retire_asset', 'retire_knowledge_article', 'execute_background_script',
   'execute_script', 'send_emergency_broadcast', 'send_push_notification',
   // Run or overwrite at scale, or change who can do what.
   'run_fix_script', 'fluent_exec', 'bulk_set_properties', 'import_properties', 'grant_role',
@@ -156,7 +159,11 @@ const NOT_DESTRUCTIVE = new Set(['cancel_job']);
 const WRITE_PREFIX = /^(create_|update_|add_|set_|order_|submit_|publish_|commit_|trigger_|fire_|run_|execute_|bulk_|import_|upload_|assign_|approve_|resolve_|complete_|move_|switch_|configure_|register_|clone_|schedule_|send_|track_|ensure_|provision_|preview_|reconcile_|scan_|train_|ml_train|grant_|recall_|advance_|copy_|resubmit_|push_|test_|attach_|cancel_|cmdb_reconcile|natural_language_update|export_update_set|dynamic_(create|update)_|fluent_(init|build|install|download|transform|dependencies|exec|cicd))/;
 const IDEMPOTENT_PREFIX = /^(update_|set_|configure_|switch_|ensure_)/;
 /** Reads that a write prefix would otherwise mislabel. */
-const READ_ONLY_NAMED = new Set(['run_aggregate_query', 'preview_approval_routing', 'bulk_get_properties', 'preview_update_set']);
+const READ_ONLY_NAMED = new Set([
+  'run_aggregate_query', 'preview_approval_routing', 'bulk_get_properties', 'preview_update_set',
+  // Tools that only answer "not supported" (ServiceNow has no API for what the name says). They change nothing.
+  ...NOT_SUPPORTED_TOOLS,
+]);
 /** Not read-only although no write prefix matches: they write local files, call a tool on the instance, or post a message. */
 const WRITE_NAMED = new Set(['pull_artifact', 'sn_mcp_call_tool', 'ask_otto', 'sn_a2a_send_message', 'sn_a2a_expose_agent', 'sn_mcp_activate_server', 'sn_mcp_create_server', 'sn_mcp_add_tool', 'sn_mcp_register_external_server']);
 

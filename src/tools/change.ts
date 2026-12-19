@@ -97,7 +97,7 @@ export function getChangeToolDefinitions() {
     },
     {
       name: 'schedule_cab_meeting',
-      description: 'Record a CAB meeting on a change request: sets the CAB date, marks CAB as required and adds a work note with the date, duration and attendee groups. It does not send calendar invites or create a CAB meeting record. Returns the updated change. Use get_change_request to check the change first and submit_change_for_approval to send it for approval. Requires WRITE_ENABLED=true.',
+      description: 'Record a CAB date on a change request: sets cab_date, marks CAB as required and adds a work note with the date, duration and attendee groups. It does not schedule a meeting: no CAB meeting record or agenda item is created and no calendar invites are sent (the result says so with cab_meeting_record_created: false and calendar_invites_sent: false). Use CAB Workbench on the instance for a real CAB agenda. Returns the updated change. Use get_change_request to check the change first and submit_change_for_approval to send it for approval. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -236,7 +236,7 @@ export async function executeChangeToolCall(
         if (resp.count === 0) throw new ServiceNowError(`Change request not found: ${args.change_id}`, 'NOT_FOUND');
         sysId = resp.records[0].sys_id;
       }
-      const workNote = 'CAB meeting scheduled for ' + args.date
+      const workNote = 'CAB review date set to ' + args.date
         + (args.duration_minutes ? ', duration: ' + args.duration_minutes + ' minutes' : '')
         + (args.attendees ? ', attendees: ' + args.attendees : '');
       const result = await client.updateRecord('change_request', sysId, {
@@ -244,7 +244,16 @@ export async function executeChangeToolCall(
         cab_required: 'true',
         work_notes: workNote,
       });
-      return { ...result, summary: `Scheduled CAB meeting for change ${args.change_id} on ${args.date}` };
+      // Say exactly what happened: three fields on the change were written. No meeting exists anywhere.
+      return {
+        ...result,
+        action: 'cab_date_recorded',
+        cab_date: args.date,
+        cab_meeting_record_created: false,
+        calendar_invites_sent: false,
+        summary: `Recorded CAB date ${args.date} on change ${args.change_id} (cab_date, cab_required and a work note). No CAB meeting record was created and no invites were sent.`,
+        note: 'To put the change on a real CAB agenda, add it in CAB Workbench on the instance (a CAB meeting and agenda item), or send the invites from your calendar.',
+      };
     }
     default:
       return null;
