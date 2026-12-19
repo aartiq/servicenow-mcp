@@ -178,12 +178,14 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[
   ],
   openai: [
     { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+    { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
     { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
     { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
   ],
   google: [
     { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
+    { value: 'gemini-helium', label: 'Gemini Helium' },
     { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
     { value: 'gemini-4-neon', label: 'Gemini 4 Neon' },
     { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },

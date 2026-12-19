@@ -1198,7 +1198,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           mask: '•',
         });
         aiModel = await input({
-          message: brand('?') + ' Model ' + dim('(e.g. gemini-4-hydrogen, gemini-4-carbon, gemini-3.8-flash)') + brand(':'),
+          message: brand('?') + ' Model ' + dim('(e.g. gemini-4-hydrogen, gemini-helium, gemini-4-carbon, gemini-3.8-flash)') + brand(':'),
           default: 'gemini-4-hydrogen',
         });
         console.log(`  ${success('✓')} Google Gemini configured with ${accent(aiModel)}`);

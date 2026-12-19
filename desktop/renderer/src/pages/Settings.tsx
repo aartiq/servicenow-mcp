@@ -168,12 +168,14 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; d
   ],
   openai: [
     { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: 'Balanced, recommended' },
-    { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', desc: 'Flagship, hardest reasoning and coding' },
+    { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'Flagship, hardest reasoning and coding' },
+    { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', desc: 'Previous flagship' },
     { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', desc: 'Everyday work at lower cost' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna', desc: 'Fastest and cheapest' },
   ],
   google: [
     { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', desc: 'Balanced, recommended' },
+    { value: 'gemini-helium', label: 'Gemini Helium', desc: 'Faster than Hydrogen, same price' },
     { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Most capable (paid tier)' },
     { value: 'gemini-4-neon', label: 'Gemini 4 Neon', desc: 'Newest Gemini 4 model' },
     { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', desc: 'Fast and low cost' },
