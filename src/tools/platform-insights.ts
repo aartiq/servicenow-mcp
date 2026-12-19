@@ -86,7 +86,7 @@ export function getPlatformInsightsToolDefinitions() {
   return [
     {
       name: 'get_release_info',
-      description: 'Which ServiceNow release the instance runs (glide.buildtag.last: family, patch, hotfix), the next family, and the known breaking or behaviour changes on the way (Australia, Brazil), each with a live count of what on this instance it could affect and a list link. Also the recent upgrade history (sys_upgrade_history). Read-only',
+      description: 'Which ServiceNow release the instance runs (glide.buildtag.last: family, patch, hotfix), the next family, and the known breaking or behaviour changes on the way (Australia, Brazil, Brazil Patch 3), each with a live count of what on this instance it could affect and a list link. Also the recent upgrade history (sys_upgrade_history) and known ServiceNow security advisories (for example CVE-2026-138442, KB3241765) checked against the build. Read-only',
       inputSchema: {
         type: 'object',
         properties: {
@@ -217,6 +217,10 @@ const CHANGE_CHECKS: Array<{ match: RegExp; table: string; query: string; label:
   { match: /missing role|does not exist/, table: 'sys_security_acl_role', query: 'sys_user_role.nameISEMPTY^sys_security_acl.active=true', label: 'active ACL role links to roles that do not exist' },
   { match: /deny-by-default/, table: 'sn_aia_agent', query: '', label: 'AI agents (check each has an execute ACL)' },
   { match: /TinyMCE/, table: 'sys_properties', query: 'nameLIKEtinymce', label: 'TinyMCE properties' },
+  { match: /glide\.query_cache\.enabled/, table: 'sys_properties', query: 'name=glide.query_cache.enabled', label: 'glide.query_cache.enabled set explicitly (Patch 3 changes the default to false)' },
+  { match: /Access Auditor/, table: 'scan_check_suite_check', query: 'suite.name=Access Auditor^check.active=true', label: 'active Access Auditor Suite checks (Patch 3 switches them off)' },
+  { match: /Catalog reference variables/, table: 'item_option_new', query: 'type=8^active=true', label: 'active catalog reference variables (answers that are not sys_ids are discarded)' },
+  { match: /glide\.graphql\.require_snc_internal/, table: 'sys_graphql_schema', query: '', label: 'GraphQL schemas' },
 ];
 
 export async function getReleaseInfo(client: ServiceNowClient, args: Record<string, any>): Promise<Record<string, any>> {

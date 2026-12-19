@@ -1126,7 +1126,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `get_release_info` |  | Which ServiceNow release the instance runs (glide.buildtag.last: family, patch, hotfix), the next family, and the known breaking or behaviour changes on the way (Australia, Brazil), each with a live count of what on t... | `target_release`, `include_checks` |
+| `get_release_info` |  | Which ServiceNow release the instance runs (glide.buildtag.last: family, patch, hotfix), the next family, and the known breaking or behaviour changes on the way (Australia, Brazil, Brazil Patch 3), each with a live co... | `target_release`, `include_checks` |
 | `list_process_mining_projects` |  | Process Mining (Process Intelligence) projects (promin_project): table, status, when last mined, templates, and how many automated findings each has. | `include_templates`, `limit` |
 | `get_process_mining_findings` |  | Process Mining findings: automated findings (promin_automated_finding: rework, extra steps, extreme durations, with impacted KPIs, table and field), finding definitions (promin_finding_def) and AI analysis results (pr... | `project`, `limit` |
 | `get_atf_code_coverage` |  | ATF code coverage (sys_atf_code_coverage, Australia and later): covered and executable lines per business rule, script include and other script, merged across test runs, with coverage percent and the tests that hit ea... | `script_table`, `changed_days`, `limit` |

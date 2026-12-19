@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { executePlatformInsightsToolCall, getPlatformInsightsToolDefinitions, listUrl, mergeCoverage, mermaidForTrace } from '../../src/tools/platform-insights.js';
-import { familiesBetween, nextFamily, normaliseFamily, parseBuildTag, releaseContext } from '../../src/servicenow/release.js';
+import { checkAdvisories, familiesBetween, nextFamily, normaliseFamily, parseBuildTag, releaseContext, SECURITY_ADVISORIES, checkAdvisory } from '../../src/servicenow/release.js';
 import type { ServiceNowClient } from '../../src/servicenow/client.js';
 
 const client = {
@@ -28,12 +28,65 @@ describe('release awareness', () => {
   });
   it('lists Brazil changes for an Australia instance and both for a Zurich one', () => {
     const a = releaseContext('glide-australia-02-11-2026__patch5');
-    expect(a.target).toMatchObject({ family: 'brazil', status: 'early_availability' });
+    expect(a.target).toMatchObject({ family: 'brazil', status: 'ga' });
     expect(a.changes_to_check.every((c) => c.release === 'Brazil')).toBe(true);
     expect(a.changes_to_check.some((c) => /Basic auth/.test(c.change))).toBe(true);
     const z = releaseContext('glide-zurich-07-01-2025__patch3', 'brazil');
     expect(new Set(z.changes_to_check.map((c) => c.release))).toEqual(new Set(['Australia', 'Brazil']));
     expect(releaseContext('glide-brazil-09-01-2026__patch2').note).toMatch(/newest family/);
+  });
+  it('knows Brazil is GA, Canada is only planned, and Patch 3 changes are still ahead for Patch 2', () => {
+    const b = releaseContext('glide-brazil-09-01-2026__patch2w50-12-01-2026');
+    expect(b.ga_family).toBe('Brazil');
+    expect(b.early_availability_family).toBeNull();
+    expect(b.target).toBeUndefined();
+    expect(b.planned_next_family).toMatchObject({ family: 'canada', status: 'planned' });
+    expect(b.note).toMatch(/Canada is planned next \(unconfirmed\)/);
+    const p3 = b.changes_to_check.filter((c) => c.patch === 3);
+    expect(p3.length).toBe(5);
+    expect(p3.some((c) => /query_cache/.test(c.change))).toBe(true);
+    expect(b.changes_to_check.every((c) => c.patch === 3)).toBe(true);
+    const done = releaseContext('glide-brazil-09-01-2026__patch3');
+    expect(done.changes_to_check).toEqual([]);
+    const au = releaseContext('glide-australia-02-11-2026__patch5cw51-12-11-2026');
+    expect(au.changes_to_check.filter((c) => c.patch === 3).length).toBe(5);
+    expect(au.planned_next_family?.label).toBe('Canada');
+  });
+  it('parses patch letters and weekly builds', () => {
+    expect(parseBuildTag('glide-australia-02-11-2026__patch5cw51-12-11-2026')).toMatchObject({ patch: 5, patch_letter: 'c', week: 51 });
+    expect(parseBuildTag('glide-brazil-09-01-2026__patch2w46-11-14-2026')).toMatchObject({ patch: 2, week: 46 });
+    expect(parseBuildTag('glide-brazil-09-01-2026__patch2w46-11-14-2026').patch_letter).toBeUndefined();
+    expect(parseBuildTag('glide-zurich-07-01-2025__patch12m')).toMatchObject({ patch: 12, patch_letter: 'm' });
+  });
+});
+
+describe('security advisories', () => {
+  const cve = SECURITY_ADVISORIES.find((a) => a.id === 'CVE-2026-138442')!;
+  it('lists builds named as fixed, and never says vulnerable', () => {
+    expect(checkAdvisory('glide-australia-02-11-2026__patch5cw51-12-11-2026', cve).status).toBe('listed_fixed');
+    expect(checkAdvisory('glide-australia-02-11-2026__patch9', cve).status).toBe('listed_fixed');
+    expect(checkAdvisory('glide-brazil-09-01-2026__patch2w46-11-14-2026', cve).status).toBe('listed_fixed');
+    expect(checkAdvisory('glide-brazil-09-01-2026__patch2m', cve).status).toBe('listed_fixed');
+    expect(checkAdvisory('glide-zurich-07-01-2025__patch12aw48-11-28-2026', cve).status).toBe('listed_fixed');
+    for (const tag of ['glide-australia-02-11-2026__patch5bw45-11-01-2026', 'glide-australia-02-11-2026__patch5', 'glide-brazil-09-01-2026__patch1', 'glide-yokohama-03-01-2025__patch13-hotfix5', 'glide-zurich-07-01-2025__patch10-hotfix4']) {
+      const r = checkAdvisory(tag, cve);
+      expect(r.status).toBe('check_kb');
+      expect(r.summary).toMatch(/Check KB3241765/);
+      expect(r.summary).not.toMatch(/vulnerable/i);
+    }
+  });
+  it('treats newer patches as probably fixed but still points to the KB', () => {
+    const r = checkAdvisory('glide-brazil-09-01-2026__patch3', cve);
+    expect(r.status).toBe('newer_than_listed');
+    expect(r.summary).toMatch(/confirm in KB3241765/);
+    expect(checkAdvisory('glide-australia-02-11-2026__patch10', cve).status).toBe('newer_than_listed');
+  });
+  it('handles an unknown build and reports secondary sources', () => {
+    const [r] = checkAdvisories('');
+    expect(r.status).toBe('unknown_build');
+    expect(r.source_note).toMatch(/secondary/);
+    expect(r.exploitation.length).toBe(2);
+    expect(releaseContext('glide-australia-02-11-2026__patch5cw51-12-11-2026').security_advisories[0].status).toBe('listed_fixed');
   });
 });
 
@@ -60,6 +113,8 @@ describe('get_release_info', () => {
     expect(r.upgrade_history[0]).toMatchObject({ skipped: 3, record_url: expect.stringContaining('sys_upgrade_history') });
     expect(r.instance_checks.length).toBeGreaterThan(0);
     expect(r.instance_checks[0]).toMatchObject({ count: 7, list_url: expect.stringContaining('_list.do') });
+    expect(r.instance_checks.some((c: any) => c.table === 'scan_check_suite_check')).toBe(true);
+    expect(r.security_advisories[0]).toMatchObject({ id: 'CVE-2026-138442', kb: 'KB3241765', status: 'check_kb' });
   });
 });
 

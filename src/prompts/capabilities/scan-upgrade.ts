@@ -1,6 +1,6 @@
 import type { CapabilityDefinition } from '../types.js';
 import { instanceScanSection } from '../instance-scan-section.js';
-import { CURRENT_GA_FAMILY, EARLY_AVAILABILITY_FAMILY, KNOWN_RELEASE_CHANGES, familyLabel, normaliseFamily } from '../../servicenow/release.js';
+import { CURRENT_GA_FAMILY, EARLY_AVAILABILITY_FAMILY, KNOWN_RELEASE_CHANGES, PLANNED_NEXT_FAMILY, SECURITY_ADVISORIES, familyLabel, normaliseFamily } from '../../servicenow/release.js';
 
 const capability: CapabilityDefinition = {
   name: 'scan-upgrade',
@@ -44,18 +44,19 @@ const capability: CapabilityDefinition = {
 
     const knownChanges = (['australia', 'brazil'] as const).flatMap((f) => [
       `### ${familyLabel(f)}${f === CURRENT_GA_FAMILY ? ' (current GA family)' : f === EARLY_AVAILABILITY_FAMILY ? ' (early availability)' : ''}`,
-      ...(KNOWN_RELEASE_CHANGES[f] ?? []).map((c) => `- **${c.area}:** ${c.change}. Check: ${c.check}.`),
+      ...(KNOWN_RELEASE_CHANGES[f] ?? []).map((c) => `- **${c.area}${c.patch ? ` (Patch ${c.patch}, ${c.patch_released})` : ''}:** ${c.change}. Check: ${c.check}.`),
       '',
     ]);
     const releaseSection = [
       '## 0. Which release, and what changes on the way',
       '',
       'Start with `get_release_info` (it reads glide.buildtag.last). Name the current family and patch, the target family, and whether the target is GA or early availability. Use its `changes_to_check` and `instance_checks`: every check has a live count and a list link, so cite them and link them.',
-      `Release families as of November 2026: ${familyLabel(CURRENT_GA_FAMILY)} is the current GA family and ${familyLabel(EARLY_AVAILABILITY_FAMILY)} is in early availability. Older names such as Zurich, Yokohama or Xanadu are still accepted as targets.`,
+      `Release families as of December 2026: ${familyLabel(CURRENT_GA_FAMILY)} is the current GA family (Patch 2 was the GA build, Patch 3 shipped 2026-12-08)${EARLY_AVAILABILITY_FAMILY ? ` and ${familyLabel(EARLY_AVAILABILITY_FAMILY)} is in early availability` : ''}. ${PLANNED_NEXT_FAMILY.label} is planned next but unconfirmed (third-party calendars only), so never present it as a target. Older names such as Zurich, Yokohama or Xanadu are still accepted as targets.`,
       '',
       'Known changes that can break or change behaviour:',
       '',
       ...knownChanges,
+      `Security advisories: \`get_release_info\` also returns \`security_advisories\`, the build checked against the fixed builds of ${SECURITY_ADVISORIES.map((a) => `${a.id} (${a.kb}, CVSS ${a.cvss})`).join(', ')}. The fixed-build lists come from secondary sources and the KB needs a login, so report "listed as fixed" or "check the KB", never "vulnerable".`,
       'Also use `get_dashboard_migration_status` (legacy PA dashboards are unsupported from Australia) and `get_acl_posture` (ACLs naming missing roles deny everyone from Brazil). The upgrade history in `get_release_info` shows how many records were skipped last time; skipped-record details need an admin account.',
     ];
 

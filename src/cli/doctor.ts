@@ -12,6 +12,7 @@ import { detectClients } from './detect-clients.js';
 import { configureProxy, extraCaStatus, proxyStatus, readProxyEnv, type ProxyStatus } from '../utils/proxy.js';
 import { runWithToolCall } from '../utils/call-context.js';
 import { isAtfEnabled, isCmdbWriteEnabled, isScriptingEnabled, isWriteEnabled } from '../utils/permissions.js';
+import type { AdvisoryCheck } from '../servicenow/release.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -73,6 +74,20 @@ export function basicAuthCheck(input: {
       : `${mode}; default decision "${decision || 'unknown'}" and this Basic auth account is not on the allowlist`,
     fix: 'Switch this instance to OAuth in `nowaikit setup` (recommended), or ask an admin to grant snc_basic_auth_api_access to the account.',
   };
+}
+
+/**
+ * Known ServiceNow security advisories against the instance build tag. The fixed-build lists come from
+ * secondary sources (the KB needs a login), so a build that is not listed gets "check the KB", not a verdict.
+ */
+export function advisoryChecks(checks: AdvisoryCheck[]): CheckResult[] {
+  return checks.map((a) => ({
+    id: `advisory_${a.id.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    title: `${a.id} (${a.kb})`,
+    status: a.status === 'listed_fixed' ? 'ok' : a.status === 'check_kb' ? 'warn' : 'info',
+    detail: a.summary,
+    fix: a.status === 'listed_fixed' ? undefined : `Look up your build in ${a.kb} on the ServiceNow Support portal (login needed). The fixed builds we know of, from secondary sources: ${a.fixed_builds}`,
+  }));
 }
 
 /** Compare dotted versions. Returns -1, 0 or 1. */
@@ -356,9 +371,12 @@ async function instanceChecks(opts: DoctorOptions): Promise<CheckResult[]> {
     if (tag) {
       const { releaseContext } = await import('../servicenow/release.js');
       const ctx = releaseContext(tag);
-      const name = ctx.current.label ? `${ctx.current.label}${ctx.current.patch ? ` patch ${ctx.current.patch}` : ''}` : '';
-      const next = ctx.target ? `; next family ${ctx.target.label}${ctx.target.status === 'early_availability' ? ' (early availability)' : ''}` : '';
+      const name = ctx.current.label ? `${ctx.current.label}${ctx.current.patch ? ` patch ${ctx.current.patch}${ctx.current.patch_letter ?? ''}` : ''}` : '';
+      const next = ctx.target
+        ? `; next family ${ctx.target.label}${ctx.target.status === 'early_availability' ? ' (early availability)' : ctx.target.status === 'ga' ? ' (GA)' : ''}`
+        : ctx.planned_next_family ? `; ${ctx.planned_next_family.label} is planned next (unconfirmed)` : '';
       out.push({ id: 'release', title: 'ServiceNow release', status: 'info', detail: name ? `${name}${next} (${tag})` : tag });
+      out.push(...advisoryChecks(ctx.security_advisories));
     }
   } catch { /* optional */ }
 

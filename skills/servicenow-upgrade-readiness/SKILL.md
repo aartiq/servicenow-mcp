@@ -11,7 +11,7 @@ Turn the known changes in the next family release into a checklist sized to this
 
 ## Workflow
 
-1. **Where are we.** `get_release_info` reads `glide.buildtag.last` to find the current family (for example Australia) and the next one (Brazil). It returns the known breaking changes with live counts from this instance and list links for each.
+1. **Where are we.** `get_release_info` reads `glide.buildtag.last` to find the current family (for example Australia) and the next one (Brazil, GA since Patch 2). It returns the known breaking changes, including the Brazil Patch 3 behaviour changes, with live counts from this instance and list links for each. It also returns `security_advisories`: the build checked against known ServiceNow advisories such as CVE-2026-138442 (KB3241765). Report a build as "listed as fixed" or "check the KB", never as vulnerable, because the fixed-build lists come from secondary sources.
 2. **Upgradability.** `get_instance_scan_findings` filtered to the upgradability category, for customisations that will be skipped or need review.
 3. **Dashboards.** `get_dashboard_migration_status` for legacy Performance Analytics dashboards still to move to Platform Analytics.
 4. **Access.** `get_acl_posture` for ACLs that reference roles that do not exist. In Brazil these deny everyone, so they are a priority fix (see servicenow-acl-auditor).

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { basicAuthCheck, classifyProbe, compareVersions, inspectClientConfig } from '../../src/cli/doctor.js';
+import { advisoryChecks, basicAuthCheck, classifyProbe, compareVersions, inspectClientConfig } from '../../src/cli/doctor.js';
+import { checkAdvisories } from '../../src/servicenow/release.js';
 
 describe('doctor helpers', () => {
   it('compares versions', () => {
@@ -60,5 +61,24 @@ describe('doctor Basic auth restriction check', () => {
     expect(warn.fix).toMatch(/OAuth/);
     const fail = basicAuthCheck({ authMethod: 'basic', props: { ...props, 'glide.authenticate.basic_auth.restriction.default_decision': 'Deny' }, roles: new Set(), webServiceOnly: false });
     expect(fail.status).toBe('fail');
+  });
+});
+
+describe('doctor security advisory check', () => {
+  it('passes a build on the fixed list (demo2 build tag)', () => {
+    const [r] = advisoryChecks(checkAdvisories('glide-australia-02-11-2026__patch5cw51-12-11-2026'));
+    expect(r).toMatchObject({ id: 'advisory_cve_2026_138442', status: 'ok' });
+    expect(r.fix).toBeUndefined();
+  });
+  it('warns with "check KB3241765" for an older build, never a verdict', () => {
+    const [r] = advisoryChecks(checkAdvisories('glide-australia-02-11-2026__patch5bw44-10-30-2026'));
+    expect(r.status).toBe('warn');
+    expect(r.detail).toMatch(/Check KB3241765/);
+    expect(r.detail).not.toMatch(/vulnerable/i);
+    expect(r.fix).toMatch(/secondary sources/);
+  });
+  it('is informational for a newer patch or an unreadable build', () => {
+    expect(advisoryChecks(checkAdvisories('glide-brazil-09-01-2026__patch3'))[0].status).toBe('info');
+    expect(advisoryChecks(checkAdvisories('weird'))[0].status).toBe('info');
   });
 });
