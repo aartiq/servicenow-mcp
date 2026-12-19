@@ -2,7 +2,7 @@
  * Persistent config store for nowaikit CLI.
  * Stores named instance configs at ~/.config/nowaikit/instances.json
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 import type { LlmProvider } from '../direct/llm-client.js';
@@ -102,11 +102,34 @@ function configPath(): string {
   return join(configDir(), 'instances.json');
 }
 
+/**
+ * The store holds instance passwords and client secrets in clear text, so the directory and the
+ * file are owner-only. Modes passed at creation do not change a file that already exists, so both
+ * are tightened on every save. On Windows chmod is a no-op and the user profile ACL is what applies.
+ */
 function ensureDir(): void {
   const dir = configDir();
   if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
   }
+  try { chmodSync(dir, 0o700); } catch { /* Windows, or not the owner */ }
+}
+
+/** Write a file that contains credentials: owner read/write only, also when it already existed. */
+export function writeSecretFile(path: string, content: string): void {
+  writeFileSync(path, content, { encoding: 'utf8', mode: 0o600 });
+  try { chmodSync(path, 0o600); } catch { /* Windows, or not the owner */ }
+}
+
+/** Instance URLs must be https (credentials go out on every request) unless explicitly overridden. */
+export function assertHttpsInstanceUrl(url: string): void {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { throw new Error(`"${url}" is not a valid instance URL. Use the full https URL, e.g. https://acme.service-now.com.`); }
+  if (parsed.protocol === 'https:' || process.env.NOWAIKIT_ALLOW_INSECURE_HTTP === 'true') return;
+  throw new Error(
+    `Instance URL ${parsed.protocol}//${parsed.host} is not https. NowAIKit only connects over https, because credentials are sent with every request. ` +
+      'Use https://, or set NOWAIKIT_ALLOW_INSECURE_HTTP=true for a local test server.',
+  );
 }
 
 export function loadConfig(): NowaikitConfig {
@@ -128,10 +151,11 @@ export function loadConfig(): NowaikitConfig {
 
 export function saveConfig(config: NowaikitConfig): void {
   ensureDir();
-  writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8');
+  writeSecretFile(configPath(), JSON.stringify(config, null, 2));
 }
 
 export function addInstance(instance: InstanceConfig): void {
+  assertHttpsInstanceUrl(instance.instanceUrl);
   const config = loadConfig();
   config.instances[instance.name] = instance;
   if (!config.defaultInstance) {

@@ -1,11 +1,11 @@
 /**
  * Config writers — each writer knows how to inject nowaikit into a specific AI client.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
+import { readFileSync, mkdirSync, existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
-import type { InstanceConfig } from '../config-store.js';
+import { execFileSync } from 'child_process';
+import { writeSecretFile, type InstanceConfig } from '../config-store.js';
 import type { DetectedClient } from '../detect-clients.js';
 
 export interface WriteResult {
@@ -79,7 +79,8 @@ function mergeJsonConfig(path: string, key: string, entry: Record<string, unknow
     existing[key] = {};
   }
   (existing[key] as Record<string, unknown>)['nowaikit'] = entry;
-  writeFileSync(path, JSON.stringify(existing, null, 2), 'utf8');
+  // The entry carries the instance password or client secret: keep the file owner-only.
+  writeSecretFile(path, JSON.stringify(existing, null, 2));
 }
 
 /** Write to any client that uses `mcpServers` JSON key. */
@@ -113,18 +114,41 @@ function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): Writ
   }
 }
 
+/** Characters cmd.exe treats specially even inside an argument (it expands %VAR% and splits on quotes). */
+const CMD_UNSAFE = /["%^&|<>!\r\n]/;
+
+/**
+ * Arguments for `claude mcp add`, as an array. Values are never joined into a shell string, so a
+ * password with a space, `$`, `;` or a backtick is passed through as one literal argument.
+ */
+export function claudeMcpAddArgs(instance: InstanceConfig, server: string = serverPath()): string[] {
+  const args = ['mcp', 'add', 'nowaikit', 'node', server];
+  for (const [k, v] of Object.entries(buildEnvBlock(instance))) args.push('--env', `${k}=${v}`);
+  return args;
+}
+
 /** Run `claude mcp add` for Claude Code. */
 function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig): WriteResult {
-  const env = buildEnvBlock(instance);
-  const envFlags = Object.entries(env)
-    .map(([k, v]) => `--env ${k}=${v}`)
-    .join(' ');
-  const cmd = `claude mcp add nowaikit node ${serverPath()} ${envFlags}`;
+  const args = claudeMcpAddArgs(instance);
   try {
-    execSync(cmd, { stdio: 'pipe' });
+    if (process.platform === 'win32') {
+      // `claude` is a .cmd shim on Windows, which Node only runs through cmd.exe. cmd re-parses the
+      // line, so values it could reinterpret are not passed at all.
+      if (args.some((a) => CMD_UNSAFE.test(a))) {
+        return {
+          success: false,
+          message: 'A value (usually the password) contains characters cmd.exe cannot pass safely. Add the server by hand: run `claude mcp add nowaikit node <path to dist/server.js>` with the --env values from `nowaikit setup`, or use a JSON-configured client.',
+        };
+      }
+      execFileSync('claude', args.map((a) => (/[\s]/.test(a) ? `"${a}"` : a)), { stdio: 'pipe', shell: true });
+    } else {
+      execFileSync('claude', args, { stdio: 'pipe' });
+    }
     return { success: true, message: 'Added via `claude mcp add nowaikit`' };
   } catch (err) {
-    return { success: false, message: `claude mcp add failed: ${err}` };
+    // The failed command line is part of the error text, and it contains the credentials.
+    const reason = (err as { code?: string })?.code === 'ENOENT' ? 'the `claude` command was not found' : 'the command exited with an error';
+    return { success: false, message: `claude mcp add failed: ${reason}` };
   }
 }
 
@@ -133,7 +157,7 @@ function writeDotEnv(client: DetectedClient, instance: InstanceConfig): WriteRes
   const env = buildEnvBlock(instance);
   const lines = Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n');
   try {
-    writeFileSync(client.configPath, lines + '\n', 'utf8');
+    writeSecretFile(client.configPath, lines + '\n');
     return { success: true, message: `Written to ${client.configPath}` };
   } catch (err) {
     return { success: false, message: `Failed to write .env: ${err}` };
