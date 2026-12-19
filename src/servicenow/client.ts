@@ -18,6 +18,7 @@ import { gateOutgoing } from '../utils/write-gate.js';
 import { getToolCall, withInternalWrites } from '../utils/call-context.js';
 import { requireScripting } from '../utils/permissions.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { assertPublicHttpsUrl, safeFetch } from '../utils/safe-fetch.js';
 
 /**
  * Actionable checklist appended to a 401 on Basic auth. A raw "User is not
@@ -1657,7 +1658,9 @@ export class ServiceNowClient {
     contentType?: string,
     sourceHeaders?: Record<string, string>
   ): Promise<any> {
-    const MAX_FETCH_BYTES = 50 * 1024 * 1024; // 50MB safety cap on server-side fetch
+    // Size cap and deadline for the server-side fetch. Both can be tuned, neither can be switched off.
+    const MAX_FETCH_BYTES = (Number(process.env.NOWAIKIT_UPLOAD_MAX_MB) > 0 ? Number(process.env.NOWAIKIT_UPLOAD_MAX_MB) : 50) * 1024 * 1024;
+    const timeoutMs = Number(process.env.NOWAIKIT_SOURCE_URL_TIMEOUT_MS) > 0 ? Number(process.env.NOWAIKIT_SOURCE_URL_TIMEOUT_MS) : 60_000;
 
     let src: URL;
     try {
@@ -1665,38 +1668,16 @@ export class ServiceNowClient {
     } catch {
       throw new ServiceNowError(`source_url is not a valid URL: ${sourceUrl}`, 'INVALID_REQUEST');
     }
-    if (src.protocol !== 'https:' && src.protocol !== 'http:') {
-      throw new ServiceNowError(`source_url must be http(s), got ${src.protocol}`, 'INVALID_REQUEST');
-    }
+    // Check the scheme and the resolved address before anything is sent (safeFetch repeats this on
+    // every redirect hop). Loopback, private, link-local and metadata addresses are refused.
+    await assertPublicHttpsUrl(src);
 
     logger.info(`Fetching attachment "${fileName}" from source URL for ${table}:${recordSysId}`);
 
-    let fetched: Response;
-    try {
-      fetched = await fetch(src, { headers: sourceHeaders ?? {} });
-    } catch (error) {
-      throw new ServiceNowError(
-        `Failed to fetch source_url: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        'ATTACHMENT_SOURCE_FETCH_FAILED'
-      );
-    }
-    if (!fetched.ok) {
-      throw new ServiceNowError(
-        `source_url returned HTTP ${fetched.status} ${fetched.statusText}`,
-        'ATTACHMENT_SOURCE_FETCH_FAILED'
-      );
-    }
+    const fetched = await safeFetch(src, { headers: sourceHeaders ?? {}, timeoutMs, maxBytes: MAX_FETCH_BYTES });
+    const binary = fetched.bytes;
 
-    const arrayBuf = await fetched.arrayBuffer();
-    const binary = Buffer.from(arrayBuf);
-    if (binary.length > MAX_FETCH_BYTES) {
-      throw new ServiceNowError(
-        `Fetched file is ${(binary.length / 1024 / 1024).toFixed(1)}MB, over the ${MAX_FETCH_BYTES / 1024 / 1024}MB limit`,
-        'ATTACHMENT_TOO_LARGE'
-      );
-    }
-
-    const responseType = fetched.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || '';
+    const responseType = fetched.contentType;
     const resolvedType = contentType || responseType || guessContentType(fileName);
 
     // Phantom-attachment guard: a protected/expired link (e.g. SharePoint) often returns a tiny

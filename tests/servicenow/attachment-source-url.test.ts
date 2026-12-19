@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ServiceNowClient } from '../../src/servicenow/client.js';
 
+// source_url hosts are resolved and checked before the fetch. Tests never touch real DNS.
+const dns = vi.hoisted(() => ({ lookup: vi.fn(async (_host: string) => [{ address: '93.184.216.34', family: 4 }]) }));
+vi.mock('node:dns/promises', () => ({ lookup: dns.lookup, default: { lookup: dns.lookup } }));
+
 /**
  * upload_attachment must support a server-side fetch (source_url) so large files never travel
  * through the LLM/tool call as base64. content_type is inferred when not supplied, protected URLs
