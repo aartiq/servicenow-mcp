@@ -8,6 +8,66 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-XX
+
+NowAIKit 5.2 adds record history, ServiceNow SDK 4.15.0 with `fluent_move`, release and advisory
+awareness, and skills served over MCP. It also puts every tool call through one security gate. Some of
+that changes behaviour you may rely on, so read "Upgrading from 5.1" in the README before you update.
+
+### Added
+- **Record history.** `get_record_history` shows who changed which field on a record, when, and from
+  what to what, with work notes and comments. Look a record up by sys_id or number and narrow it by
+  field, user or date.
+- **ServiceNow SDK 4.15.0 and `fluent_move`.** `fluent_move` claims existing global records (business
+  rules, script includes, ACLs and other metadata) into a global Fluent app with `now-sdk move`. It
+  checks the sys_ids and the project before it asks for confirmation, and runs as a background job.
+  4.15.0 is now the recommended SDK. Older versions keep working, with a warning.
+- **Release and advisory awareness.** `get_release_info` and `nowaikit doctor` treat Brazil as the
+  current family, list the Brazil Patch 3 behaviour changes with a live count of what they touch on your
+  instance, read the patch letter and week from the build tag, and check your build against the fixed
+  builds for CVE-2026-138442 (KB3241765).
+- **Skills over MCP.** The NowAIKit skills (incident triage, change risk review, ACL audit, upgrade
+  readiness and the rest) are served through the MCP Skills extension, so clients that support it list
+  them with no extra install. `NOWAIKIT_MCP_SKILLS=false` turns this off and `NOWAIKIT_SKILLS_DIR` serves
+  your own folder.
+- **Server instructions.** The server now tells the client what it can do. In lean mode that includes
+  the fact that most of the catalog is reached through `search_tools`, which now lists each tool's
+  parameter names as well.
+- **Corporate proxies.** `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` are honoured, and `nowaikit doctor`
+  shows whether a proxy was applied.
+- **Newer models** in the desktop app and setup pickers: `gpt-6.3-astra` and `gemini-helium`. Defaults
+  are unchanged.
+
+### Changed
+- **Interactive forms follow MCP Apps 2.2.0.** They declare their display modes, the catalog form keeps
+  what you typed if the host reloads it (never password fields), and hosts can open My approvals from
+  their own UI.
+- **The server starts without an instance**, so directories and registries can list its tools before
+  anything is configured.
+- **Tools that ServiceNow has no API for** now return `status: "not_supported"` with what to use
+  instead, and change nothing.
+- **Long results are trimmed** at `NOWAIKIT_MAX_OUTPUT_CHARS` (100,000 characters by default) and say
+  how to page.
+
+### Security
+- **One gate for every tool call.** Each call is checked against the permission tier of the instance it
+  really targets, from every entry point (MCP, `run_tool`, REST, A2A, jobs, embed and direct mode). The
+  write guardrails apply to every write path, batches and imports included, and each write call leaves
+  one audit entry that names the instance it hit.
+- **Separate tiers for code and the CMDB.** Running or changing code needs `SCRIPTING_ENABLED`, and any
+  write to a CMDB table needs `CMDB_WRITE_ENABLED`, on top of `WRITE_ENABLED`.
+- **Permissions follow the instance.** An instance stored as read-only stays read-only after
+  `switch_instance`, even when `WRITE_ENABLED=true` is set for the client. Environment flags are now a
+  ceiling.
+- **More confirmation, in the right place.** Destructive tools, `run_tool` and batches with a write ask
+  first and name the instance. A call the gate would refuse anyway is not confirmed, so you see the
+  setting it needs instead.
+- **Safer inputs.** Values from tool arguments are checked before they go into a ServiceNow query, so
+  a value cannot add conditions of its own. Table names, field names and sys_ids are validated too.
+- **Safer connections and files.** `http://` instances are refused unless
+  `NOWAIKIT_ALLOW_INSECURE_HTTP=true`, `source_url` downloads must come from a public https address, and
+  setup writes credential files readable by the owner only.
+
 ## [5.1.0] - 2026-11-21
 
 ### Added

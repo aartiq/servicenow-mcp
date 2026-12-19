@@ -3,7 +3,7 @@
   "name": "io.github.aartiq/nowaikit",
   "title": "NowAIKit: MCP server for ServiceNow",
   "description": "AI toolkit for ServiceNow: 500+ tools for Claude, ChatGPT, Copilot and any MCP client.",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "websiteUrl": "https://nowaikit.com",
   "repository": {
     "url": "https://github.com/aartiq/servicenow-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "nowaikit",
-      "version": "5.1.0",
+      "version": "5.2.0",
       "transport": {
         "type": "stdio"
       },
