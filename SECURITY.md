@@ -246,6 +246,12 @@ credential stores, NowAIKit's own stores, system directories), with symlinks res
   `NOWAIKIT_SYNC_DIR/<table>/<sys_id>`. A file pulled from one instance can be pushed to another that
   has a record with the same sys_id. Pass `expected_updated_on` to `push_artifact`, or use one sync
   folder per instance.
+- **SDK commands talk to the instance themselves.** The `fluent_*` tools run the ServiceNow SDK
+  CLI, which signs in with its own saved login and sends its own requests. The tier check applies to
+  each tool, but the per-request write gate and the table and field guardrails do not see what the
+  SDK sends. For example, `fluent_move` claims global records (business rules, script includes, ACLs)
+  into a global app with `FLUENT_ENABLED` and `WRITE_ENABLED`, without the scripting tier. It asks
+  for confirmation first. Leave `FLUENT_ENABLED` off where those guardrails matter.
 - **Some tools cannot do what their name says.** `scan_vulnerabilities`, `ml_train_anomaly_detector`,
   `schedule_notification`, `rollback_deployment`, `create_solution_package`, `run_atf_test` and
   `run_security_playbook` return `status: "not_supported"` with what to use instead, because

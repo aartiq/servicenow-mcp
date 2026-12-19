@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 // Capture every now-sdk invocation instead of running npx.
 const calls: Array<{ args: string[]; cwd?: string }> = [];
 let failNextFrozen = false;
+let sdkVersion = '4.14.2';
+let failMove = false;
 vi.mock('child_process', () => ({
   execFile: (_cmd: string, args: string[], opts: any, cb: (e: any, r: any) => void) => {
     calls.push({ args: args.slice(1), cwd: opts?.cwd });
     if (failNextFrozen && args.includes('--frozenKeys')) { failNextFrozen = false; cb(Object.assign(new Error('build failed'), { stderr: 'Keys file is out-of-date' }), null); return; }
-    const out = args.includes('--version') ? '4.14.2'
+    if (failMove && args[1] === 'move') { cb(Object.assign(new Error('move failed'), { stderr: 'Unknown argument: ids' }), null); return; }
+    const out = args.includes('--version') ? sdkVersion
       : args[1] === 'auth' ? '[now-sdk] Listing all credentials:\n[other]\n      host = https://other.service-now.com\n      default = Yes\n[mydemo]\n      host = https://demo.service-now.com\n      default = No\n'
       : args[1] === 'query' || args[1] === 'exec' ? '{"ok":true}' : 'done';
     cb(null, { stdout: out, stderr: '' });
@@ -140,10 +146,64 @@ describe('Fluent SDK CLI arguments (now-sdk 4.14.2)', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('tracks SDK 4.14.2', async () => {
+  it('recommends SDK 4.15.0 and only warns on 4.14.2', async () => {
     const v = await executeFluentToolCall(client, 'fluent_version', {});
-    expect(v).toMatchObject({ installed: '4.14.2', recommended: '4.14.2', upToDate: true });
+    expect(v).toMatchObject({ installed: '4.14.2', recommended: '4.15.0', upToDate: false });
+    expect(v.warning).toMatch(/older than the recommended 4\.15\.0/);
+    sdkVersion = '4.15.0';
+    expect(await executeFluentToolCall(client, 'fluent_version', {})).toMatchObject({ upToDate: true, warning: undefined });
+    sdkVersion = '4.14.2';
+    // Older SDKs keep working for everything else.
+    await executeFluentToolCall(client, 'fluent_pack', {});
+    expect(last().args).toEqual(['pack']);
     const names = getFluentToolDefinitions().map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies', 'fluent_pack', 'fluent_exec']));
+  });
+
+  describe('fluent_move (now-sdk 4.15.0)', () => {
+    let dir = '';
+    const id1 = 'a'.repeat(32);
+    const id2 = 'b'.repeat(32);
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'nk-move-'));
+      writeFileSync(join(dir, 'now.config.json'), JSON.stringify({ scope: 'global', scopeId: 'c'.repeat(32) }));
+    });
+    afterEach(() => { rmSync(dir, { recursive: true, force: true }); failMove = false; sdkVersion = '4.14.2'; });
+
+    it('passes ids as separate array arguments with --source, auth and timeouts, and reports claims', async () => {
+      mkdirSync(join(dir, 'src', 'fluent', 'generated'), { recursive: true });
+      writeFileSync(join(dir, 'src', 'fluent', 'generated', '.claims.json'), JSON.stringify({ [`sys_script_${id1}`]: [`2026-12-19 10:00:00;${'c'.repeat(32)};global;`] }));
+      const r = await executeFluentToolCall({ instanceUrl: 'https://demo.service-now.com' } as any, 'fluent_move', { ids: [id1, id2], directory: dir, timeout: 120, connect_timeout: 15 });
+      const mv = calls.find((c) => c.args[0] === 'move')!;
+      expect(mv.args).toEqual(['move', '--ids', id1, id2, '--source', dir, '--timeout', '120', '--connect-timeout', '15', '--auth', 'mydemo']);
+      expect(mv.cwd).toBe(dir);
+      expect(r).toMatchObject({ action: 'move_completed', requested: 2, claimed: [id1], not_claimed: [id2] });
+      expect(r.note).toMatch(/not moved/);
+      expect(r.claims_file).toBe(join(dir, 'src', 'fluent', 'generated', '.claims.json'));
+    });
+
+    it('refuses scoped projects, bad ids and a missing config before running the SDK', async () => {
+      writeFileSync(join(dir, 'now.config.json'), JSON.stringify({ scope: 'x_acme_app' }));
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: dir })).rejects.toThrow(/only works in a global app/);
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: ['abc; rm -rf /'], directory: dir })).rejects.toThrow(/Not a sys_id/);
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [], directory: dir })).rejects.toThrow(/ids is required/);
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: join(dir, 'nope') })).rejects.toThrow(/No now.config.json/);
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: dir, timeout: -1 })).rejects.toThrow();
+      expect(calls.filter((c) => c.args[0] === 'move')).toHaveLength(0);
+    });
+
+    it('needs FLUENT_ENABLED and WRITE_ENABLED', async () => {
+      process.env.WRITE_ENABLED = 'false';
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: dir })).rejects.toThrow();
+      process.env.WRITE_ENABLED = 'true';
+      process.env.FLUENT_ENABLED = 'false';
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: dir })).rejects.toThrow();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('explains that an SDK older than 4.15.0 has no move command', async () => {
+      failMove = true;
+      await expect(executeFluentToolCall(client, 'fluent_move', { ids: [id1], directory: dir, auth: 'x' })).rejects.toThrow(/needs @servicenow\/sdk 4\.15\.0 or later; this project runs 4\.14\.2/);
+    });
   });
 });

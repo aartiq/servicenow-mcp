@@ -148,7 +148,7 @@ Includes:
 - ATF testing tools and ATF code coverage (`get_atf_code_coverage`)
 - What runs when for a table operation (`trace_table_operation`) and the release check (`get_release_info`)
 - Scoped applications
-- Fluent and ServiceNow SDK tools (`fluent_init`, `fluent_build`, `fluent_install`, `fluent_pack` and the rest)
+- Fluent and ServiceNow SDK tools (`fluent_init`, `fluent_build`, `fluent_install`, `fluent_pack`, `fluent_move` for global apps and the rest)
 - ServiceNow documentation search
 - Instance Scan (suites, findings, summary, running a scan)
 - Core read tools

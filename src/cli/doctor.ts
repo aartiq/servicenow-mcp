@@ -13,6 +13,7 @@ import { configureProxy, extraCaStatus, proxyStatus, readProxyEnv, type ProxySta
 import { runWithToolCall } from '../utils/call-context.js';
 import { isAtfEnabled, isCmdbWriteEnabled, isScriptingEnabled, isWriteEnabled } from '../utils/permissions.js';
 import type { AdvisoryCheck } from '../servicenow/release.js';
+import { MIN_RECOMMENDED_SDK } from '../tools/fluent.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -237,9 +238,10 @@ async function sdkCheck(offline?: boolean): Promise<CheckResult> {
   try {
     const { stdout } = await execFileAsync('now-sdk', ['--version'], { timeout: 15000 });
     const v = (stdout.match(/\d+\.\d+\.\d+/) || [''])[0];
-    const ok = v && compareVersions(v, '4.14.2') >= 0;
+    const ok = v && compareVersions(v, MIN_RECOMMENDED_SDK) >= 0;
     return {
-      id: 'sdk', title: 'ServiceNow SDK (optional)', status: ok ? 'ok' : 'warn', detail: v || stdout.trim(),
+      id: 'sdk', title: 'ServiceNow SDK (optional)', status: ok ? 'ok' : 'warn',
+      detail: ok ? v : `${v || stdout.trim()} (recommended ${MIN_RECOMMENDED_SDK}; older versions keep working, fluent_move needs ${MIN_RECOMMENDED_SDK})`,
       fix: ok ? undefined : 'Only needed for the fluent_* tools: npm i -g @servicenow/sdk@latest',
     };
   } catch {

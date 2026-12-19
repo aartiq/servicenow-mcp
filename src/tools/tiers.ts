@@ -100,6 +100,8 @@ const FLUENT_TOOLS = ['fluent_validate', 'fluent_pack'];
 /** SDK commands that change the local project or the instance: FLUENT_ENABLED=true and WRITE_ENABLED=true. */
 const FLUENT_WRITE_TOOLS = [
   'fluent_init', 'fluent_build', 'fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies', 'fluent_cicd',
+  // Claims global records into a global app (sys_claim) and rewrites them as local source.
+  'fluent_move',
 ];
 
 type TierRule = Tier[] | ((args: Record<string, unknown>) => Tier[]);
@@ -153,14 +155,14 @@ const DESTRUCTIVE_NAMED = new Set([
   'retire_asset', 'retire_knowledge_article', 'execute_background_script',
   'execute_script', 'send_emergency_broadcast', 'send_push_notification',
   // Run or overwrite at scale, or change who can do what.
-  'run_fix_script', 'fluent_exec', 'bulk_set_properties', 'import_properties', 'grant_role',
+  'run_fix_script', 'fluent_exec', 'fluent_move', 'bulk_set_properties', 'import_properties', 'grant_role',
   // Carries arbitrary sub-requests, DELETE included.
   'batch_request',
   'sn_mcp_delete_server', 'sn_mcp_remove_tool', 'sn_mcp_unregister_external_server', 'ai_kill_switch',
 ]);
 /** Destructive by prefix, but only touch this server's own in-memory job list. */
 const NOT_DESTRUCTIVE = new Set(['cancel_job']);
-const WRITE_PREFIX = /^(create_|update_|add_|set_|order_|submit_|publish_|commit_|trigger_|fire_|run_|execute_|bulk_|import_|upload_|assign_|approve_|resolve_|complete_|move_|switch_|configure_|register_|clone_|schedule_|send_|track_|ensure_|provision_|preview_|reconcile_|scan_|train_|ml_train|grant_|recall_|advance_|copy_|resubmit_|push_|test_|attach_|cancel_|cmdb_reconcile|natural_language_update|export_update_set|dynamic_(create|update)_|fluent_(init|build|install|download|transform|dependencies|exec|cicd))/;
+const WRITE_PREFIX = /^(create_|update_|add_|set_|order_|submit_|publish_|commit_|trigger_|fire_|run_|execute_|bulk_|import_|upload_|assign_|approve_|resolve_|complete_|move_|switch_|configure_|register_|clone_|schedule_|send_|track_|ensure_|provision_|preview_|reconcile_|scan_|train_|ml_train|grant_|recall_|advance_|copy_|resubmit_|push_|test_|attach_|cancel_|cmdb_reconcile|natural_language_update|export_update_set|dynamic_(create|update)_|fluent_(init|build|install|download|transform|dependencies|exec|cicd|move))/;
 const IDEMPOTENT_PREFIX = /^(update_|set_|configure_|switch_|ensure_)/;
 /** Reads that a write prefix would otherwise mislabel. */
 const READ_ONLY_NAMED = new Set([

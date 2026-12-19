@@ -257,6 +257,8 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'fluent_explain', 'fluent_init', 'fluent_build', 'fluent_validate',
     // @servicenow/sdk 4.14 CLI coverage
     'fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies', 'fluent_pack', 'fluent_exec', 'fluent_cicd',
+    // @servicenow/sdk 4.15: claim global records into a global app
+    'fluent_move',
     // @servicenow/sdk 4.8 parity
     'fluent_sdk_query', 'fluent_version',
     'discover_table',

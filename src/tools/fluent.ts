@@ -10,8 +10,8 @@
  * that mirrors the GlideQuery API developers use in the platform.
  */
 import { execFile as execFileCb } from 'child_process';
-import { existsSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'fs';
+import { join, resolve } from 'path';
 import { promisify } from 'util';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
@@ -26,8 +26,13 @@ const execFileAsync = promisify(execFileCb);
  * adopt a newer SDK release so the tooling stays on the latest-and-greatest.
  * 4.14.2 (Nov 2026): fuzzy `explain --range`, `exec`, encrypted credential store
  * (4.14.0 cannot read keys written by 4.14.2, so every project should be on 4.14.2+).
+ * 4.15.0 (Dec 2026): `move` claims existing global records into a global app, published flows
+ * round-trip through transform, and `--connect-timeout` (4.14.3+). Older SDKs still work with every
+ * other tool: an older version only produces a warning, never a refusal.
  */
-const MIN_RECOMMENDED_SDK = '4.14.2';
+export const MIN_RECOMMENDED_SDK = '4.15.0';
+/** The first SDK with `now-sdk move`. */
+export const MOVE_MIN_SDK = '4.15.0';
 
 /** now-sdk `explain` topics worth surfacing. `explain --list` returns the full (~300) set. */
 const KNOWN_EXPLAIN_TOPICS = [
@@ -117,7 +122,7 @@ async function getSdkVersionInfo(): Promise<{
     warning = `@servicenow/sdk not detected. Install the latest with: npm i -g @servicenow/sdk (>= ${MIN_RECOMMENDED_SDK}).`;
   } else if (!upToDate) {
     warning = `@servicenow/sdk ${installed} is older than the recommended ${MIN_RECOMMENDED_SDK}. ` +
-      `Newer features (exec, UiMacro and reusable ATF tests in 4.14, DatabaseView in 4.13, Assessment in 4.12, ` +
+      `Newer features (move for global apps in 4.15, exec, UiMacro and reusable ATF tests in 4.14, DatabaseView in 4.13, Assessment in 4.12, ` +
       `TestSuite and GraphQLApi in 4.11, cicd and StateModel in 4.10) need a current SDK, and 4.14.0 cannot read credentials written by 4.14.2. ` +
       `Upgrade with: npm i -g @servicenow/sdk@latest`;
   }
@@ -431,6 +436,26 @@ export function getFluentToolDefinitions() {
           auth: { type: 'string', description: 'now-sdk credential alias (optional)' },
         },
         required: ['script', 'reason'],
+      },
+    },
+    {
+      name: 'fluent_move',
+      description:
+        'Claim existing global-scope records on the instance (business rules, script includes, ACLs and other metadata) into a ' +
+        'global Fluent app: the SDK writes them as Fluent source in the project and records the claims in .claims.json and ' +
+        'sys_claim (`now-sdk move --ids`, SDK 4.15.0+, Australia or later). Only for global apps: a scoped project is refused. ' +
+        'Returns which sys_ids were claimed and which were not. Use fluent_transform to copy records into code without claiming them. ' +
+        'REQUIRES FLUENT_ENABLED=true and WRITE_ENABLED=true.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          ids: { type: 'array', items: { type: 'string' }, description: 'sys_ids of the global records to move into the app (max 200)' },
+          directory: { type: 'string', description: 'Global app project directory (contains package.json and now.config.json). Defaults to the working directory.' },
+          auth: { type: 'string', description: 'now-sdk credential alias (optional). Default: the saved login for the connected instance' },
+          timeout: { type: 'number', description: 'Seconds to wait for the instance to respond (SDK default 3600)' },
+          connect_timeout: { type: 'number', description: 'Seconds to wait when connecting to the instance (SDK default 10)' },
+        },
+        required: ['ids'],
       },
     },
     {
@@ -824,6 +849,62 @@ export async function executeFluentToolCall(
       return { action: 'script_executed', result: parsed ?? undefined, output: parsed ? undefined : result.stdout, stderr: result.stderr || undefined };
     }
 
+    case 'fluent_move': {
+      requireFluent();
+      requireWrite();
+      const ids = Array.isArray(args.ids) ? args.ids.map((v: unknown) => String(v).trim()).filter(Boolean) : [];
+      if (!ids.length) throw new ServiceNowError('ids is required: the sys_ids of the global records to move', 'INVALID_REQUEST');
+      if (ids.length > 200) throw new ServiceNowError('At most 200 sys_ids per move. Split the list into smaller calls.', 'INVALID_REQUEST');
+      const bad = ids.filter((id: string) => !/^[0-9a-f]{32}$/i.test(id));
+      if (bad.length) throw new ServiceNowError(`Not a sys_id (32 hex characters): ${bad.slice(0, 5).join(', ')}`, 'INVALID_REQUEST');
+      const dir = resolve(args.directory ? String(args.directory) : process.cwd());
+      const scope = projectScope(dir);
+      if (scope.error) throw new ServiceNowError(scope.error, 'INVALID_REQUEST');
+      if (scope.scope !== 'global') {
+        throw new ServiceNowError(`fluent_move only works in a global app, and ${dir} is the scoped app "${scope.scope}". Use fluent_transform to bring records into a scoped app as code.`, 'INVALID_REQUEST');
+      }
+      const mArgs = ['move', '--ids', ...ids, '--source', dir];
+      const secs = (v: unknown, name: string): number | undefined => {
+        if (v === undefined || v === null || v === '') return undefined;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0 || n > 86400) throw new ServiceNowError(`${name} must be a number of seconds between 1 and 86400`, 'INVALID_REQUEST');
+        return Math.ceil(n);
+      };
+      const timeout = secs(args.timeout, 'timeout');
+      const connect = secs(args.connect_timeout, 'connect_timeout');
+      if (timeout) mArgs.push('--timeout', String(timeout));
+      if (connect) mArgs.push('--connect-timeout', String(connect));
+      await pushAuth(mArgs, args, client);
+      const before = readClaims(dir);
+      let result;
+      try {
+        result = await runNowSdk(mArgs, Math.max(600000, ((timeout ?? 600) + 60) * 1000), dir);
+      } catch (e) {
+        // An SDK older than 4.15.0 has no move command. Say so plainly instead of passing on a yargs error.
+        const v = await runNowSdk(['--version'], 15000, dir).then((r) => (r.stdout.match(/\d+\.\d+\.\d+/) || [''])[0]).catch(() => '');
+        if (v && compareSemver(v, MOVE_MIN_SDK) < 0) {
+          throw new ServiceNowError(`now-sdk move needs @servicenow/sdk ${MOVE_MIN_SDK} or later; this project runs ${v}. Upgrade with: npm i -D @servicenow/sdk@latest (in ${dir}).`, 'FLUENT_SDK_TOO_OLD');
+        }
+        throw e;
+      }
+      const after = readClaims(dir);
+      const claimed = ids.filter((id: string) => after.includes(id.toLowerCase()));
+      const notClaimed = ids.filter((id: string) => !after.includes(id.toLowerCase()));
+      return {
+        action: 'move_completed',
+        directory: dir,
+        requested: ids.length,
+        claimed,
+        not_claimed: notClaimed,
+        newly_claimed: claimed.filter((id: string) => !before.includes(id.toLowerCase())).length,
+        moved_reported: movedCount(result.stdout),
+        claims_file: findClaimsFile(dir),
+        note: notClaimed.length ? 'Records not in .claims.json were not moved. Check the SDK output ("Failed to move"): only records owned by the true global scope can be claimed, not records of another scope, records already claimed by another global app or read-only platform files. The app must be installed first (fluent_install), and the instance must be on Australia or later.' : undefined,
+        output: result.stdout,
+        stderr: result.stderr || undefined,
+      };
+    }
+
     case 'fluent_cicd': {
       requireFluent();
       requireWrite();
@@ -866,6 +947,62 @@ export async function executeFluentToolCall(
 
     default:
       return null;
+  }
+}
+
+/** "Moved N files" from the move output, when the SDK prints it. */
+function movedCount(stdout: string): number | undefined {
+  const m = /Moved\s+(\d+)\s+file/i.exec(stdout);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** The scope a Fluent project builds into, from now.config.json. */
+export function projectScope(dir: string): { scope?: string; error?: string } {
+  const file = join(dir, 'now.config.json');
+  if (!existsSync(file)) return { error: `No now.config.json in ${dir}. Point directory at a ServiceNow SDK project (create one with fluent_init).` };
+  try {
+    const cfg = JSON.parse(readFileSync(file, 'utf8')) as { scope?: unknown };
+    const scope = typeof cfg.scope === 'string' && cfg.scope.trim() ? cfg.scope.trim() : '';
+    if (!scope) return { error: `now.config.json in ${dir} has no scope.` };
+    return { scope: scope.toLowerCase() === 'global' ? 'global' : scope };
+  } catch (e) {
+    return { error: `Could not read now.config.json in ${dir}: ${(e as Error).message}` };
+  }
+}
+
+/**
+ * Where the SDK keeps .claims.json: in the generated directory (src/fluent/generated by default),
+ * or the project root. Searches a few levels down, skipping node_modules and dist.
+ */
+export function findClaimsFile(dir: string, depth = 4): string | null {
+  const direct = [join(dir, 'src', 'fluent', 'generated', '.claims.json'), join(dir, '.claims.json')];
+  for (const f of direct) if (existsSync(f)) return f;
+  const walk = (d: string, left: number): string | null => {
+    if (left < 0) return null;
+    let entries: import('fs').Dirent[] = [];
+    try { entries = readdirSync(d, { withFileTypes: true }); } catch { return null; }
+    if (entries.some((e) => e.isFile() && e.name === '.claims.json')) return join(d, '.claims.json');
+    for (const e of entries) {
+      if (!e.isDirectory() || e.name === 'node_modules' || e.name === 'dist' || e.name.startsWith('.')) continue;
+      const hit = walk(join(d, e.name), left - 1);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(dir, depth);
+}
+
+/**
+ * sys_ids recorded in a project's .claims.json (lower case). Keys are update names such as
+ * sys_script_<sys_id>, so match 32-hex ids anywhere in the file.
+ */
+export function readClaims(dir: string): string[] {
+  const file = findClaimsFile(dir);
+  if (!file) return [];
+  try {
+    return [...new Set((readFileSync(file, 'utf8').match(/[0-9a-f]{32}/gi) ?? []).map((m) => m.toLowerCase()))];
+  } catch {
+    return [];
   }
 }
 

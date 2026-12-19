@@ -32,7 +32,7 @@ export const LONG_RUNNING_TOOLS: ReadonlySet<string> = new Set([
   // Predictive Intelligence
   'ml_train_incident_classifier', 'ml_train_change_risk', 'ml_train_anomaly_detector', 'ml_forecast_incidents',
   // ServiceNow SDK (spawns now-sdk; installs, builds and CI/CD runs take minutes)
-  'fluent_build', 'fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies',
+  'fluent_build', 'fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies', 'fluent_move',
   'fluent_pack', 'fluent_exec', 'fluent_cicd',
 ]);
 
