@@ -5,8 +5,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { requireWrite } from '../utils/permissions.js';
-import { assertWriteAllowed } from '../utils/guardrails.js';
-import { appendAudit } from '../utils/audit.js';
+import { assertTableWrite } from '../utils/write-gate.js';
 import { instanceManager } from '../servicenow/instances.js';
 
 export function getGovernanceToolDefinitions() {
@@ -68,23 +67,21 @@ export async function executeGovernanceToolCall(
       requireWrite();
       const { table, records } = args;
       if (!table || !Array.isArray(records)) throw new ServiceNowError('table and records[] are required', 'INVALID_REQUEST');
-      for (const rec of records) assertWriteAllowed(table, rec);
+      // Tier by table and guardrails for every row up front, so a batch is refused whole, not half-way.
+      for (const rec of records) assertTableWrite(table, rec);
       if (args.dry_run) {
         return { action: 'dry_run', would: 'bulk_create', table, count: records.length, payloads: records, note: 'No records created. Re-run without dry_run to apply.' };
       }
-      const instance = instanceManager.getCurrentName();
       const created: Array<{ table: string; sys_id: string }> = [];
       try {
         for (const rec of records) {
           const r = await client.createRecord(table, rec);
           const sysId = (r as any)?.sys_id;
           if (sysId) created.push({ table, sys_id: sysId });
-          await appendAudit({ instance, tool: 'bulk_create_records', action: 'create', table, sys_id: sysId, result: 'ok' }, rec);
         }
         return { action: 'bulk_created', table, count: created.length, created, rollback_token: created };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        await appendAudit({ instance, tool: 'bulk_create_records', action: 'create', table, result: 'error', error: message });
         if (args.rollback_on_error && created.length) {
           const rolledBack: string[] = [];
           for (const c of created.reverse()) {
@@ -100,16 +97,14 @@ export async function executeGovernanceToolCall(
       requireWrite();
       const changes = args.changes;
       if (!Array.isArray(changes)) throw new ServiceNowError('changes[] is required', 'INVALID_REQUEST');
-      const instance = instanceManager.getCurrentName();
+      // The audit entry for this call (one line, every delete listed) is written by the gate.
       const results: Array<{ table: string; sys_id: string; ok: boolean; error?: string }> = [];
       for (const c of changes) {
         try {
           await client.deleteRecord(c.table, c.sys_id);
-          await appendAudit({ instance, tool: 'rollback_changes', action: 'delete', table: c.table, sys_id: c.sys_id, result: 'ok' });
           results.push({ table: c.table, sys_id: c.sys_id, ok: true });
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          await appendAudit({ instance, tool: 'rollback_changes', action: 'delete', table: c.table, sys_id: c.sys_id, result: 'error', error: msg });
           results.push({ table: c.table, sys_id: c.sys_id, ok: false, error: msg });
         }
       }

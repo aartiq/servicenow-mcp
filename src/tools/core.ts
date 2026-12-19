@@ -17,10 +17,11 @@ import type {
 } from '../servicenow/types.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { tableHierarchy } from './platform-insights.js';
-import { requireWrite } from '../utils/permissions.js';
+import { requireWrite, isWriteEnabled, isCmdbWriteEnabled, isScriptingEnabled, isNowAssistEnabled, isAtfEnabled } from '../utils/permissions.js';
 import { instanceManager } from '../servicenow/instances.js';
-import { assertWriteAllowed, assertDeleteAllowed } from '../utils/guardrails.js';
-import { appendAudit } from '../utils/audit.js';
+import { assertTableWrite } from '../utils/write-gate.js';
+import { runWithToolCall } from '../utils/call-context.js';
+import { contextFor } from './gate.js';
 
 /** Compute a before→after diff for the fields being changed. */
 function computeDiff(before: Record<string, any>, fields: Record<string, any>) {
@@ -358,6 +359,22 @@ export function parseNaturalLanguageUpdate(instruction: string): { identifier?: 
   return { identifier, fields };
 }
 
+/** What the current instance allows, resolved from that instance's own flags and the environment ceiling. */
+function instancePermissions(): Record<string, boolean> | undefined {
+  try {
+    const ctx = contextFor(instanceManager.getClient(), 'get_current_instance');
+    return runWithToolCall(ctx, () => ({
+      write: isWriteEnabled(),
+      cmdb_write: isCmdbWriteEnabled(),
+      scripting: isScriptingEnabled(),
+      now_assist: isNowAssistEnabled(),
+      atf: isAtfEnabled(),
+    }));
+  } catch {
+    return undefined;
+  }
+}
+
 export async function executeCoreToolCall(
   client: ServiceNowClient,
   name: string,
@@ -427,61 +444,43 @@ export async function executeCoreToolCall(
     case 'create_record': {
       requireWrite();
       if (!args.table || !args.fields) throw new ServiceNowError('table and fields are required', 'INVALID_REQUEST');
-      assertWriteAllowed(args.table, args.fields);
-      const instance = instanceManager.getCurrentName();
+      // Tier by table (script tables, cmdb_*) and the guardrails. The client repeats this on the
+      // wire; checking here as well means a dry run reports the same refusal a real run would.
+      assertTableWrite(args.table, args.fields);
       if (args.dry_run) {
         return { action: 'dry_run', would: 'create', table: args.table, payload: args.fields, note: 'No record was created. Re-run without dry_run to apply.' };
       }
-      try {
-        const created = await client.createRecord(args.table, args.fields);
-        await appendAudit({ instance, tool: 'create_record', action: 'create', table: args.table, sys_id: (created as any)?.sys_id, result: 'ok' }, args.fields);
-        const cSysId = typeof (created as any)?.sys_id === 'object' ? (created as any).sys_id?.value : (created as any)?.sys_id;
-        const cUrl = cSysId && typeof (client as any).recordUrl === 'function' ? (client as any).recordUrl(args.table, cSysId) : undefined;
-        return { action: 'created', table: args.table, ...created, url: cUrl };
-      } catch (err) {
-        await appendAudit({ instance, tool: 'create_record', action: 'create', table: args.table, result: 'error', error: err instanceof Error ? err.message : String(err) }, args.fields);
-        throw err;
-      }
+      // The audit entry is written by the gate in executeTool, with the instance actually targeted.
+      const created = await client.createRecord(args.table, args.fields);
+      const cSysId = typeof (created as any)?.sys_id === 'object' ? (created as any).sys_id?.value : (created as any)?.sys_id;
+      const cUrl = cSysId && typeof (client as any).recordUrl === 'function' ? (client as any).recordUrl(args.table, cSysId) : undefined;
+      return { action: 'created', table: args.table, ...created, url: cUrl };
     }
 
     case 'update_record': {
       requireWrite();
       if (!args.table || !args.sys_id || !args.fields) throw new ServiceNowError('table, sys_id, and fields are required', 'INVALID_REQUEST');
-      assertWriteAllowed(args.table, args.fields);
-      const instance = instanceManager.getCurrentName();
+      assertTableWrite(args.table, args.fields);
       if (args.dry_run) {
         let before: Record<string, any> = {};
         try { before = await client.getRecord(args.table, args.sys_id, Object.keys(args.fields).join(',')); } catch { /* record may not be readable */ }
         return { action: 'dry_run', would: 'update', table: args.table, sys_id: args.sys_id, diff: computeDiff(before, args.fields), note: 'No record was updated. Re-run without dry_run to apply.' };
       }
-      try {
-        const updated = await client.updateRecord(args.table, args.sys_id, args.fields);
-        await appendAudit({ instance, tool: 'update_record', action: 'update', table: args.table, sys_id: args.sys_id, result: 'ok' }, args.fields);
-        return { action: 'updated', table: args.table, sys_id: args.sys_id, ...updated };
-      } catch (err) {
-        await appendAudit({ instance, tool: 'update_record', action: 'update', table: args.table, sys_id: args.sys_id, result: 'error', error: err instanceof Error ? err.message : String(err) }, args.fields);
-        throw err;
-      }
+      const updated = await client.updateRecord(args.table, args.sys_id, args.fields);
+      return { action: 'updated', table: args.table, sys_id: args.sys_id, ...updated };
     }
 
     case 'delete_record': {
       requireWrite();
       if (!args.table || !args.sys_id) throw new ServiceNowError('table and sys_id are required', 'INVALID_REQUEST');
-      assertDeleteAllowed(args.table);
-      const instance = instanceManager.getCurrentName();
+      assertTableWrite(args.table);
       if (args.dry_run) {
         let current: Record<string, any> | undefined;
         try { current = await client.getRecord(args.table, args.sys_id); } catch { /* not readable */ }
         return { action: 'dry_run', would: 'delete', table: args.table, sys_id: args.sys_id, current_record: current, note: 'No record was deleted. Re-run without dry_run to apply.' };
       }
-      try {
-        await client.deleteRecord(args.table, args.sys_id);
-        await appendAudit({ instance, tool: 'delete_record', action: 'delete', table: args.table, sys_id: args.sys_id, result: 'ok' });
-        return { action: 'deleted', table: args.table, sys_id: args.sys_id };
-      } catch (err) {
-        await appendAudit({ instance, tool: 'delete_record', action: 'delete', table: args.table, sys_id: args.sys_id, result: 'error', error: err instanceof Error ? err.message : String(err) });
-        throw err;
-      }
+      await client.deleteRecord(args.table, args.sys_id);
+      return { action: 'deleted', table: args.table, sys_id: args.sys_id };
     }
 
     case 'get_user':
@@ -550,13 +549,12 @@ export async function executeCoreToolCall(
       if (!Object.keys(fields).length) {
         throw new ServiceNowError(`None of the fields (${unknown.join(', ')}) exist on ${args.table}.`, 'INVALID_REQUEST');
       }
-      assertWriteAllowed(args.table, fields);
+      assertTableWrite(args.table, fields);
       const sysId = String(target.sys_id);
       if (args.dry_run) {
         return { action: 'dry_run', would: 'update', table: args.table, sys_id: sysId, applied: fields, ignored_fields: unknown };
       }
       const updated = await client.updateRecord(args.table, sysId, fields);
-      await appendAudit({ instance: instanceManager.getCurrentName(), tool: 'natural_language_update', action: 'update', table: args.table, sys_id: sysId, result: 'ok' }, fields);
       return { action: 'updated', table: args.table, sys_id: sysId, applied: fields, ...(unknown.length ? { ignored_fields: unknown } : {}), record: updated };
     }
 
@@ -574,6 +572,9 @@ export async function executeCoreToolCall(
         action: 'switched',
         active_instance: instanceManager.getCurrentName(),
         url: instanceManager.getCurrentUrl(),
+        // Each instance has its own permission flags. Say what this one allows, so nobody assumes
+        // the flags of the instance they just left.
+        permissions: instancePermissions(),
       };
 
     case 'get_current_instance':
@@ -582,6 +583,7 @@ export async function executeCoreToolCall(
       return {
         name: instanceManager.getCurrentName(),
         url: instanceManager.getCurrentUrl(),
+        permissions: instancePermissions(),
         other_instances: Math.max(instanceManager.listNames().length - 1, 0),
         note: 'Use list_instances to see the other configured instances, and switch_instance to change.',
       };

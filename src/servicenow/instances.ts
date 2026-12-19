@@ -42,6 +42,7 @@ function writeStoredToken(url: string, t: { accessToken: string; refreshToken: s
 }
 import { ServiceNowClient } from './client.js';
 import type { ServiceNowConfig } from './types.js';
+import type { InstanceFlags } from '../utils/call-context.js';
 
 interface InstanceEntry {
   name: string;
@@ -49,14 +50,78 @@ interface InstanceEntry {
   group: string;
   environment: string;
   client: ServiceNowClient;
+  /** This instance's own permission flags, when its config states any. */
+  flags?: InstanceFlags;
+}
+
+/** What the tool gate needs to know about the instance a call targets. */
+export interface InstanceInfo {
+  name: string;
+  url: string;
+  host: string;
+  environment: string;
+  flags?: InstanceFlags;
+}
+
+const FLAG_KEYS: Array<[keyof InstanceFlags, string, string]> = [
+  ['write', 'writeEnabled', 'write_enabled'],
+  ['scripting', 'scriptingEnabled', 'scripting_enabled'],
+  ['cmdbWrite', 'cmdbWriteEnabled', 'cmdb_write_enabled'],
+  ['atf', 'atfEnabled', 'atf_enabled'],
+  ['nowAssist', 'nowAssistEnabled', 'now_assist_enabled'],
+];
+
+/** Per-instance permission flags from a config object (camelCase or snake_case keys). */
+export function flagsFromConfig(cfg: Record<string, unknown> | undefined): InstanceFlags | undefined {
+  if (!cfg) return undefined;
+  const flags: InstanceFlags = {};
+  for (const [key, camel, snake] of FLAG_KEYS) {
+    const v = cfg[camel] ?? cfg[snake];
+    if (v === undefined || v === null) continue;
+    flags[key] = v === true || v === 'true';
+  }
+  return Object.keys(flags).length ? flags : undefined;
+}
+
+function hostOf(url: string): string {
+  try { return new URL(url).host.toLowerCase(); } catch { return String(url || '').toLowerCase(); }
+}
+
+/**
+ * Instance URLs must be https: Basic credentials and OAuth tokens go out on every request. Plain
+ * http is accepted only with NOWAIKIT_ALLOW_INSECURE_HTTP=true (local mock servers).
+ */
+export function assertSecureInstanceUrl(url: string, name = 'default'): void {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch {
+    throw new Error(`Instance "${name}" has an invalid URL: "${url}". Use the full https URL, e.g. https://acme.service-now.com.`);
+  }
+  if (parsed.protocol === 'https:') return;
+  if (process.env.NOWAIKIT_ALLOW_INSECURE_HTTP === 'true') return;
+  throw new Error(
+    `Instance "${name}" uses ${parsed.protocol}// (${parsed.host}). NowAIKit only connects over https, because credentials are sent with every request. ` +
+      'Change the instance URL to https://, or set NOWAIKIT_ALLOW_INSECURE_HTTP=true if you really mean to send credentials over plain http (local test servers only).',
+  );
 }
 
 export class InstanceManager {
   private instances: Map<string, InstanceEntry> = new Map();
   private currentName: string = 'default';
+  /** Set when SN_INSTANCES_CONFIG names a file that exists but cannot be used. Every lookup then fails with it. */
+  private configError?: string;
 
   constructor() {
-    this.loadInstances();
+    this.load();
+  }
+
+  /** Load every source. A configuration that must not be used (an http:// instance URL) is reported on every call instead of crashing the import. */
+  private load(): void {
+    try {
+      this.loadInstances();
+    } catch (err) {
+      this.configError = err instanceof Error ? err.message : String(err);
+      process.stderr.write(`[nowaikit] ${this.configError}\n`);
+    }
   }
 
   /**
@@ -86,24 +151,42 @@ export class InstanceManager {
   private loadInstances(): void {
     // 1. Try instances.json config file
     const configPath = process.env.SN_INSTANCES_CONFIG;
+    if (configPath && !existsSync(configPath)) {
+      // Say so: silently using another source means queries can land on an instance nobody chose.
+      process.stderr.write(`[nowaikit] SN_INSTANCES_CONFIG points at "${configPath}", which does not exist. Falling back to the other configured sources.\n`);
+    }
     if (configPath && existsSync(configPath)) {
+      // A file that is there but unusable must stop the server from quietly connecting somewhere
+      // else (the wizard store's default instance). Nothing is loaded and every call says why.
+      let raw: any;
       try {
-        const raw = JSON.parse(readFileSync(configPath, 'utf8'));
-        const defaultName: string = raw.default_instance || raw.default || 'default';
-        for (const [name, cfg] of Object.entries(raw.instances || {})) {
-          const c = cfg as any;
-          this.register(name, this.buildConfig(
-            c.instance_url || c.url,
-            c.auth_method || c.auth || 'basic',
-            c
-          ), c.group || 'Default', c.environment || '');
+        raw = JSON.parse(readFileSync(configPath, 'utf8'));
+        if (!raw || typeof raw !== 'object' || !raw.instances || typeof raw.instances !== 'object') {
+          throw new Error('it has no "instances" object');
         }
-        const chosen = this.pickDefault(defaultName);
-        if (chosen) this.currentName = chosen;
+      } catch (err) {
+        this.configError =
+          `SN_INSTANCES_CONFIG points at "${configPath}", but it could not be used: ${err instanceof Error ? err.message : String(err)}. ` +
+          'Fix the file, or unset SN_INSTANCES_CONFIG to use the instances saved by `nowaikit setup`.';
+        process.stderr.write(`[nowaikit] ${this.configError}\n`);
         return;
-      } catch {
-        // fall through to env vars
       }
+      const defaultName: string = raw.default_instance || raw.default || raw.defaultInstance || 'default';
+      for (const [name, cfg] of Object.entries(raw.instances)) {
+        const c = cfg as any;
+        try {
+          this.register(name, this.buildConfig(
+            c.instance_url || c.url || c.instanceUrl,
+            c.auth_method || c.auth || c.authMethod || 'basic',
+            c
+          ), c.group || 'Default', c.environment || '', flagsFromConfig(c));
+        } catch (err) {
+          process.stderr.write(`[nowaikit] Skipping instance "${name}": ${err instanceof Error ? err.message : String(err)}\n`);
+        }
+      }
+      const chosen = this.pickDefault(defaultName);
+      if (chosen) this.currentName = chosen;
+      return;
     }
 
     // 2. Try the wizard config store (~/.config/nowaikit/instances.json)
@@ -120,6 +203,11 @@ export class InstanceManager {
           const authMethod = (c['authMethod'] as 'basic' | 'oauth') || 'basic';
           const group = (c['group'] as string) || 'Default';
           const environment = (c['environment'] as string) || '';
+          const flags = flagsFromConfig(c);
+          try { assertSecureInstanceUrl(url, name); } catch (err) {
+            process.stderr.write(`[nowaikit] Skipping instance "${name}": ${err instanceof Error ? err.message : String(err)}\n`);
+            continue;
+          }
 
           // Local per-user OAuth: if the user ran `nowaikit auth login`, use their own stored token
           // and let the client refresh it (self-heals the 30-min token, no launcher needed). This
@@ -139,7 +227,7 @@ export class InstanceManager {
                 clientSecret: c['clientSecret'] as string | undefined,
               },
               onTokenRefreshed: (t) => writeStoredToken(url, t),
-            }, group, environment);
+            }, group, environment, flags);
             continue;
           }
 
@@ -156,31 +244,15 @@ export class InstanceManager {
               username: c['username'] as string | undefined,
               password: c['password'] as string | undefined,
             },
-          }, group, environment);
+          }, group, environment, flags);
         }
         const chosen = this.pickDefault(defaultName);
         if (chosen) this.currentName = chosen;
 
-        // Apply permission flags from the instance actually selected (not the file's default, which
-        // would hand e.g. MRE the write/scripting flags configured for demo2) to process.env so
-        // permissions.ts can read them. Only set if not already provided by the client config
-        // (env vars from Claude Desktop, Cursor, etc.).
-        const defaultCfg = (chosen ? raw.instances?.[chosen] : undefined) as Record<string, unknown> | undefined;
-        if (defaultCfg) {
-          const permMap: Record<string, string> = {
-            writeEnabled: 'WRITE_ENABLED',
-            scriptingEnabled: 'SCRIPTING_ENABLED',
-            cmdbWriteEnabled: 'CMDB_WRITE_ENABLED',
-            atfEnabled: 'ATF_ENABLED',
-            nowAssistEnabled: 'NOW_ASSIST_ENABLED',
-          };
-          for (const [jsonKey, envKey] of Object.entries(permMap)) {
-            if (process.env[envKey] === undefined && defaultCfg[jsonKey] !== undefined) {
-              process.env[envKey] = defaultCfg[jsonKey] ? 'true' : 'false';
-            }
-          }
-        }
-
+        // Permission flags are NOT copied into process.env any more. Each instance keeps its own
+        // flags and the tool gate resolves them for the instance a call really targets (the
+        // `instance` argument or the one switch_instance selected), so a read-only instance stays
+        // read-only whichever instance the server started on. See utils/permissions.ts.
         return;
       } catch {
         // fall through to env vars
@@ -197,6 +269,11 @@ export class InstanceManager {
       const url = process.env[`SN_INSTANCE_${upper}_URL`];
       const auth = (process.env[`SN_INSTANCE_${upper}_AUTH`] || 'basic') as 'oauth' | 'basic';
       if (!url) continue;
+      const envFlags: Record<string, unknown> = {};
+      for (const [, camel, snake] of FLAG_KEYS) {
+        const v = process.env[`SN_INSTANCE_${upper}_${snake.toUpperCase()}`];
+        if (v !== undefined) envFlags[camel] = v === 'true';
+      }
       this.register(name, {
         instanceUrl: url,
         authMethod: auth,
@@ -210,7 +287,7 @@ export class InstanceManager {
           username: process.env[`SN_INSTANCE_${upper}_USERNAME`],
           password: process.env[`SN_INSTANCE_${upper}_PASSWORD`],
         },
-      });
+      }, 'Default', '', flagsFromConfig(envFlags));
     }
 
     if (envNames.length) {
@@ -271,8 +348,8 @@ export class InstanceManager {
       authMethod: auth,
       basic: { username: c.username, password: c.password },
       oauth: {
-        clientId: c.client_id,
-        clientSecret: c.client_secret,
+        clientId: c.client_id ?? c.clientId,
+        clientSecret: c.client_secret ?? c.clientSecret,
         username: c.username,
         password: c.password,
       },
@@ -282,43 +359,67 @@ export class InstanceManager {
     };
   }
 
-  private register(name: string, config: ServiceNowConfig, group = 'Default', environment = ''): void {
+  private register(name: string, config: ServiceNowConfig, group = 'Default', environment = '', flags?: InstanceFlags): void {
+    assertSecureInstanceUrl(config.instanceUrl, name);
+    const client = new ServiceNowClient(config);
+    client.instanceName = name;
     this.instances.set(name, {
       name,
       url: config.instanceUrl,
       group,
       environment,
-      client: new ServiceNowClient(config),
+      client,
+      flags,
     });
+  }
+
+  /**
+   * The registered name for `want`, matched exactly first and then case-insensitively. Names keep
+   * the case they were saved with ("UAT"), so a lookup must not depend on how the caller typed it.
+   */
+  resolveName(want: string): string | undefined {
+    if (this.instances.has(want)) return want;
+    const w = want.toLowerCase();
+    for (const name of this.instances.keys()) if (name.toLowerCase() === w) return name;
+    return undefined;
   }
 
   /** Return client for named instance (or current instance if no name given). */
   getClient(name?: string): ServiceNowClient {
+    if (this.configError) throw new Error(this.configError);
     if (this.instances.size === 0) {
       throw new Error('No ServiceNow instance is configured. Run `nowaikit setup`, or set SERVICENOW_INSTANCE_URL (and credentials) or SN_INSTANCES_CONFIG, then restart your MCP client.');
     }
-    const target = name ? name.toLowerCase() : this.currentName;
-    const entry = this.instances.get(target);
+    const target = name ? this.resolveName(name) : this.currentName;
+    const entry = target ? this.instances.get(target) : undefined;
     if (!entry) {
-      throw new Error(`Unknown instance "${target}". Available: ${this.listNames().join(', ')}`);
+      throw new Error(`Unknown instance "${name ?? this.currentName}". Available: ${this.listNames().join(', ')}`);
     }
     return entry.client;
+  }
+
+  /** Name, URL and own permission flags of a registered instance (current one when no name is given). */
+  info(name?: string): InstanceInfo | undefined {
+    const target = name ? this.resolveName(name) : this.currentName;
+    const e = target ? this.instances.get(target) : undefined;
+    return e ? { name: e.name, url: e.url, host: hostOf(e.url), environment: e.environment, flags: e.flags } : undefined;
   }
 
   /** Reload instances from config files (call after config is updated). */
   reload(): void {
     this.instances.clear();
     this.currentName = 'default';
-    this.loadInstances();
+    this.configError = undefined;
+    this.load();
   }
 
   /** Switch the active instance for the session. */
   switch(name: string): void {
-    const lower = name.toLowerCase();
-    if (!this.instances.has(lower)) {
+    const target = this.resolveName(name);
+    if (!target) {
       throw new Error(`Unknown instance "${name}". Available: ${this.listNames().join(', ')}`);
     }
-    this.currentName = lower;
+    this.currentName = target;
   }
 
   getCurrentName(): string {

@@ -1,0 +1,135 @@
+/**
+ * The central tool gate. Every tool call passes through runGated(), from every entry point (MCP
+ * tools/call, run_tool, the REST and A2A routes, background jobs, embed, direct mode), because it is
+ * the body of executeTool().
+ *
+ * For each call it:
+ *   1. works out the instance the call really targets and that instance's own permission flags
+ *      (the `instance` argument, or the instance switch_instance selected), never the flags of
+ *      whichever instance the server happened to start on;
+ *   2. enforces the tool's declared tier from the one table in tiers.ts, before the handler runs;
+ *   3. binds the call context, so the write gate in the HTTP client checks every request the call
+ *      sends against the tiers and the table and field guardrails (utils/write-gate.ts);
+ *   4. writes one audit entry for every call to a write tool and for any call that sent a write,
+ *      naming the instance it actually hit.
+ *
+ * Confirmation of destructive tools needs the MCP request (elicitation), so the prompt is raised in
+ * server.ts, from destructiveConfirmation() in tools/index.ts, on the same unwrapped target tool.
+ */
+import type { ServiceNowClient } from '../servicenow/client.js';
+import { instanceManager } from '../servicenow/instances.js';
+import { appendAudit, hashPayload, type AuditEntry } from '../utils/audit.js';
+import { getToolCall, runWithToolCall, type ToolCallContext } from '../utils/call-context.js';
+import { ServiceNowError } from '../utils/errors.js';
+import { requireAtf, requireCmdbWrite, requireFluent, requireNowAssist, requireScripting, requireWrite } from '../utils/permissions.js';
+import { getDelegatedAuth } from '../utils/request-context.js';
+import { tiersFor, type Tier } from './tiers.js';
+
+/** Codes that mean "stopped by a permission tier or a guardrail", as opposed to "tried and failed". */
+const REFUSAL_CODES = new Set([
+  'WRITE_NOT_ENABLED', 'CMDB_WRITE_NOT_ENABLED', 'SCRIPTING_NOT_ENABLED', 'NOW_ASSIST_NOT_ENABLED',
+  'ATF_NOT_ENABLED', 'FLUENT_NOT_ENABLED', 'WRITE_GUARDRAIL',
+]);
+
+function hostOf(url: string | undefined): string {
+  if (!url) return '';
+  try { return new URL(url).host.toLowerCase(); } catch { return String(url).toLowerCase(); }
+}
+
+/** Build the call context for a client: which instance it is, and that instance's own flags. */
+export function contextFor(client: ServiceNowClient, tool: string, via?: string): ToolCallContext {
+  // Test doubles and embedders may pass a bare object, so every client property is optional here.
+  const c = client as Partial<ServiceNowClient> | undefined;
+  const host = c?.instanceHost || hostOf(c?.instanceUrl);
+  const managed = c?.instanceName ? instanceManager.info(c.instanceName) : undefined;
+  // Only trust the stored flags when the client still points at that instance's host. A delegated
+  // per-request instance URL is not the managed instance, so it gets the environment ceiling only.
+  const info = managed && (!host || managed.host === host) ? managed : undefined;
+  const envHost = hostOf(process.env.SERVICENOW_INSTANCE_URL);
+  return {
+    tool,
+    instanceName: info?.name ?? (host || 'unknown'),
+    instanceHost: host || info?.host || '',
+    flags: info?.flags,
+    envInstance: !!envHost && envHost === (host || info?.host),
+    writes: [],
+    internal: 0,
+    via,
+  };
+}
+
+function enforce(tier: Tier, tool: string): void {
+  const why = `"${tool}" needs the ${tier === 'agentic' ? 'Now Assist' : tier} tier.`;
+  switch (tier) {
+    case 'write': return requireWrite(why);
+    case 'cmdb': return requireCmdbWrite(why);
+    case 'scripting': return requireScripting(why);
+    case 'agentic': return requireNowAssist(why);
+    case 'atf': return requireAtf(why);
+    case 'fluent': return requireFluent();
+    default: return;
+  }
+}
+
+function actionOf(ctx: ToolCallContext): string {
+  const first = ctx.writes.find((w) => !w.blocked) ?? ctx.writes[0];
+  if (!first) return 'execute';
+  if (!first.table) return 'execute';
+  if (first.method === 'POST') return 'create';
+  if (first.method === 'DELETE') return 'delete';
+  return 'update';
+}
+
+async function audit(ctx: ToolCallContext, args: Record<string, unknown>, tiers: Tier[], started: number, error?: unknown): Promise<void> {
+  const writeTool = tiers.some((t) => t === 'write' || t === 'cmdb' || t === 'scripting');
+  if (!writeTool && ctx.writes.length === 0) return;
+  const code = error instanceof ServiceNowError ? error.code : undefined;
+  const first = ctx.writes.find((w) => w.table) ?? ctx.writes[0];
+  const fields = args['fields'] && typeof args['fields'] === 'object' && !Array.isArray(args['fields'])
+    ? (args['fields'] as Record<string, unknown>)
+    : undefined;
+  const entry: AuditEntry = {
+    instance: ctx.instanceName,
+    instance_host: ctx.instanceHost || undefined,
+    tool: ctx.tool,
+    via: ctx.via,
+    action: actionOf(ctx),
+    table: first?.table ?? (typeof args['table'] === 'string' ? args['table'] : undefined),
+    sys_id: first?.sys_id ?? (typeof args['sys_id'] === 'string' ? args['sys_id'] : undefined),
+    writes: ctx.writes.length ? ctx.writes.slice(0, 50) : undefined,
+    // Names only, never values: field names when the tool takes a `fields` object, else argument names.
+    field_names: Object.keys(fields ?? args),
+    payload_hash: hashPayload(fields ?? args),
+    dry_run: args['dry_run'] ? true : undefined,
+    result: error === undefined ? 'ok' : code && REFUSAL_CODES.has(code) ? 'refused' : 'error',
+    error_code: code,
+    error: error === undefined ? undefined : String(error instanceof Error ? error.message : error).split('\n')[0].slice(0, 300),
+    user: getDelegatedAuth()?.user,
+    duration_ms: Date.now() - started,
+  };
+  await appendAudit(entry);
+}
+
+/** Run one tool call inside the gate. `via` names the wrapper tool when there is one (run_tool). */
+export async function runGated<T>(
+  client: ServiceNowClient,
+  tool: string,
+  args: Record<string, unknown>,
+  run: () => Promise<T>,
+  via?: string,
+): Promise<T> {
+  const ctx = contextFor(client, tool, via ?? getToolCall()?.tool);
+  const tiers = tiersFor(tool, args);
+  const started = Date.now();
+  return runWithToolCall(ctx, async () => {
+    try {
+      for (const tier of tiers) enforce(tier, tool);
+      const result = await run();
+      await audit(ctx, args, tiers, started);
+      return result;
+    } catch (error) {
+      await audit(ctx, args, tiers, started, error);
+      throw error;
+    }
+  });
+}

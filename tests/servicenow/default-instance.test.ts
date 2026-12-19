@@ -60,12 +60,16 @@ describe('SN_DEFAULT_INSTANCE', () => {
       expect(new InstanceManager().getCurrentName()).toBe('MRE');
     });
 
-    it('permission flags follow the chosen instance, not the file default', () => {
+    it('each instance keeps its own permission flags, and none are copied into the environment', () => {
       writeWizard(wizardFile);
       process.env.SN_DEFAULT_INSTANCE = 'MRE';
-      new InstanceManager();
-      expect(process.env.WRITE_ENABLED).toBe('false');
-      expect(process.env.SCRIPTING_ENABLED).toBe('false');
+      const m = new InstanceManager();
+      expect(m.info()?.flags).toMatchObject({ write: false, scripting: false });
+      expect(m.info('demo2')?.flags).toMatchObject({ write: true, scripting: true });
+      // The old behaviour copied the starting instance's flags into process.env, where they then
+      // applied to every instance. They must stay per instance.
+      expect(process.env.WRITE_ENABLED).toBeUndefined();
+      expect(process.env.SCRIPTING_ENABLED).toBeUndefined();
     });
 
     it('an unknown SN_DEFAULT_INSTANCE warns and falls back to the file default', () => {

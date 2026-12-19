@@ -9,6 +9,10 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
+import { runGated } from './gate.js';
+import { instanceManager } from '../servicenow/instances.js';
+import { getDelegatedAuth } from '../utils/request-context.js';
 
 // Core (existing 15 tools)
 import { getCoreToolDefinitions, executeCoreToolCall } from './core.js';
@@ -557,25 +561,8 @@ export function isLeanDiscovery(): boolean {
 // ─── MCP tool annotations (read/write/destructive hints) ─────────────────────
 // Lets clients (Claude, Cursor, …) auto-approve safe reads and prompt before
 // writes/deletes — makes NowAIKit's "read-only by default" promise machine-readable.
-const DESTRUCTIVE_PREFIX = /^(delete_|retire_|remove_|close_|cancel_|reject_|rollback_|revoke_|deactivate_|detach_)/;
-const DESTRUCTIVE_NAMED = new Set([
-  'delete_record', 'delete_attachment', 'delete_system_property', 'delete_uib_page',
-  'retire_asset', 'retire_knowledge_article', 'rollback_deployment', 'execute_background_script',
-  'execute_script', 'send_emergency_broadcast', 'send_push_notification',
-]);
-const WRITE_PREFIX = /^(create_|update_|add_|set_|order_|submit_|publish_|commit_|trigger_|fire_|run_|execute_|bulk_|import_|upload_|assign_|approve_|resolve_|complete_|move_|switch_|configure_|register_|clone_|schedule_|send_|track_|ensure_|provision_|preview_|reconcile_|scan_|train_|ml_train|grant_|recall_|advance_|copy_|resubmit_|push_|test_|attach_|cmdb_reconcile|natural_language_update|export_update_set|fluent_(init|build|install|download|transform|dependencies|exec|cicd))/;
-const IDEMPOTENT_PREFIX = /^(update_|set_|configure_|switch_|ensure_)/;
-
-interface ToolAnnotations { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: boolean }
-function toolAnnotations(name: string): ToolAnnotations {
-  if (DESTRUCTIVE_PREFIX.test(name) || DESTRUCTIVE_NAMED.has(name)) {
-    return { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true };
-  }
-  if (WRITE_PREFIX.test(name)) {
-    return { readOnlyHint: false, destructiveHint: false, idempotentHint: IDEMPOTENT_PREFIX.test(name), openWorldHint: true };
-  }
-  return { readOnlyHint: true, openWorldHint: true };
-}
+// The name rules and the tier table live in tiers.ts; a tool definition may also carry its own
+// annotations, which win. isDestructiveTool() below is the single answer the confirmation prompt uses.
 function withAnnotations<T extends { name: string; annotations?: unknown }>(tool: T): T {
   return withAsyncOption(tool.annotations ? tool : { ...tool, annotations: toolAnnotations(tool.name) });
 }
@@ -641,6 +628,55 @@ export function getTools() {
   return [SEARCH_TOOLS_DEF, ...ALL_TOOLS.filter(t => allowedSet.has(t.name)), ...dynamicTools].map(withAnnotations);
 }
 
+/** The annotations a tool is listed with: its own when it declares them, else the name rules. */
+export function effectiveAnnotations(name: string): ToolAnnotations {
+  const own = (ALL_TOOLS.find((t) => t.name === name) as { annotations?: ToolAnnotations } | undefined)?.annotations;
+  return own ?? toolAnnotations(name);
+}
+
+/** The one destructive list: whatever is annotated destructiveHint. Used for the confirmation prompt. */
+export function isDestructiveTool(name: string): boolean {
+  return effectiveAnnotations(name).destructiveHint === true;
+}
+
+/**
+ * The tool a call really runs and the arguments it runs with: run_tool is unwrapped, so every
+ * check (tier, confirmation, audit) sees the target tool, not the wrapper.
+ */
+export function resolveToolCall(name: string, args: Record<string, any> = {}): { tool: string; args: Record<string, any>; viaRunTool: boolean } {
+  if (name !== 'run_tool') return { tool: name, args: args || {}, viaRunTool: false };
+  const inner = args && args.arguments && typeof args.arguments === 'object' ? (args.arguments as Record<string, any>) : {};
+  return { tool: String(args?.name || '').trim(), args: inner, viaRunTool: true };
+}
+
+/**
+ * The `instance` argument selects a configured instance for one call. A few tools have a field of
+ * their own with that name (a survey instance sys_id): for those it is not a selector.
+ */
+export function instanceSelector(tool: string, args: Record<string, any> | undefined): string | undefined {
+  const v = args?.['instance'];
+  if (typeof v !== 'string' || !v.trim()) return undefined;
+  const def = ALL_TOOLS.find((t) => t.name === tool) as { inputSchema?: { properties?: Record<string, unknown> } } | undefined;
+  if (def?.inputSchema?.properties && 'instance' in def.inputSchema.properties) return undefined;
+  return v.trim();
+}
+
+/**
+ * Text of the confirmation to show before a destructive call, or null when none is needed. Works on
+ * the real target of the call (run_tool unwrapped) and names the instance it will really hit.
+ */
+/** Name of the configured instance a call selects through its `instance` argument, if any. */
+export function selectedInstance(name: string, args: Record<string, any> | undefined): string | undefined {
+  const call = resolveToolCall(name, args || {});
+  return (call.viaRunTool ? instanceSelector(call.tool, call.args) : undefined) ?? instanceSelector(name, args);
+}
+
+export function destructiveConfirmation(name: string, args: Record<string, any>, instanceName: string): string | null {
+  const call = resolveToolCall(name, args);
+  if (!call.tool) return null;
+  return confirmationPrompt(call.tool, call.args, instanceName, isDestructiveTool(call.tool));
+}
+
 export async function executeTool(
   client: ServiceNowClient,
   name: string,
@@ -656,7 +692,16 @@ export async function executeTool(
       throw new ServiceNowError(`Unknown tool "${target}".${near.length ? ` Did you mean: ${near.join(', ')}?` : ' Use search_tools to find the right name.'}`, 'INVALID_REQUEST');
     }
     const inner = (args.arguments && typeof args.arguments === 'object') ? args.arguments as Record<string, any> : {};
-    return executeTool(client, target, inner);
+    // An `instance` inside the inner arguments selects the instance, exactly as it does on a direct
+    // call. Without this the call would quietly run against whatever instance is current.
+    const selected = instanceSelector(target, inner);
+    let targetClient = client;
+    if (selected && !getDelegatedAuth()?.bearerToken) {
+      const wanted = instanceManager.info(selected);
+      if (!wanted) throw new ServiceNowError(`Unknown instance "${selected}". Available: ${instanceManager.listNames().join(', ')}`, 'INVALID_REQUEST');
+      if (wanted.name !== client.instanceName) targetClient = instanceManager.getClient(wanted.name);
+    }
+    return runGated(targetClient, target, inner, () => dispatchTool(targetClient, target, inner), 'run_tool');
   }
 
   // Meta-tool: catalog search (operates on the registry, not the instance).
@@ -670,6 +715,17 @@ export async function executeTool(
     };
   }
 
+  // Every other tool goes through the central gate: per-instance tier check before dispatch, the
+  // write gate on everything it sends, and one audit entry for anything that writes.
+  return runGated(client, name, args || {}, () => dispatchTool(client, name, args || {}));
+}
+
+/** Route a call to its domain handler. Only executeTool calls this, always inside the gate. */
+async function dispatchTool(
+  client: ServiceNowClient,
+  name: string,
+  args: Record<string, any>
+): Promise<any> {
   // Try each domain handler in order; first non-null result wins
   const handlers = [
     () => executeJobToolCall(client, name, args),

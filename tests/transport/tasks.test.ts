@@ -84,6 +84,8 @@ function serverEnv(extra: Record<string, string> = {}): Record<string, string> {
     ATF_ENABLED: 'true',
     NOWAIKIT_JOB_POLL_MS: '100',
     NOWAIKIT_AUDIT_DISABLED: 'true',
+    // The fake instance is a plain-http loopback stub, which is refused without this override.
+    NOWAIKIT_ALLOW_INSECURE_HTTP: 'true',
     ...extra,
   };
 }

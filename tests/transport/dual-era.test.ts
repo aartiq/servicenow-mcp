@@ -69,6 +69,8 @@ function serverEnv(extra: Record<string, string> = {}): Record<string, string> {
     SERVICENOW_PASSWORD: 'fake-pass',
     WRITE_ENABLED: 'true',
     NOWAIKIT_AUDIT_DISABLED: 'true',
+    // The fake instance is a plain-http loopback stub, which is refused without this override.
+    NOWAIKIT_ALLOW_INSECURE_HTTP: 'true',
     ...extra,
   };
 }
@@ -118,6 +120,8 @@ type ElicitAnswer = { action: 'accept' | 'decline' | 'cancel'; content?: Record<
 
 interface TestClient {
   client: McpLike;
+  /** Text of the last confirmation the server asked for. */
+  lastPrompt?: string;
   elicitations: number;
   answer: ElicitAnswer;
   listChanged: number;
@@ -128,15 +132,15 @@ const APPS_CAPS = { elicitation: {}, extensions: { [UI_EXTENSION]: { mimeTypes: 
 type Transport = { kind: 'stdio' } | { kind: 'http' | 'sse'; url: string; headers?: Record<string, string> };
 
 /** A 2025-era client: the v1 SDK, initialize handshake. */
-async function legacyClient(t: Transport, caps: Record<string, unknown> = APPS_CAPS): Promise<TestClient & { sessionId?: string }> {
+async function legacyClient(t: Transport, caps: Record<string, unknown> = APPS_CAPS, env: Record<string, string> = {}): Promise<TestClient & { sessionId?: string }> {
   const state: TestClient & { sessionId?: string } = { client: undefined as unknown as McpLike, elicitations: 0, answer: { action: 'decline' }, listChanged: 0 };
   const client = new LegacyClient({ name: 'legacy-test', version: '1.0.0' }, { capabilities: caps });
   if ('elicitation' in caps) {
-    client.setRequestHandler(ElicitRequestSchema, async () => { state.elicitations++; return state.answer; });
+    client.setRequestHandler(ElicitRequestSchema, async (req: any) => { state.elicitations++; state.lastPrompt = String(req?.params?.message ?? ''); return state.answer; });
   }
   client.setNotificationHandler(ToolListChangedNotificationSchema, async () => { state.listChanged++; });
   if (t.kind === 'stdio') {
-    await client.connect(new LegacyStdioTransport({ command: process.execPath, args: [SERVER_JS], env: serverEnv(), cwd: home, stderr: 'ignore' }));
+    await client.connect(new LegacyStdioTransport({ command: process.execPath, args: [SERVER_JS], env: serverEnv(env), cwd: home, stderr: 'ignore' }));
   } else if (t.kind === 'sse') {
     await client.connect(new LegacySseTransport(new URL(t.url)));
   } else {
@@ -150,17 +154,17 @@ async function legacyClient(t: Transport, caps: Record<string, unknown> = APPS_C
 }
 
 /** A 2026-07-28 client: the v2 SDK with version negotiation (Claude Code's default posture). */
-async function modernClient(t: Transport, caps: Record<string, unknown> = APPS_CAPS): Promise<TestClient> {
+async function modernClient(t: Transport, caps: Record<string, unknown> = APPS_CAPS, env: Record<string, string> = {}): Promise<TestClient> {
   const state: TestClient = { client: undefined as unknown as McpLike, elicitations: 0, answer: { action: 'decline' }, listChanged: 0 };
   const client = new Client({ name: 'modern-test', version: '1.0.0' }, {
     capabilities: caps,
     versionNegotiation: { mode: 'auto' },
   });
   if ('elicitation' in caps) {
-    client.setRequestHandler('elicitation/create', async () => { state.elicitations++; return state.answer; });
+    client.setRequestHandler('elicitation/create', async (req: any) => { state.elicitations++; state.lastPrompt = String(req?.params?.message ?? ''); return state.answer; });
   }
   if (t.kind === 'stdio') {
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER_JS], env: serverEnv(), cwd: home, stderr: 'ignore' }));
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER_JS], env: serverEnv(env), cwd: home, stderr: 'ignore' }));
   } else {
     await client.connect(new StreamableHTTPClientTransport(new URL(t.url), { requestInit: { headers: t.headers || {} } }));
   }
@@ -269,6 +273,47 @@ describe('stdio: both eras', () => {
       await c.client.close();
     }
   }, TIMEOUT);
+
+  // Lean discovery is what `nowaikit setup` writes for full installs, and it reaches most tools
+  // through run_tool. The confirmation must look at the tool run_tool is about to run.
+  for (const [era, connect] of [['2025-era', legacyClient], ['2026-07-28', modernClient]] as const) {
+    it(`${era} client, lean mode: a destructive tool reached through run_tool is confirmed first`, async () => {
+      const c = await connect({ kind: 'stdio' }, APPS_CAPS, { MCP_TOOL_DISCOVERY: 'lean', SCRIPTING_ENABLED: 'true' });
+      try {
+        const deletes = () => stub.requests.filter((r) => r.method === 'DELETE').length;
+        const before = deletes();
+        const viaRunTool = { name: 'run_tool', arguments: { name: 'delete_attachment', arguments: { attachment_sys_id: SYS_ID } } };
+
+        c.answer = { action: 'decline' };
+        const declined = await c.client.callTool(viaRunTool);
+        expect(text(declined)).toContain('Cancelled: delete_attachment was not confirmed.');
+        expect(c.elicitations).toBe(1);
+        expect(c.lastPrompt).toContain(`Confirm delete_attachment (attachment_sys_id ${SYS_ID})`);
+        // The prompt names the instance the call will hit (here the stub), not a label from elsewhere.
+        expect(c.lastPrompt).toContain(new URL(stub.url).host);
+        expect(deletes()).toBe(before);
+
+        c.answer = { action: 'accept', content: { confirm: true } };
+        const accepted = await c.client.callTool(viaRunTool);
+        expect(accepted.isError).toBeFalsy();
+        expect(c.elicitations).toBe(2);
+        expect(deletes()).toBe(before + 1);
+
+        // A tool the old server list missed: running a script asks too.
+        c.answer = { action: 'decline' };
+        const script = await c.client.callTool({ name: 'run_tool', arguments: { name: 'execute_script', arguments: { script: 'gs.info(1)' } } });
+        expect(text(script)).toContain('Cancelled: execute_script was not confirmed.');
+        expect(c.elicitations).toBe(3);
+
+        // Reads through run_tool never ask.
+        const read = await c.client.callTool({ name: 'run_tool', arguments: { name: 'get_table_record_count', arguments: { table: 'incident' } } });
+        expect(read.isError).toBeFalsy();
+        expect(c.elicitations).toBe(3);
+      } finally {
+        await c.client.close();
+      }
+    }, TIMEOUT);
+  }
 
   it('client without elicitation: destructive call goes straight to the normal gates', async () => {
     const c = await legacyClient({ kind: 'stdio' }, {});

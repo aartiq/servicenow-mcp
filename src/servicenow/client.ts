@@ -14,6 +14,10 @@ import { BATCH_MAX_REQUESTS, buildBatchPayload, orderResults, parseBatchResponse
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { readLocalUploadFile } from '../utils/local-files.js';
+import { gateOutgoing } from '../utils/write-gate.js';
+import { getToolCall, withInternalWrites } from '../utils/call-context.js';
+import { requireScripting } from '../utils/permissions.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 
 /**
  * Actionable checklist appended to a 401 on Basic auth. A raw "User is not
@@ -121,19 +125,59 @@ function guessContentType(fileName: string): string {
 }
 
 /** Validate and sanitize ServiceNow table names (alphanumeric + underscores only) */
-function validateTableName(table: string): string {
-  if (!table || !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(table)) {
+export function validateTableName(table: string): string {
+  if (!table || typeof table !== 'string' || !TABLE_NAME_PATTERN.test(table)) {
     throw new ServiceNowError(`Invalid table name: "${table}". Must contain only letters, numbers, and underscores.`, 'VALIDATION_ERROR');
   }
   return table;
 }
 
 /** Validate ServiceNow sys_id format (32-char hex string) */
-function validateSysId(sysId: string): string {
+export function validateSysId(sysId: string): string {
   if (!sysId || !/^[0-9a-f]{32}$/i.test(sysId)) {
     throw new ServiceNowError(`Invalid sys_id: "${sysId}". Must be a 32-character hex string.`, 'VALIDATION_ERROR');
   }
   return sysId;
+}
+
+/** A field name, optionally dot-walked (caller_id.name). Used for sort and group-by arguments. */
+export function validateFieldPath(field: string, what = 'field'): string {
+  if (!field || !/^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$/.test(field)) {
+    throw new ServiceNowError(`Invalid ${what}: "${String(field).slice(0, 80)}". Use a field name such as sys_created_on.`, 'VALIDATION_ERROR');
+  }
+  return field;
+}
+
+/** Longest wait a Retry-After header may ask for before we give up waiting and report the limit. */
+const MAX_RETRY_AFTER_MS = Number(process.env.NOWAIKIT_MAX_RETRY_AFTER_MS) || 60_000;
+
+/** Retry-After as milliseconds: either delta-seconds or an HTTP date. Undefined when absent or unreadable. */
+export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const v = value.trim();
+  if (/^\d+(\.\d+)?$/.test(v)) return Math.max(0, Math.round(Number(v) * 1000));
+  const at = Date.parse(v);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
+/**
+ * fetch with a hard deadline that also covers reading the body. Used for the calls that do not go
+ * through request(): the OAuth token endpoints and the binary attachment endpoints.
+ */
+async function fetchWithTimeout<T>(url: string | URL, init: RequestInit, timeoutMs: number, read: (res: Response) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    return await read(res);
+  } catch (error) {
+    if (isAbort(error) && !(error instanceof ServiceNowError)) {
+      throw new ServiceNowError(`No response within ${Math.round(timeoutMs / 1000)}s from ${new URL(String(url)).host}.`, 'REQUEST_TIMEOUT');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -206,6 +250,12 @@ export class ServiceNowClient {
   private accessToken?: string;
   private tokenExpiry?: number;
 
+  /**
+   * Name of this instance in the instance manager, set when the manager registers the client. The
+   * tool gate uses it to resolve the permission flags of the instance a call really targets.
+   */
+  instanceName?: string;
+
   constructor(config: ServiceNowConfig) {
     this.baseUrl = config.instanceUrl.replace(/\/$/, ''); // Remove trailing slash
     this.authMethod = config.authMethod;
@@ -245,15 +295,16 @@ export class ServiceNowClient {
     });
     // Confidential clients send the secret; public (PKCE) clients omit it.
     if (this.oauthConfig.clientSecret) body.set('client_secret', this.oauthConfig.clientSecret);
-    const resp = await fetch(`${this.baseUrl}/oauth_token.do`, {
+    const data = await fetchWithTimeout(`${this.baseUrl}/oauth_token.do`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+    }, this.requestTimeoutMs, async (resp) => {
+      if (!resp.ok) {
+        throw new ServiceNowError(`OAuth token refresh failed: ${resp.status} ${resp.statusText}`, 'AUTHENTICATION_FAILED');
+      }
+      return await resp.json() as { access_token: string; refresh_token?: string; expires_in?: number };
     });
-    if (!resp.ok) {
-      throw new ServiceNowError(`OAuth token refresh failed: ${resp.status} ${resp.statusText}`, 'AUTHENTICATION_FAILED');
-    }
-    const data = await resp.json() as { access_token: string; refresh_token?: string; expires_in?: number };
     this.perUserBearerToken = data.access_token;
     if (data.refresh_token) this.perUserRefreshToken = data.refresh_token; // honour rotation
     const expiresAt = Date.now() + (data.expires_in ? data.expires_in * 1000 * 0.9 : 25 * 60 * 1000);
@@ -363,6 +414,8 @@ export class ServiceNowClient {
         throw new ServiceNowError(`Delegated instance URL not allowed: ${options.instanceUrl}`, 'VALIDATION_ERROR');
       }
       copy.baseUrl = url;
+      // A delegated instance is not the managed one this client was built for.
+      copy.instanceName = undefined;
     }
     if (options.sysId) {
       copy.authMode = 'impersonation';
@@ -434,15 +487,14 @@ export class ServiceNowClient {
         });
 
     try {
-      const response = await fetch(tokenUrl, {
+      const tokenData = await fetchWithTimeout(tokenUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: body.toString(),
-      });
-
-      if (!response.ok) {
+      }, this.requestTimeoutMs, async (response) => {
+       if (!response.ok) {
         const detail = await response.text().catch(() => '');
         throw new ServiceNowError(
           `OAuth authentication failed: ${response.status} ${response.statusText}` +
@@ -452,9 +504,9 @@ export class ServiceNowClient {
               : /invalid_client/.test(detail) ? ' (invalid_client: check the client id and secret)' : ''),
           'AUTHENTICATION_FAILED'
         );
-      }
-
-      const tokenData = await response.json() as OAuthTokenResponse;
+       }
+       return await response.json() as OAuthTokenResponse;
+      });
       this.accessToken = tokenData.access_token;
       // Set expiry to 90% of actual expiry time for safety margin
       this.tokenExpiry = Date.now() + (tokenData.expires_in * 1000 * 0.9);
@@ -465,7 +517,7 @@ export class ServiceNowClient {
         throw error;
       }
       throw new ServiceNowError(
-        `OAuth authentication error: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        `OAuth authentication error: ${isAbort(error) ? `the token endpoint did not answer within ${Math.round(this.requestTimeoutMs / 1000)}s` : error instanceof Error ? error.message : 'Unknown error'}`,
         'AUTHENTICATION_FAILED'
       );
     }
@@ -525,12 +577,19 @@ export class ServiceNowClient {
     let lastError: Error | undefined;
     let reauthed = false;   // one-shot OAuth token refresh on a 401
     let lastHttpStatus = 0; // status of the last HTTP error response (0 = no response)
+    let retryAfterMs: number | undefined; // what the last 429/503 asked us to wait
+
+    // Central write gate: inside a tool call, every non-GET request is checked against the target
+    // instance's permission tiers and the table and field guardrails before it leaves the process.
+    const gate = gateOutgoing(options.method || 'GET', url, options.body);
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         const controller = new AbortController();
         const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase());
-        const timeout = setTimeout(() => controller.abort(), isWrite ? this.writeTimeoutMs : this.requestTimeoutMs);
+        // The timer stays armed until the body has been read, so a stalled body is covered too.
+        timeout = setTimeout(() => controller.abort(), isWrite ? this.writeTimeoutMs : this.requestTimeoutMs);
 
         const extraHeaders: Record<string, string> = {};
         const impersonateHeader = this.getImpersonateHeader();
@@ -550,11 +609,10 @@ export class ServiceNowClient {
           },
         });
 
-        clearTimeout(timeout);
-
         // Handle HTTP errors
         if (!response.ok) {
           lastHttpStatus = response.status;
+          retryAfterMs = response.status === 429 || response.status === 503 ? parseRetryAfter(response.headers?.get?.('retry-after')) : undefined;
           const errorText = await response.text();
           let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
 
@@ -613,6 +671,11 @@ export class ServiceNowClient {
             errorCode = 'NOT_FOUND';
           } else if (response.status === 400) {
             errorCode = 'INVALID_REQUEST';
+          } else if (response.status === 429) {
+            errorCode = 'RATE_LIMITED';
+            errorMessage = `${errorMessage}. The instance is rate limiting this account` +
+              (retryAfterMs !== undefined ? ` and asked for a ${Math.ceil(retryAfterMs / 1000)}s pause (Retry-After)` : '') +
+              '. Wait and try again, or raise the REST rate limit rule for this user on the instance.';
           }
 
           throw new ServiceNowError(errorMessage, errorCode);
@@ -622,12 +685,19 @@ export class ServiceNowClient {
         // body. Calling response.json() on an empty body throws, which previously surfaced a
         // *successful* delete as a bogus "No Record found"/parse error. Treat an empty or
         // no-content body as a clean, result-less success instead.
-        if (response.status === 204) return undefined as T;
+        if (response.status === 204) { gate?.done(204); return undefined as T; }
         const text = await response.text();
-        if (!text) return undefined as T;
-        return JSON.parse(text) as T;
+        if (!text) { gate?.done(response.status); return undefined as T; }
+        const parsed = JSON.parse(text) as T;
+        if (gate) {
+          const id = (parsed as { result?: { sys_id?: unknown } } | undefined)?.result?.sys_id;
+          const sysId = id && typeof id === 'object' ? (id as { value?: unknown }).value : id;
+          gate.done(response.status, typeof sysId === 'string' ? sysId : undefined);
+        }
+        return parsed;
 
       } catch (error) {
+        clearTimeout(timeout);
         lastError = error instanceof Error ? error : new Error('Unknown error');
 
         // Don't retry on auth errors or invalid requests
@@ -635,6 +705,7 @@ export class ServiceNowClient {
           // 403 is not transient (a role/ACL/data-policy denial won't clear in 4s), so fail fast
           // instead of burning ~7s on retries.
           if (['AUTHENTICATION_FAILED', 'INVALID_REQUEST', 'NOT_FOUND', 'INSUFFICIENT_PRIVILEGES', 'OPERATION_ABORTED'].includes(error.code)) {
+            gate?.done(lastHttpStatus);
             throw error;
           }
         }
@@ -648,18 +719,33 @@ export class ServiceNowClient {
         // unavailable). After a 500 the record may already exist, so retrying could create a duplicate.
         const notProcessed = error instanceof ServiceNowError && (lastHttpStatus === 429 || lastHttpStatus === 503);
         if (!safeToRetry && !notProcessed) {
+          gate?.done(error instanceof ServiceNowError ? lastHttpStatus : 0);
+          throw lastError;
+        }
+
+        // The instance told us how long to stay away. If that is longer than we are willing to
+        // wait, stop now and say so instead of hitting it again inside the window.
+        const asked = error instanceof ServiceNowError ? retryAfterMs : undefined;
+        if (asked !== undefined && asked > MAX_RETRY_AFTER_MS) {
+          gate?.done(lastHttpStatus);
           throw lastError;
         }
 
         // Retry on network errors or server errors
         if (attempt < this.maxRetries) {
-          const delay = this.retryDelayMs * Math.pow(2, attempt); // Exponential backoff
+          // Exponential backoff with jitter, never shorter than the Retry-After the instance sent.
+          const backoff = this.retryDelayMs * Math.pow(2, attempt);
+          const delay = Math.max(backoff, asked ?? 0) + Math.floor(Math.random() * Math.min(250, this.retryDelayMs / 4));
           logger.warn(`Request failed, retrying in ${delay}ms (attempt ${attempt + 1}/${this.maxRetries})`);
           await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
+      } finally {
+        clearTimeout(timeout);
       }
     }
+
+    gate?.done(lastHttpStatus);
 
     // Surface the real cause from Node.js fetch failures
     if (lastError) {
@@ -1659,8 +1745,10 @@ export class ServiceNowClient {
 
     logger.info(`Uploading attachment "${fileName}" (${binary.length} bytes) to ${table}:${recordSysId}`);
 
+    // Same write gate as request(): tier and table guardrails for the record being attached to.
+    const gate = gateOutgoing('POST', url);
     try {
-      const response = await fetch(url, {
+     return await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': contentType,
@@ -1668,8 +1756,8 @@ export class ServiceNowClient {
           'Accept': 'application/json',
         },
         body: binary,
-      });
-
+     }, this.writeTimeoutMs, async (response) => {
+      gate?.done(response.status);
       if (!response.ok) {
         const errorText = await response.text();
         let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
@@ -1690,6 +1778,7 @@ export class ServiceNowClient {
       // Hash of exactly what was sent, so the caller can confirm the attachment matches the source.
       const sha256 = createHash('sha256').update(binary).digest('hex');
       return rec && typeof rec === 'object' ? { ...rec, sha256, size_bytes: binary.length } : rec;
+     });
     } catch (error) {
       if (error instanceof ServiceNowError) throw error;
       throw new ServiceNowError(
@@ -1705,25 +1794,27 @@ export class ServiceNowClient {
     const id = validateSysId(attachmentSysId);
 
     // Metadata (file_name, content_type, size) via the attachment record.
-    const metaRes = await fetch(`${this.baseUrl}/api/now/attachment/${encodeURIComponent(id)}`, {
+    const meta = await fetchWithTimeout(`${this.baseUrl}/api/now/attachment/${encodeURIComponent(id)}`, {
       headers: { Authorization: this.getAuthHeader(), Accept: 'application/json' },
+    }, this.requestTimeoutMs, async (metaRes) => {
+      if (!metaRes.ok) {
+        throw new ServiceNowError(
+          metaRes.status === 404 ? `Attachment not found: ${id}` : `HTTP ${metaRes.status}: ${metaRes.statusText}`,
+          metaRes.status === 404 ? 'NOT_FOUND' : 'ATTACHMENT_READ_FAILED'
+        );
+      }
+      return ((await metaRes.json()) as any).result ?? {};
     });
-    if (!metaRes.ok) {
-      throw new ServiceNowError(
-        metaRes.status === 404 ? `Attachment not found: ${id}` : `HTTP ${metaRes.status}: ${metaRes.statusText}`,
-        metaRes.status === 404 ? 'NOT_FOUND' : 'ATTACHMENT_READ_FAILED'
-      );
-    }
-    const meta = ((await metaRes.json()) as any).result ?? {};
 
-    // Raw bytes via the binary file endpoint.
-    const fileRes = await fetch(`${this.baseUrl}/api/now/attachment/${encodeURIComponent(id)}/file`, {
+    // Raw bytes via the binary file endpoint. Downloads get the longer write deadline.
+    const bytes = await fetchWithTimeout(`${this.baseUrl}/api/now/attachment/${encodeURIComponent(id)}/file`, {
       headers: { Authorization: this.getAuthHeader() },
+    }, this.writeTimeoutMs, async (fileRes) => {
+      if (!fileRes.ok) {
+        throw new ServiceNowError(`HTTP ${fileRes.status}: ${fileRes.statusText}`, 'ATTACHMENT_READ_FAILED');
+      }
+      return Buffer.from(await fileRes.arrayBuffer());
     });
-    if (!fileRes.ok) {
-      throw new ServiceNowError(`HTTP ${fileRes.status}: ${fileRes.statusText}`, 'ATTACHMENT_READ_FAILED');
-    }
-    const bytes = Buffer.from(await fileRes.arrayBuffer());
     return { meta, bytes };
   }
 
@@ -1829,6 +1920,9 @@ export class ServiceNowClient {
    * Useful for GlideQuery, GlideAggregate, and complex operations.
    */
   async executeScript(script: string, scope?: string): Promise<any> {
+    // Running server-side code is the scripting tier, whichever tool asks for it. Inside a tool call
+    // this is checked here, at the one place every script execution passes through.
+    if (getToolCall()) requireScripting('Running a server-side script needs the scripting tier.');
     await this.authenticate();
 
     // ServiceNow has NO supported REST endpoint for running arbitrary background scripts. The only
@@ -1869,9 +1963,11 @@ export class ServiceNowClient {
 
     let jobSysId: string | undefined;
     try {
-      const job = await this.createRecord('sysauto_script', {
+      // The job and its result property are this server's own plumbing, so the operator's table
+      // guardrails (which describe what an agent may touch) do not apply to them. The tier does.
+      const job = await withInternalWrites(() => this.createRecord('sysauto_script', {
         name: jobName, script: wrapper, active: 'true', run_type: 'once', run_start: nowGmt, next_action: nowGmt,
-      });
+      }));
       jobSysId = (job as any)?.sys_id;
     } catch (e) {
       throw new ServiceNowError(
@@ -1890,7 +1986,7 @@ export class ServiceNowClient {
       const res = await this.queryRecords({ table: 'sys_properties', query: `name=${prop}`, fields: 'sys_id,value', limit: 1 });
       if (res.count > 0) {
         const rec = res.records[0] as any;
-        try { await this.deleteRecord('sys_properties', rec.sys_id); } catch { /* leave it */ }
+        try { await withInternalWrites(() => this.deleteRecord('sys_properties', rec.sys_id)); } catch { /* leave it */ }
         let parsed: any;
         try { parsed = JSON.parse(rec.value); } catch { parsed = { ok: true, result: rec.value }; }
         return { status: 200, ...parsed, via: 'scheduled-job' };

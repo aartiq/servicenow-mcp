@@ -19,7 +19,8 @@ import {
   type Tool,
 } from '@modelcontextprotocol/server';
 import { instanceManager } from './servicenow/instances.js';
-import { getTools, getAppToolsFor, getCatalogTool, isLeanDiscovery } from './tools/index.js';
+import { getTools, getAppToolsFor, getCatalogTool, isLeanDiscovery, destructiveConfirmation, resolveToolCall, selectedInstance } from './tools/index.js';
+import { contextFor } from './tools/gate.js';
 import { clientSupportsApps, getAppResources, isAppResourceUri, readAppResource } from './apps/index.js';
 import { getResources, getResourceTemplates, readResource } from './resources/index.js';
 import { getPrompts, resolvePromptAsync } from './prompts/index.js';
@@ -58,14 +59,8 @@ if (!hasLegacy && !hasMulti && !hasConfig && !hasWizardStore) {
 
 // ─── Create MCP Server ───────────────────────────────────────────────────────
 
-/** Tools whose real (non-dry-run) execution destroys or hard-publishes data. */
-const DESTRUCTIVE_TOOLS = new Set([
-  'delete_record', 'delete_attachment', 'delete_system_property', 'delete_uib_page',
-  'retire_asset', 'retire_knowledge_article', 'rollback_deployment', 'execute_background_script',
-]);
-function isDestructiveTool(name: string): boolean {
-  return DESTRUCTIVE_TOOLS.has(name) || /^delete_|^retire_/.test(name);
-}
+// Destructive tools are confirmed before they run when the client supports elicitation. The list is
+// the tool annotations (destructiveHint), shared with tools/list: see isDestructiveTool in tools/index.ts.
 
 // Tools that can take a while (src/tools/jobs.ts LONG_RUNNING_TOOLS) emit MCP progress notifications
 // when the client supplies a progressToken, accept `async: true`, switch to a background job when a
@@ -160,7 +155,9 @@ export function createServer(options: CreateServerOptions = {}): Server {
         throw new ServiceNowError(`Unknown tool: ${name}`, 'UNKNOWN_TOOL');
       }
 
-      const instanceName = (args as Record<string, unknown>)?.['instance'] as string | undefined;
+      // The `instance` argument picks a configured instance for this one call. It is read from the
+      // real target's arguments too, so run_tool { arguments: { instance } } lands where it says.
+      const instanceName = selectedInstance(name, args as Record<string, unknown> | undefined);
       // DELEGATED_AUTH: run as the per-request identity AND (for multi-tenant
       // hosting) against the caller's own instance, both carried in the delegated
       // context headers. When a token is present we also honour its instanceUrl,
@@ -197,13 +194,21 @@ export function createServer(options: CreateServerOptions = {}): Server {
       // Written once in the 2026-07-28 multi-round-trip form: 2026 clients answer the input_required
       // result and retry; on 2025-era connections (stdio, sessionful HTTP) the SDK's legacy shim sends
       // a real elicitation/create and re-enters this handler with the answer.
-      if (isDestructiveTool(name) && !toolArgs['dry_run'] && clientIdentity(server, ctx).caps?.elicitation) {
+      // The check runs on the tool that will really execute (run_tool is unwrapped), and the prompt
+      // names the instance this call will really hit, not whichever one is "current".
+      const realCall = resolveToolCall(name, toolArgs);
+      const target = contextFor(client, realCall.tool);
+      const targetLabel = target.instanceHost && target.instanceHost !== target.instanceName
+        ? `${target.instanceName} (${target.instanceHost})`
+        : target.instanceName;
+      const confirmMessage = destructiveConfirmation(name, toolArgs, targetLabel);
+      if (confirmMessage && clientIdentity(server, ctx).caps?.elicitation) {
         const answer = inputResponse(ctx.mcpReq.inputResponses, 'confirm');
         if (answer.kind === 'missing') {
           return inputRequired({
             inputRequests: {
               confirm: inputRequired.elicit({
-                message: `Confirm ${name} on table "${String(toolArgs['table'] ?? '?')}"${toolArgs['sys_id'] ? ` (sys_id ${String(toolArgs['sys_id'])})` : ''} on instance "${instanceManager.getCurrentName()}". This is a destructive write.`,
+                message: confirmMessage,
                 requestedSchema: {
                   type: 'object',
                   properties: { confirm: { type: 'boolean', description: 'Proceed with this destructive operation?' } },
@@ -214,7 +219,7 @@ export function createServer(options: CreateServerOptions = {}): Server {
           });
         }
         if (acceptedContent<{ confirm?: unknown }>(ctx.mcpReq.inputResponses, 'confirm')?.confirm !== true) {
-          return { content: [{ type: 'text' as const, text: `Cancelled: ${name} was not confirmed.` }] };
+          return { content: [{ type: 'text' as const, text: `Cancelled: ${realCall.tool} was not confirmed. Nothing was changed.` }] };
         }
       }
 
@@ -223,8 +228,8 @@ export function createServer(options: CreateServerOptions = {}): Server {
 
       // Long-running tools, called directly or through run_tool (lean mode).
       const viaRunTool = name === 'run_tool';
-      const target = viaRunTool ? String(toolArgs['name'] || '').trim() : name;
-      const longRunning = isLongRunningTool(target);
+      const targetTool = realCall.tool;
+      const longRunning = isLongRunningTool(targetTool);
       const targetArgs = (viaRunTool
         ? (toolArgs['arguments'] && typeof toolArgs['arguments'] === 'object' ? toolArgs['arguments'] : {})
         : toolArgs) as Record<string, unknown>;
@@ -236,11 +241,11 @@ export function createServer(options: CreateServerOptions = {}): Server {
         throw new ProtocolError(ProtocolErrorCode.MethodNotFound, `Tool "${name}" does not support task-augmented execution`);
       }
       if (taskRequest && longRunning) {
-        const job = startToolJob(client, target, jobArgs, execute, {
+        const job = startToolJob(client, targetTool, jobArgs, execute, {
           origin: 'task',
           ttlMs: taskRequest.era === 'legacy' ? taskRequest.ttlMs : undefined,
         });
-        logger.info(`Tool ${target} runs as task ${job.id}`);
+        logger.info(`Tool ${targetTool} runs as task ${job.id}`);
         if (taskRequest.era === 'legacy' && !options.perRequest) notifyLegacyTaskStatus(server, job);
         return returnTaskResult(createTaskResult(job, taskRequest.era));
       }
@@ -271,7 +276,7 @@ export function createServer(options: CreateServerOptions = {}): Server {
         // Long-running tools return a job id for `async: true`, or once they run past the auto-async
         // threshold. Anything that finishes in time returns exactly what it always did.
         result = longRunning
-          ? await runLongRunningTool(client, target, jobArgs, execute, asyncFlag === true)
+          ? await runLongRunningTool(client, targetTool, jobArgs, execute, asyncFlag === true)
           : await executeTool(client, name, toolArgs);
       } finally {
         if (heartbeat) clearInterval(heartbeat);
