@@ -555,6 +555,23 @@ export function searchTools(query: string, limit = 25): Array<{ name: string; de
 }
 
 /** Any catalog tool by name (lean sessions call tools that search_tools added to their list). */
+/**
+ * The argument names of a catalog tool, required first, so a lean client that reaches the tool through
+ * run_tool does not have to guess them (it only sees the name and description in search results).
+ */
+export function parameterSummary(name: string): { required: string[]; optional: string[] } | undefined {
+  const tool = ALL_TOOLS.find((t) => t.name === name) as { inputSchema?: { properties?: Record<string, unknown>; required?: string[] } } | undefined;
+  const props = Object.keys(tool?.inputSchema?.properties ?? {});
+  if (!tool) return undefined;
+  const required = (tool.inputSchema?.required ?? []).filter((p) => props.includes(p));
+  return { required, optional: props.filter((p) => !required.includes(p)) };
+}
+
+/** How many tools the full catalog holds (for the server instructions). */
+export function catalogSize(): number {
+  return ALL_TOOLS.length;
+}
+
 export function getCatalogTool(name: string) {
   const t = ALL_TOOLS.find((x) => x.name === name);
   return t ? withAnnotations(t) : undefined;
@@ -719,8 +736,8 @@ export async function executeTool(
     return {
       query: args.query,
       count: matches.length,
-      tools: matches.map(({ name, description }) => ({ name, description })),
-      hint: matches.length === 0 ? 'No tools matched. Try broader keywords.' : 'Call the tool directly if it is exposed, otherwise run it via run_tool { name, arguments } (lean mode).',
+      tools: matches.map(({ name, description }) => ({ name, description, parameters: parameterSummary(name) })),
+      hint: matches.length === 0 ? 'No tools matched. Try broader keywords.' : 'Call the tool directly if it is exposed, otherwise run it via run_tool { name, arguments } (lean mode), using the parameter names listed.',
     };
   }
 

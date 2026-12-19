@@ -315,6 +315,47 @@ describe('stdio: both eras', () => {
     }, TIMEOUT);
   }
 
+  // A call the gate would refuse anyway is not confirmed first: the user sees the real reason (the
+  // setting it needs, or the bad input) instead of being asked to approve something that cannot run.
+  for (const [era, connect] of [['2025-era', legacyClient], ['2026-07-28', modernClient]] as const) {
+    it(`${era} client: no confirmation for a call the gate or the argument check refuses`, async () => {
+      const c = await connect({ kind: 'stdio' }, APPS_CAPS, { MCP_TOOL_DISCOVERY: 'lean', FLUENT_ENABLED: 'true' });
+      try {
+        c.answer = { action: 'accept', content: { confirm: true } };
+        // Scripting is off (only WRITE_ENABLED is set): refused naming SCRIPTING_ENABLED, never asked.
+        const script = await c.client.callTool({ name: 'run_tool', arguments: { name: 'execute_script', arguments: { script: 'gs.info(1)' } } });
+        expect(script.isError).toBe(true);
+        expect(text(script)).toContain('SCRIPTING_ENABLED');
+        // fluent_move with ids that are not sys_ids: refused on the input, never asked.
+        const move = await c.client.callTool({ name: 'run_tool', arguments: { name: 'fluent_move', arguments: { ids: ['abc123'], directory: home } } });
+        expect(move.isError).toBe(true);
+        expect(text(move)).toContain('Not a sys_id');
+        expect(c.elicitations).toBe(0);
+        // A call that can run is still confirmed.
+        c.answer = { action: 'decline' };
+        const del = await c.client.callTool({ name: 'run_tool', arguments: { name: 'delete_attachment', arguments: { attachment_sys_id: SYS_ID } } });
+        expect(text(del)).toContain('Cancelled: delete_attachment was not confirmed.');
+        expect(c.elicitations).toBe(1);
+      } finally {
+        await c.client.close();
+      }
+    }, TIMEOUT);
+  }
+
+  it('lean mode tells the client that search_tools reaches the full catalog, and search results carry parameter names', async () => {
+    const c = await legacyClient({ kind: 'stdio' }, {}, { MCP_TOOL_DISCOVERY: 'lean' });
+    try {
+      const instructions = (c.client as unknown as { getInstructions(): string | undefined }).getInstructions() || '';
+      expect(instructions).toContain('search_tools');
+      expect(instructions).toMatch(/full catalog has \d{3} /);
+      const found = await c.client.callTool({ name: 'search_tools', arguments: { query: 'record history' } });
+      const tool = (found.structuredContent?.tools ?? JSON.parse(text(found)).tools).find((t: { name: string }) => t.name === 'get_record_history');
+      expect(tool?.parameters?.optional ?? tool?.parameters?.required).toBeTruthy();
+    } finally {
+      await c.client.close();
+    }
+  }, TIMEOUT);
+
   it('client without elicitation: destructive call goes straight to the normal gates', async () => {
     const c = await legacyClient({ kind: 'stdio' }, {});
     try {

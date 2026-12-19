@@ -20,7 +20,8 @@ import {
 } from '@modelcontextprotocol/server';
 import { instanceManager } from './servicenow/instances.js';
 import { getTools, getAppToolsFor, getCatalogTool, isLeanDiscovery, destructiveConfirmation, resolveToolCall, selectedInstance } from './tools/index.js';
-import { contextFor } from './tools/gate.js';
+import { contextFor, precheck } from './tools/gate.js';
+import { serverInstructions } from './server-instructions.js';
 import { clientSupportsApps, getAppResources, isAppResourceUri, readAppResource } from './apps/index.js';
 import { getResources, getResourceTemplates, readResource } from './resources/index.js';
 import { getPrompts, resolvePromptAsync } from './prompts/index.js';
@@ -107,6 +108,8 @@ export function createServer(options: CreateServerOptions = {}): Server {
         // 2026-07-28 io.modelcontextprotocol/skills extension (NOWAIKIT_MCP_SKILLS=false turns it off).
         extensions: { ...TASK_CAPABILITIES.extensions, ...skillCapabilities().extensions },
       },
+      // Tells the model the catalog is bigger than the list, which matters most in lean mode.
+      instructions: serverInstructions(),
       // 2026-07-28 cache fields (ignored on 2025-era responses). Private: lists depend on the
       // client's capabilities (MCP Apps) and, behind the gateway, on the caller. Lean tool lists grow
       // during a session, so they are never cached; resources/read is live record data (default 0).
@@ -205,7 +208,10 @@ export function createServer(options: CreateServerOptions = {}): Server {
         ? `${target.instanceName} (${target.instanceHost})`
         : target.instanceName;
       const confirmMessage = destructiveConfirmation(name, toolArgs, targetLabel);
-      if (confirmMessage && clientIdentity(server, ctx).caps?.elicitation) {
+      // A call the gate or the tool's own argument check would refuse is not worth confirming: skip the
+      // prompt and let the call fail below with the real reason (the setting it needs, or the bad input).
+      const refusedAnyway = confirmMessage ? precheck(client, realCall.tool, realCall.args as Record<string, unknown>) : undefined;
+      if (confirmMessage && !refusedAnyway && clientIdentity(server, ctx).caps?.elicitation) {
         const answer = inputResponse(ctx.mcpReq.inputResponses, 'confirm');
         if (answer.kind === 'missing') {
           return inputRequired({

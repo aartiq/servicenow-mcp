@@ -18,6 +18,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { fld, qv } from '../utils/query.js';
 import { requireWrite, requireFluent, requireScripting } from '../utils/permissions.js';
 import { batchHasWrites } from '../servicenow/batch.js';
+import { registerPrecheck } from './gate.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -852,17 +853,7 @@ export async function executeFluentToolCall(
     case 'fluent_move': {
       requireFluent();
       requireWrite();
-      const ids = Array.isArray(args.ids) ? args.ids.map((v: unknown) => String(v).trim()).filter(Boolean) : [];
-      if (!ids.length) throw new ServiceNowError('ids is required: the sys_ids of the global records to move', 'INVALID_REQUEST');
-      if (ids.length > 200) throw new ServiceNowError('At most 200 sys_ids per move. Split the list into smaller calls.', 'INVALID_REQUEST');
-      const bad = ids.filter((id: string) => !/^[0-9a-f]{32}$/i.test(id));
-      if (bad.length) throw new ServiceNowError(`Not a sys_id (32 hex characters): ${bad.slice(0, 5).join(', ')}`, 'INVALID_REQUEST');
-      const dir = resolve(args.directory ? String(args.directory) : process.cwd());
-      const scope = projectScope(dir);
-      if (scope.error) throw new ServiceNowError(scope.error, 'INVALID_REQUEST');
-      if (scope.scope !== 'global') {
-        throw new ServiceNowError(`fluent_move only works in a global app, and ${dir} is the scoped app "${scope.scope}". Use fluent_transform to bring records into a scoped app as code.`, 'INVALID_REQUEST');
-      }
+      const { ids, dir } = checkMoveArgs(args);
       const mArgs = ['move', '--ids', ...ids, '--source', dir];
       const secs = (v: unknown, name: string): number | undefined => {
         if (v === undefined || v === null || v === '') return undefined;
@@ -957,6 +948,26 @@ function movedCount(stdout: string): number | undefined {
 }
 
 /** The scope a Fluent project builds into, from now.config.json. */
+/**
+ * The argument checks for fluent_move, shared by the handler and the gate's pre-confirmation check:
+ * sys_ids well formed and at most 200, and the directory a global SDK project.
+ */
+export function checkMoveArgs(args: Record<string, unknown>): { ids: string[]; dir: string } {
+  const ids = Array.isArray(args.ids) ? args.ids.map((v: unknown) => String(v).trim()).filter(Boolean) : [];
+  if (!ids.length) throw new ServiceNowError('ids is required: the sys_ids of the global records to move', 'INVALID_REQUEST');
+  if (ids.length > 200) throw new ServiceNowError('At most 200 sys_ids per move. Split the list into smaller calls.', 'INVALID_REQUEST');
+  const bad = ids.filter((id: string) => !/^[0-9a-f]{32}$/i.test(id));
+  if (bad.length) throw new ServiceNowError(`Not a sys_id (32 hex characters): ${bad.slice(0, 5).join(', ')}`, 'INVALID_REQUEST');
+  const dir = resolve(args.directory ? String(args.directory) : process.cwd());
+  const scope = projectScope(dir);
+  if (scope.error) throw new ServiceNowError(scope.error, 'INVALID_REQUEST');
+  if (scope.scope !== 'global') {
+    throw new ServiceNowError(`fluent_move only works in a global app, and ${dir} is the scoped app "${scope.scope}". Use fluent_transform to bring records into a scoped app as code.`, 'INVALID_REQUEST');
+  }
+  return { ids, dir };
+}
+registerPrecheck('fluent_move', (args) => { checkMoveArgs(args); });
+
 export function projectScope(dir: string): { scope?: string; error?: string } {
   const file = join(dir, 'now.config.json');
   if (!existsSync(file)) return { error: `No now.config.json in ${dir}. Point directory at a ServiceNow SDK project (create one with fluent_init).` };

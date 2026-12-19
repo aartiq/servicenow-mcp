@@ -110,6 +110,34 @@ async function audit(ctx: ToolCallContext, args: Record<string, unknown>, tiers:
   await appendAudit(entry);
 }
 
+/** Argument checks cheap enough to run before a confirmation prompt, per tool. Each throws on bad input. */
+const PRECHECKS: Record<string, (args: Record<string, unknown>) => void> = {};
+
+/** Register a tool's own argument check, so precheck() can run it before asking the user to confirm. */
+export function registerPrecheck(tool: string, check: (args: Record<string, unknown>) => void): void {
+  PRECHECKS[tool] = check;
+}
+
+/**
+ * Would this call be refused before it does anything? Runs the permission tiers for the instance the
+ * call targets, and the tool's registered argument check, without calling ServiceNow. Returns the
+ * error it would fail with, or undefined. Used to skip a confirmation prompt for a call that cannot
+ * run anyway: asking someone to approve a write that the tier gate will then refuse wastes their
+ * decision and hides the real reason behind "not confirmed".
+ */
+export function precheck(client: ServiceNowClient, tool: string, args: Record<string, unknown>): unknown {
+  const ctx = contextFor(client, tool, getToolCall()?.tool);
+  try {
+    runWithToolCall(ctx, () => {
+      for (const tier of tiersFor(tool, args)) enforce(tier, tool);
+    });
+    PRECHECKS[tool]?.(args);
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+}
+
 /** Run one tool call inside the gate. `via` names the wrapper tool when there is one (run_tool). */
 export async function runGated<T>(
   client: ServiceNowClient,
