@@ -253,7 +253,7 @@ describe('H1: table and field guardrails cover every write tool', () => {
     ['update_record', { table: 'sys_user', sys_id: SID, fields: { title: 'x' } }],
     ['update_user', { sys_id: SID, fields: { title: 'x' } }],
     ['create_user', { user_name: 'jdoe', first_name: 'J', last_name: 'Doe', email: 'j@example.com' }],
-    ['deactivate_user', { sys_id: SID, user_sys_id: SID }],
+    ['deactivate_user', { user: SID }],
     ['import_cmdb_data', { table: 'sys_user', data: [{ user_name: 'x' }] }],
     ['set_system_property', { name: 'glide.demo', value: '1' }],
     ['delete_system_property', { name: 'glide.demo' }],

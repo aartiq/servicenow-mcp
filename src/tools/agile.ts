@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 const TABLE_PREFIX = process.env.AGILE_TABLE_PREFIX || 'rm_';
@@ -226,8 +227,8 @@ export async function executeAgileToolCall(
     }
     case 'list_stories': {
       let query = '';
-      if (args.sprint) query = `sprint=${args.sprint}`;
-      if (args.state) query = query ? `${query}^state=${args.state}` : `state=${args.state}`;
+      if (args.sprint) query = `sprint=${qv(args.sprint)}`;
+      if (args.state) query = query ? `${query}^state=${qv(args.state)}` : `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: storyTable, query: query || undefined, limit: args.limit || 20, fields: 'sys_id,number,short_description,state,story_points,sprint,epic,assigned_to' });
       return { count: resp.count, stories: resp.records };
     }
@@ -244,8 +245,8 @@ export async function executeAgileToolCall(
     }
     case 'list_epics': {
       let query = '';
-      if (args.project) query = `project=${args.project}`;
-      if (args.state) query = query ? `${query}^state=${args.state}` : `state=${args.state}`;
+      if (args.project) query = `project=${qv(args.project)}`;
+      if (args.state) query = query ? `${query}^state=${qv(args.state)}` : `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: epicTable, query: query || undefined, limit: args.limit || 20 });
       return { count: resp.count, epics: resp.records };
     }
@@ -265,8 +266,8 @@ export async function executeAgileToolCall(
     }
     case 'list_scrum_tasks': {
       let query = '';
-      if (args.story_sys_id) query = `story=${args.story_sys_id}`;
-      if (args.assigned_to) query = query ? `${query}^assigned_to.user_name=${args.assigned_to}` : `assigned_to.user_name=${args.assigned_to}`;
+      if (args.story_sys_id) query = `story=${qv(args.story_sys_id)}`;
+      if (args.assigned_to) query = query ? `${query}^assigned_to.user_name=${qv(args.assigned_to)}` : `assigned_to.user_name=${qv(args.assigned_to)}`;
       const resp = await client.queryRecords({ table: scrumTaskTable, query: query || undefined, limit: args.limit || 20 });
       return { count: resp.count, scrum_tasks: resp.records };
     }
@@ -279,7 +280,7 @@ export async function executeAgileToolCall(
       return { action: 'created', ...result };
     }
     case 'list_story_dependencies': {
-      const resp = await client.queryRecords({ table: 'm2m_story_dependencies', query: `prerequisite_story=${args.story}^ORdependent_story=${args.story}`, limit: args.limit || 50, fields: 'sys_id,prerequisite_story,dependent_story' });
+      const resp = await client.queryRecords({ table: 'm2m_story_dependencies', query: `prerequisite_story=${qv(args.story)}^ORdependent_story=${qv(args.story)}`, limit: args.limit || 50, fields: 'sys_id,prerequisite_story,dependent_story' });
       return { count: resp.count, dependencies: resp.records };
     }
     case 'delete_story_dependency': {

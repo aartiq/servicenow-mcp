@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { buildPaIndicatorPayload } from './performance.js';
 
@@ -307,8 +308,8 @@ export async function executeReportingToolCall(
     case 'list_reports': {
       // Latest release: /api/now/reporting supports sysparm_contains for name search
       let query = '';
-      if (args.search) query = `nameLIKE${args.search}`;
-      if (args.category) query = query ? `${query}^categoryLIKE${args.category}` : `categoryLIKE${args.category}`;
+      if (args.search) query = `nameLIKE${qv(args.search)}`;
+      if (args.category) query = query ? `${query}^categoryLIKE${qv(args.category)}` : `categoryLIKE${qv(args.category)}`;
       const resp = await client.queryRecords({ table: 'sys_report', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,title,table,type,category,sys_updated_on,user' });
       return { count: resp.count, reports: resp.records };
     }
@@ -317,7 +318,7 @@ export async function executeReportingToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sys_report', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sys_report', query: `title=${args.sys_id_or_name}^ORname=${args.sys_id_or_name}^ORsys_id=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_report', query: `title=${qv(args.sys_id_or_name)}^ORname=${qv(args.sys_id_or_name)}^ORsys_id=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Report not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -336,7 +337,7 @@ export async function executeReportingToolCall(
         d.setMonth(d.getMonth() - i);
         const year = d.getFullYear();
         const month = String(d.getMonth() + 1).padStart(2, '0');
-        const q = `${args.date_field}BETWEEN${year}-${month}-01 00:00:00@${year}-${month}-31 23:59:59`;
+        const q = `${fld(args.date_field, 'date_field')}BETWEEN${year}-${month}-01 00:00:00@${year}-${month}-31 23:59:59`;
         const fullQuery = args.query ? `${args.query}^${q}` : q;
         try {
           const result = await client.runAggregateQuery(args.table, args.group_by, 'COUNT', fullQuery);
@@ -385,7 +386,7 @@ export async function executeReportingToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sysauto', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sysauto', query: `name=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sysauto', query: `name=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Scheduled job not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }

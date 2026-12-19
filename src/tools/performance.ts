@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 // PA stores aggregate and direction as integer choices.
@@ -31,7 +32,7 @@ export async function resolveIndicatorSource(
   factsTable: string,
 ): Promise<{ sys_id: string; created: boolean }> {
   if (/^[0-9a-f]{32}$/i.test(factsTable)) return { sys_id: factsTable, created: false };
-  const found = await client.queryRecords({ table: 'pa_cubes', query: `facts_table=${factsTable}^conditionsISEMPTY`, limit: 1, fields: 'sys_id' });
+  const found = await client.queryRecords({ table: 'pa_cubes', query: `facts_table=${qv(factsTable, 'indicator_source')}^conditionsISEMPTY`, limit: 1, fields: 'sys_id' });
   if (found.count > 0) return { sys_id: String((found.records[0] as any).sys_id), created: false };
   const created = await client.createRecord('pa_cubes', { name: `${factsTable} (NowAIKit)`, facts_table: factsTable, frequency: '10' });
   return { sys_id: String(created.sys_id), created: true };
@@ -51,7 +52,7 @@ export async function buildPaIndicatorPayload(
   if (args.unit) {
     if (/^[0-9a-f]{32}$/i.test(args.unit)) data.unit = args.unit;
     else {
-      const u = await client.queryRecords({ table: 'pa_units', query: `name=${args.unit}`, limit: 1, fields: 'sys_id' });
+      const u = await client.queryRecords({ table: 'pa_units', query: `name=${qv(args.unit)}`, limit: 1, fields: 'sys_id' });
       if (u.count > 0) data.unit = (u.records[0] as any).sys_id;
     }
   }
@@ -99,10 +100,10 @@ async function softCount(client: ServiceNowClient, table: string, query = ''): P
 /** Tabs, widgets, permissions and workspace visibility of a Platform Analytics dashboard. */
 export async function platformDashboardLayout(client: ServiceNowClient, id: string): Promise<Record<string, any>> {
   const [tabs, widgets, perms, vis] = await Promise.all([
-    softQuery(client, { table: 'par_dashboard_tab', query: `dashboard=${id}^ORDERBYorder`, fields: 'sys_id,name,order,active', limit: 50 }),
-    softQuery(client, { table: 'par_dashboard_widget', query: `canvas.dashboard=${id}`, fields: 'sys_id,name,component,visualization,canvas.dashboard_tab', limit: 200, displayValue: 'all' }),
-    softQuery(client, { table: 'par_dashboard_permission', query: `dashboard=${id}`, fields: 'sys_id,user,group,role,owner,can_read,can_write,can_share', limit: 100, displayValue: 'all' }),
-    softQuery(client, { table: 'par_dashboard_visibility', query: `dashboard=${id}`, fields: 'sys_id,experience', limit: 50, displayValue: 'all' }),
+    softQuery(client, { table: 'par_dashboard_tab', query: `dashboard=${qv(id)}^ORDERBYorder`, fields: 'sys_id,name,order,active', limit: 50 }),
+    softQuery(client, { table: 'par_dashboard_widget', query: `canvas.dashboard=${qv(id)}`, fields: 'sys_id,name,component,visualization,canvas.dashboard_tab', limit: 200, displayValue: 'all' }),
+    softQuery(client, { table: 'par_dashboard_permission', query: `dashboard=${qv(id)}`, fields: 'sys_id,user,group,role,owner,can_read,can_write,can_share', limit: 100, displayValue: 'all' }),
+    softQuery(client, { table: 'par_dashboard_visibility', query: `dashboard=${qv(id)}`, fields: 'sys_id,experience', limit: 50, displayValue: 'all' }),
   ]);
   const notes = [tabs, widgets, perms, vis].map((x) => x.note).filter(Boolean);
   return {
@@ -488,8 +489,8 @@ export async function executePerformanceToolCall(
     case 'list_pa_indicators': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.category) parts.push(`category=${args.category}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.category) parts.push(`category=${qv(args.category)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'pa_indicators',
         query: parts.join('^') || '',
@@ -504,7 +505,7 @@ export async function executePerformanceToolCall(
       }
       const resp = await client.queryRecords({
         table: 'pa_indicators',
-        query: `nameCONTAINS${args.sys_id_or_name}`,
+        query: `nameCONTAINS${qv(args.sys_id_or_name)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`PA indicator not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
@@ -513,8 +514,8 @@ export async function executePerformanceToolCall(
     case 'get_pa_scorecard': {
       if (!args.indicator_sys_id) throw new ServiceNowError('indicator_sys_id is required', 'INVALID_REQUEST');
       // Query pa_scores for the indicator's latest data
-      const scoreParts = [`indicator=${args.indicator_sys_id}`];
-      if (args.breakdown_sys_id) scoreParts.push(`breakdown_element=${args.breakdown_sys_id}`);
+      const scoreParts = [`indicator=${qv(args.indicator_sys_id)}`];
+      if (args.breakdown_sys_id) scoreParts.push(`breakdown_element=${qv(args.breakdown_sys_id)}`);
       const scores = await client.queryRecords({
         table: 'pa_scores',
         query: scoreParts.join('^'),
@@ -548,9 +549,9 @@ export async function executePerformanceToolCall(
     }
     case 'get_pa_time_series': {
       if (!args.indicator_sys_id) throw new ServiceNowError('indicator_sys_id is required', 'INVALID_REQUEST');
-      const parts = [`indicator=${args.indicator_sys_id}`];
-      if (args.start_date) parts.push(`date>=${args.start_date}`);
-      if (args.end_date) parts.push(`date<=${args.end_date}`);
+      const parts = [`indicator=${qv(args.indicator_sys_id)}`];
+      if (args.start_date) parts.push(`date>=${qv(args.start_date)}`);
+      if (args.end_date) parts.push(`date<=${qv(args.end_date)}`);
       return await client.queryRecords({
         table: 'pa_scores',
         query: parts.join('^'),
@@ -561,7 +562,7 @@ export async function executePerformanceToolCall(
     }
     case 'list_pa_breakdowns': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'pa_breakdowns',
         query: parts.join('^') || undefined,
@@ -574,7 +575,7 @@ export async function executePerformanceToolCall(
       const source = String(args.source || 'all').toLowerCase();
       if (!['all', 'legacy', 'platform'].includes(source)) throw new ServiceNowError('source must be all, legacy or platform', 'INVALID_REQUEST');
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       const limit = args.limit ?? 25;
       const out: Record<string, any> = { count: 0, records: [] as any[] };
       if (source !== 'platform') {
@@ -615,7 +616,7 @@ export async function executePerformanceToolCall(
       if (source !== 'platform') {
         try {
           if (isId) return { ...(await client.getRecord('pa_dashboards', ref)), source: 'legacy' };
-          const resp = await client.queryRecords({ table: 'pa_dashboards', query: `nameCONTAINS${ref}`, limit: 1 });
+          const resp = await client.queryRecords({ table: 'pa_dashboards', query: `nameCONTAINS${qv(ref)}`, limit: 1 });
           if (resp.count > 0 && resp.records[0]) return { ...resp.records[0], source: 'legacy' };
         } catch (err) {
           legacyErr = err;
@@ -629,7 +630,7 @@ export async function executePerformanceToolCall(
       try {
         if (isId) dash = await client.getRecord('par_dashboard', ref);
         else {
-          const resp = await client.queryRecords({ table: 'par_dashboard', query: `nameCONTAINS${ref}`, limit: 1 });
+          const resp = await client.queryRecords({ table: 'par_dashboard', query: `nameCONTAINS${qv(ref)}`, limit: 1 });
           dash = resp.records[0];
         }
       } catch (err) {
@@ -643,7 +644,7 @@ export async function executePerformanceToolCall(
       return await dashboardMigrationStatus(client, Math.min(Number(args.limit) || 25, 200));
     case 'list_homepages': {
       const parts: string[] = [];
-      if (args.query) parts.push(`titleCONTAINS${args.query}`);
+      if (args.query) parts.push(`titleCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         // Legacy (UI16) homepages are stored as portal pages.
         table: 'sys_portal_page',
@@ -656,7 +657,7 @@ export async function executePerformanceToolCall(
     case 'list_pa_jobs': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         // PA data collection jobs are scheduled jobs of class sysauto_pa.
         table: 'sysauto_pa',
@@ -670,7 +671,7 @@ export async function executePerformanceToolCall(
       const job = await client.getRecord('sysauto_pa', args.sys_id);
       const indicators = await client.queryRecords({
         table: 'pa_job_indicators',
-        query: `job=${args.sys_id}`,
+        query: `job=${qv(args.sys_id)}`,
         limit: 200,
         fields: 'sys_id,indicator,active,collect',
       }).catch(() => ({ count: 0, records: [] }));

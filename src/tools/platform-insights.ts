@@ -7,10 +7,12 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { qv } from '../utils/query.js';
 import { readBuildTag, releaseContext } from '../servicenow/release.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
-const TABLE_RE = /^[a-z0-9_]+$/i;
+const TABLE_RE = TABLE_NAME_PATTERN;
 
 const val = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
 const disp = (v: any) => (v && typeof v === 'object' && 'display_value' in v ? v.display_value : v);
@@ -287,13 +289,13 @@ export async function getProcessMiningFindings(client: ServiceNowClient, args: R
   let projectName: string | null = null;
   if (args.project) {
     const ref = safe(args.project, 'project');
-    const pq = /^[0-9a-f]{32}$/i.test(ref) ? `sys_id=${ref}` : `number=${ref}^ORname=${ref}`;
+    const pq = /^[0-9a-f]{32}$/i.test(ref) ? `sys_id=${qv(ref)}` : `number=${qv(ref)}^ORname=${qv(ref)}`;
     const p = await soft(client, { table: 'promin_project', query: pq, fields: 'sys_id,name', limit: 1 });
     if (!p.records[0]) throw new ServiceNowError(`Process Mining project "${ref}" not found${p.note ? ` (${p.note})` : ''}`, 'NOT_FOUND');
     projectId = String(val(p.records[0].sys_id));
     projectName = String(disp(p.records[0].name));
   }
-  const pf = projectId ? `project=${projectId}^` : '';
+  const pf = projectId ? `project=${qv(projectId)}^` : '';
   const [auto, defs, ai, byType, byCategory] = await Promise.all([
     soft(client, { table: 'promin_automated_finding', query: `${pf}active=true^ORDERBYcategory`, fields: 'sys_id,name,project,type,category,table,field,impacted_kpis,process_def', limit: max, displayValue: 'all' }),
     soft(client, { table: 'promin_finding_def', query: `${pf}active=true`, fields: 'sys_id,message,type,category,subcategory,project,impacted_kpis', limit: max, displayValue: 'all' }),
@@ -366,7 +368,7 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
   try {
     rows = await client.queryRecords({
       table: 'sys_atf_code_coverage',
-      query: [tableFilter ? `metadata_table=${tableFilter}` : '', 'state=complete'].filter(Boolean).join('^'),
+      query: [tableFilter ? `metadata_table=${qv(tableFilter)}` : '', 'state=complete'].filter(Boolean).join('^'),
       fields: 'metadata_table,metadata_id,coverage,total_executable_info,sys_atf_test_result',
       limit: 5000,
       displayValue: 'all',
@@ -433,7 +435,7 @@ export async function tableHierarchy(client: ServiceNowClient, table: string): P
   const chain = [table];
   let current = table;
   for (let i = 0; i < 8; i++) {
-    const r = await soft(client, { table: 'sys_db_object', query: `name=${current}`, fields: 'name,super_class.name', limit: 1 });
+    const r = await soft(client, { table: 'sys_db_object', query: `name=${qv(current)}`, fields: 'name,super_class.name', limit: 1 });
     const parent = r.records[0] ? String(val(r.records[0]['super_class.name']) ?? '') : '';
     if (!parent || chain.includes(parent)) break;
     chain.push(parent);

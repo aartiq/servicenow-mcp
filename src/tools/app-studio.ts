@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 /** Slugify an app name into the scope suffix (lowercase, underscores, alnum only). */
@@ -129,8 +130,8 @@ export async function executeAppStudioToolCall(
   switch (name) {
     case 'list_scoped_apps': {
       const parts: string[] = [];
-      if (args.active !== undefined) parts.push(`active=${args.active}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORscopeCONTAINS${args.query}`);
+      if (args.active !== undefined) parts.push(`active=${qv(args.active)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORscopeCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_app',
         query: parts.join('^') || undefined,
@@ -146,7 +147,7 @@ export async function executeAppStudioToolCall(
       }
       const resp = await client.queryRecords({
         table: 'sys_app',
-        query: `scope=${args.id}^ORname=${args.id}`,
+        query: `scope=${qv(args.id)}^ORname=${qv(args.id)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`Scoped app not found: ${args.id}`, 'NOT_FOUND');

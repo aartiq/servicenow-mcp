@@ -15,6 +15,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 // planned_task / task descendants share these fields.
@@ -123,7 +124,7 @@ export async function executeSpmToolCall(
       // Linked projects via the m2m table (best-effort — absent on some releases).
       let projects: any[] = [];
       try {
-        const m2m = await client.queryRecords({ table: 'pm_m2m_portfolio_project', query: `portfolio=${args.sys_id}`, limit: 200, fields: 'project' });
+        const m2m = await client.queryRecords({ table: 'pm_m2m_portfolio_project', query: `portfolio=${qv(args.sys_id)}`, limit: 200, fields: 'project' });
         projects = m2m.records || [];
       } catch { /* m2m table not present */ }
       return { portfolio, linked_project_count: projects.length, linked_projects: projects };
@@ -150,7 +151,7 @@ export async function executeSpmToolCall(
     }
     case 'list_project_tasks': {
       const parts: string[] = [];
-      if (args.project_sys_id) parts.push(`project=${args.project_sys_id}`);
+      if (args.project_sys_id) parts.push(`project=${qv(args.project_sys_id)}`);
       if (args.query) parts.push(args.query);
       const resp = await client.queryRecords({ table: 'pm_project_task', query: parts.join('^') || undefined, limit: args.limit || 50, fields: TASK_FIELDS });
       return { count: resp.count, project_tasks: resp.records };

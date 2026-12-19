@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 
 export function getIntegrationToolDefinitions() {
@@ -273,7 +274,7 @@ export async function executeIntegrationToolCall(
     // ── Outbound REST Messages ───────────────────────────────────────────────
     case 'list_rest_messages': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_rest_message',
         query: parts.join('^') || undefined,
@@ -288,7 +289,7 @@ export async function executeIntegrationToolCall(
       }
       const resp = await client.queryRecords({
         table: 'sys_rest_message',
-        query: `name=${args.sys_id_or_name}`,
+        query: `name=${qv(args.sys_id_or_name)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`REST Message not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
@@ -298,7 +299,7 @@ export async function executeIntegrationToolCall(
       if (!args.rest_message_sys_id) throw new ServiceNowError('rest_message_sys_id is required', 'INVALID_REQUEST');
       return await client.queryRecords({
         table: 'sys_rest_message_fn',
-        query: `rest_message=${args.rest_message_sys_id}`,
+        query: `rest_message=${qv(args.rest_message_sys_id)}`,
         limit: args.limit ?? 25,
         fields: 'sys_id,name,http_method,relative_path,rest_message,sys_updated_on',
       });
@@ -319,8 +320,8 @@ export async function executeIntegrationToolCall(
     // ── Transform Maps ──────────────────────────────────────────────────────
     case 'list_transform_maps': {
       const parts: string[] = [];
-      if (args.target_table) parts.push(`target_table=${args.target_table}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORtarget_tableCONTAINS${args.query}`);
+      if (args.target_table) parts.push(`target_table=${qv(args.target_table)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORtarget_tableCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_transform_map',
         query: parts.join('^') || undefined,
@@ -335,7 +336,7 @@ export async function executeIntegrationToolCall(
       }
       const resp = await client.queryRecords({
         table: 'sys_transform_map',
-        query: `name=${args.sys_id_or_name}`,
+        query: `name=${qv(args.sys_id_or_name)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`Transform Map not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
@@ -345,7 +346,7 @@ export async function executeIntegrationToolCall(
       if (!args.transform_map_sys_id) throw new ServiceNowError('transform_map_sys_id is required', 'INVALID_REQUEST');
       return await client.queryRecords({
         table: 'sys_transform_entry',
-        query: `map=${args.transform_map_sys_id}`,
+        query: `map=${qv(args.transform_map_sys_id)}`,
         limit: args.limit ?? 50,
         fields: 'sys_id,map,source_field,target_field,coalesce,use_source_script,sys_updated_on',
       });
@@ -353,7 +354,7 @@ export async function executeIntegrationToolCall(
     // ── Import Sets ─────────────────────────────────────────────────────────
     case 'list_import_sets': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
       if (args.query) parts.push(args.query);
       return await client.queryRecords({
         table: 'sys_import_set',
@@ -410,8 +411,8 @@ export async function executeIntegrationToolCall(
     }
     case 'list_data_sources': {
       const parts: string[] = [];
-      if (args.type) parts.push(`type=${args.type}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.type) parts.push(`type=${qv(args.type)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_data_source',
         query: parts.join('^') || undefined,
@@ -422,7 +423,7 @@ export async function executeIntegrationToolCall(
     // ── Event Registry ──────────────────────────────────────────────────────
     case 'list_event_registry': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sysevent_register',
         query: parts.join('^') || undefined,
@@ -437,7 +438,7 @@ export async function executeIntegrationToolCall(
       }
       const resp = await client.queryRecords({
         table: 'sysevent_register',
-        query: `name=${args.name_or_sysid}`,
+        query: `name=${qv(args.name_or_sysid)}`,
         limit: 1,
       });
       if (resp.count === 0) {
@@ -479,8 +480,8 @@ export async function executeIntegrationToolCall(
     }
     case 'list_event_log': {
       const parts: string[] = [];
-      if (args.event_name) parts.push(`nameCONTAINS${args.event_name}`);
-      if (args.state) parts.push(`state=${args.state}`);
+      if (args.event_name) parts.push(`nameCONTAINS${qv(args.event_name)}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
       return await client.queryRecords({
         table: 'sysevent',
         query: parts.join('^') || undefined,
@@ -492,7 +493,7 @@ export async function executeIntegrationToolCall(
     // ── OAuth ────────────────────────────────────────────────────────────────
     case 'list_oauth_applications': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORclient_idCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORclient_idCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'oauth_entity',
         query: parts.join('^') || undefined,
@@ -502,8 +503,8 @@ export async function executeIntegrationToolCall(
     }
     case 'list_credential_aliases': {
       const parts: string[] = [];
-      if (args.type) parts.push(`type=${args.type}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.type) parts.push(`type=${qv(args.type)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_alias',
         query: parts.join('^') || undefined,

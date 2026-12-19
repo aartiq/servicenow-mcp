@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getTaskToolDefinitions() {
@@ -69,7 +70,7 @@ export async function executeTaskToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('task', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'task', query: `number=${args.number_or_sysid}^ORsys_id=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'task', query: `number=${qv(args.number_or_sysid)}^ORsys_id=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Task not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -83,7 +84,7 @@ export async function executeTaskToolCall(
       // Use the configured username from env vars
       const username = process.env.SERVICENOW_USERNAME || process.env.SERVICENOW_BASIC_USERNAME || '';
       let query = 'active=true^state!=3';
-      if (username) query += `^assigned_to.user_name=${username}`;
+      if (username) query += `^assigned_to.user_name=${qv(username)}`;
       const resp = await client.queryRecords({ table: 'task', query, limit: args.limit || 10, orderBy: '-sys_updated_on' });
       return { count: resp.count, tasks: resp.records };
     }

@@ -7,6 +7,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getSlaToolDefinitions() {
@@ -95,8 +96,8 @@ export async function executeSlaToolCall(
     case 'list_sla_definitions': {
       const parts: string[] = [];
       if (args.active !== undefined) parts.push(`active=${args.active ? 'true' : 'false'}`);
-      if (args.table) parts.push(`collection=${args.table}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.table) parts.push(`collection=${qv(args.table)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'contract_sla', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     case 'create_sla_definition': {
@@ -124,12 +125,12 @@ export async function executeSlaToolCall(
     case 'get_task_sla': {
       let taskId = args.task;
       if (!taskId && args.task_number) {
-        const resp = await client.queryRecords({ table: 'task', query: `number=${args.task_number}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'task', query: `number=${qv(args.task_number)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Task not found: ${args.task_number}`, 'NOT_FOUND');
         taskId = (resp.records[0] as any).sys_id;
       }
       if (!taskId) throw new ServiceNowError('task or task_number is required', 'INVALID_REQUEST');
-      const parts = [`task=${taskId}`];
+      const parts = [`task=${qv(taskId)}`];
       if (args.active_only !== false) parts.push('active=true');
       return await client.queryRecords({
         table: 'task_sla',
@@ -143,11 +144,11 @@ export async function executeSlaToolCall(
       if (args.breached !== false) {
         parts.push('has_breached=true');
       } else if (args.min_percentage !== undefined) {
-        parts.push(`business_percentage>=${args.min_percentage}^has_breached=false`);
+        parts.push(`business_percentage>=${qv(args.min_percentage)}^has_breached=false`);
       } else {
         parts.push('has_breached=false');
       }
-      if (args.sla_table) parts.push(`task.sys_class_name=${args.sla_table}`);
+      if (args.sla_table) parts.push(`task.sys_class_name=${qv(args.sla_table)}`);
       return await client.queryRecords({
         table: 'task_sla',
         query: parts.join('^') + '^ORDERBYDESCbusiness_percentage',

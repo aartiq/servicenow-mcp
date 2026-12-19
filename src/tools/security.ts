@@ -5,6 +5,7 @@
 import { explainUnknownFields } from './core.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
 
@@ -332,13 +333,13 @@ export async function executeSecurityToolCall(
       let rec: any;
       if (/^[0-9a-f]{32}$/i.test(ref)) rec = await client.getRecord('sn_si_incident', ref, undefined, 'all');
       else {
-        const resp = await client.queryRecords({ table: 'sn_si_incident', query: `number=${ref}`, limit: 1, displayValue: 'all' });
+        const resp = await client.queryRecords({ table: 'sn_si_incident', query: `number=${qv(ref)}`, limit: 1, displayValue: 'all' });
         if (resp.count === 0) throw new ServiceNowError(`Security incident not found: ${ref}`, 'NOT_FOUND');
         rec = resp.records[0];
       }
       const id = String(rec?.sys_id?.value ?? rec?.sys_id ?? '');
       const notes = id
-        ? await client.queryRecords({ table: 'sys_journal_field', query: `element_id=${id}^elementINwork_notes,comments^ORDERBYDESCsys_created_on`, fields: 'element,value,sys_created_on,sys_created_by', limit: 30 }).catch(() => ({ count: 0, records: [] as any[] }))
+        ? await client.queryRecords({ table: 'sys_journal_field', query: `element_id=${qv(id)}^elementINwork_notes,comments^ORDERBYDESCsys_created_on`, fields: 'element,value,sys_created_on,sys_created_by', limit: 30 }).catch(() => ({ count: 0, records: [] as any[] }))
         : { count: 0, records: [] as any[] };
       return client.attachRecordUrl('sn_si_incident', { ...rec, work_notes_history: notes.records.map((n: any) => ({ type: n.element, at: n.sys_created_on, by: n.sys_created_by, text: n.value })) });
     }
@@ -361,8 +362,8 @@ export async function executeSecurityToolCall(
         if (String(args.state).trim().toLowerCase() === 'open') parts.push('active=true');
         else parts.push(`state=${mapChoice(SIR_STATES, args.state, 'security incident state')}`);
       }
-      if (args.severity) parts.push(`severity=${args.severity}`);
-      if (args.category) parts.push(`category=${args.category}`);
+      if (args.severity) parts.push(`severity=${qv(args.severity)}`);
+      if (args.category) parts.push(`category=${qv(args.category)}`);
       if (args.query) parts.push(args.query);
       return await client.queryRecords({ table: 'sn_si_incident', query: parts.join('^') || '', limit: args.limit ?? 25, displayValue: 'all' });
     }
@@ -373,7 +374,7 @@ export async function executeSecurityToolCall(
         if (args.kev) parts.push('cisa_exists=true');
         if (args.search) {
           const t = String(args.search).trim();
-          parts.push(`idLIKE${t}^ORnameLIKE${t}^ORsummaryLIKE${t}`);
+          parts.push(`idLIKE${qv(t)}^ORnameLIKE${qv(t)}^ORsummaryLIKE${qv(t)}`);
         }
         if (args.query) parts.push(args.query);
         const params = { table: 'sn_vul_entry', query: parts.join('^') || '', limit: args.limit ?? 25, fields: 'sys_id,id,name,summary,cisa_exists,due_date,epss_score,epss_percentile,risk_score,sys_class_name' };
@@ -389,7 +390,7 @@ export async function executeSecurityToolCall(
         else parts.push(`state=${mapChoice(VIT_STATES, args.state, 'vulnerable item state')}`);
       }
       if (args.severity) parts.push(`risk_rating=${mapChoice(RISK_RATINGS, args.severity, 'risk rating')}`);
-      if (args.ci_sysid) parts.push(`cmdb_ci=${args.ci_sysid}`);
+      if (args.ci_sysid) parts.push(`cmdb_ci=${qv(args.ci_sysid)}`);
       if (args.cve) parts.push(`vulnerability.id=${String(args.cve).trim().toUpperCase()}`);
       if (args.kev) parts.push('vulnerability.cisa_exists=true');
       if (args.active !== undefined) parts.push(`active=${args.active === true || args.active === 'true'}`);
@@ -419,8 +420,8 @@ export async function executeSecurityToolCall(
         if (ref.kind === 'vul') {
           const id = String(rec.sys_id?.value ?? rec.sys_id);
           const [items, changes] = await Promise.all([
-            client.queryRecords({ table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerability=${id}`, fields: 'sn_vul_vulnerable_item,sn_vul_vulnerable_item.number,sn_vul_vulnerable_item.state,sn_vul_vulnerable_item.risk_rating,sn_vul_vulnerable_item.cmdb_ci,sn_vul_vulnerable_item.vulnerability', limit: 500, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
-            client.queryRecords({ table: 'sn_vul_m2m_vg_change_request', query: `sn_vul_vulnerability=${id}`, fields: 'change_request,change_request.number,change_request.state,change_request.type', limit: 50, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
+            client.queryRecords({ table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'sn_vul_vulnerable_item,sn_vul_vulnerable_item.number,sn_vul_vulnerable_item.state,sn_vul_vulnerable_item.risk_rating,sn_vul_vulnerable_item.cmdb_ci,sn_vul_vulnerable_item.vulnerability', limit: 500, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
+            client.queryRecords({ table: 'sn_vul_m2m_vg_change_request', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'change_request,change_request.number,change_request.state,change_request.type', limit: 50, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
           ]);
           const dv = (v: any) => (v && typeof v === 'object' ? v.display_value ?? v.value : v);
           const vv = (v: any) => (v && typeof v === 'object' ? v.value : v);
@@ -554,8 +555,8 @@ export async function executeSecurityToolCall(
     }
     case 'list_grc_risks': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.category) parts.push(`category=${args.category}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.category) parts.push(`category=${qv(args.category)}`);
       return await client.queryRecords({ table: 'sn_risk_risk', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
     case 'get_grc_risk': {
@@ -563,14 +564,14 @@ export async function executeSecurityToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('sn_risk_risk', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'sn_risk_risk', query: `number=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sn_risk_risk', query: `number=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`GRC risk not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
     case 'list_grc_controls': {
       const parts: string[] = [];
-      if (args.risk_sysid) parts.push(`risks=${args.risk_sysid}`);
-      if (args.state) parts.push(`state=${args.state}`);
+      if (args.risk_sysid) parts.push(`risks=${qv(args.risk_sysid)}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
       return await client.queryRecords({ table: 'sn_compliance_control', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
     case 'get_threat_intelligence': {
@@ -579,8 +580,8 @@ export async function executeSecurityToolCall(
       if (t.includes('^') || String(args.query).includes('^')) throw new ServiceNowError('query and type must not contain "^"', 'INVALID_REQUEST');
       // type is a reference to the observable type, so match its value or its name.
       const q = t
-        ? `valueCONTAINS${args.query}^type.value=${t}^ORtype.name=${t}`
-        : `valueCONTAINS${args.query}`;
+        ? `valueCONTAINS${qv(args.query)}^type.value=${qv(t)}^ORtype.name=${qv(t)}`
+        : `valueCONTAINS${qv(args.query)}`;
       return await client.queryRecords({ table: 'sn_ti_observable', query: q, limit: args.limit ?? 25 });
     }
     case 'list_security_playbooks': {
@@ -588,7 +589,7 @@ export async function executeSecurityToolCall(
       // sys_pd_process_definition, shipped by the Security Operations apps (sn_si*, sn_sec*, sn_vul*, sn_ti_*).
       const parts: string[] = ['sys_scope.scopeSTARTSWITHsn_si^ORsys_scope.scopeSTARTSWITHsn_sec^ORsys_scope.scopeSTARTSWITHsn_vul^ORsys_scope.scopeSTARTSWITHsn_ti_'];
       if (args.active !== false) parts.push('active=true');
-      if (args.category) parts.push(`labelLIKE${args.category}^ORdescriptionLIKE${args.category}`);
+      if (args.category) parts.push(`labelLIKE${qv(args.category)}^ORdescriptionLIKE${qv(args.category)}`);
       return await withPlugin('Playbooks for Security Incident Response (sn_si)', () => client.queryRecords({
         table: 'sys_pd_process_definition',
         query: parts.join('^'),
@@ -604,7 +605,7 @@ export async function executeSecurityToolCall(
       // pretending to launch one.
       const contexts = await client.queryRecords({
         table: 'sys_pd_context',
-        query: `input_record=${args.incident_sys_id}`,
+        query: `input_record=${qv(args.incident_sys_id)}`,
         limit: 10,
         fields: 'sys_id,process_definition,state,sys_created_on',
       }).catch(() => ({ count: 0, records: [] as any[] }));
@@ -663,18 +664,18 @@ export async function executeSecurityToolCall(
     }
     case 'list_compliance_policies': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
       return await client.queryRecords({ table: 'sn_compliance_policy', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
     case 'get_compliance_assessment': {
       if (!args.policy_sys_id && !args.control_sys_id) throw new ServiceNowError('policy_sys_id or control_sys_id is required', 'INVALID_REQUEST');
-      const query = args.policy_sys_id ? `policy=${args.policy_sys_id}` : `control=${args.control_sys_id}`;
+      const query = args.policy_sys_id ? `policy=${qv(args.policy_sys_id)}` : `control=${qv(args.control_sys_id)}`;
       return await client.queryRecords({ table: 'sn_compliance_assessment', query, limit: 50 });
     }
     case 'list_audit_results': {
       // GRC Audit Management stores audit work as engagements (sn_audit_engagement, a planned task).
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
       const resp = await withPlugin('GRC: Audit Management (com.sn_audit)', () => client.queryRecords({
         table: 'sn_audit_engagement',
         query: parts.join('^') || '',

@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getNotificationToolDefinitions() {
@@ -284,10 +285,10 @@ export async function executeNotificationToolCall(
     // ── Email Notifications ──────────────────────────────────────────────────
     case 'list_notifications': {
       const parts: string[] = [];
-      if (args.active !== undefined) parts.push(`active=${args.active}`);
-      if (args.table) parts.push(`collection=${args.table}`);
-      if (args.event) parts.push(`event_name=${args.event}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.active !== undefined) parts.push(`active=${qv(args.active)}`);
+      if (args.table) parts.push(`collection=${qv(args.table)}`);
+      if (args.event) parts.push(`event_name=${qv(args.event)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sysevent_email_action',
         query: parts.join('^') || undefined,
@@ -302,7 +303,7 @@ export async function executeNotificationToolCall(
       }
       const resp = await client.queryRecords({
         table: 'sysevent_email_action',
-        query: `name=${args.sys_id_or_name}`,
+        query: `name=${qv(args.sys_id_or_name)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`Notification not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
@@ -333,9 +334,9 @@ export async function executeNotificationToolCall(
     // ── Email Log ────────────────────────────────────────────────────────────
     case 'list_email_logs': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.recipient) parts.push(`receiverCONTAINS${args.recipient}`);
-      if (args.subject) parts.push(`subjectCONTAINS${args.subject}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.recipient) parts.push(`receiverCONTAINS${qv(args.recipient)}`);
+      if (args.subject) parts.push(`subjectCONTAINS${qv(args.subject)}`);
       return await client.queryRecords({
         table: 'sys_email',
         query: parts.join('^') || undefined,
@@ -355,7 +356,7 @@ export async function executeNotificationToolCall(
       }
       return await client.queryRecords({
         table: 'sys_attachment',
-        query: `table_name=${args.table}^table_sys_id=${args.record_sys_id}`,
+        query: `table_name=${qv(args.table)}^table_sys_id=${qv(args.record_sys_id)}`,
         limit: args.limit ?? 25,
         fields: 'sys_id,file_name,content_type,size_bytes,table_name,table_sys_id,sys_created_on',
       });
@@ -461,7 +462,7 @@ export async function executeNotificationToolCall(
     // ── Templates ────────────────────────────────────────────────────────────
     case 'list_email_templates': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sysevent_email_template',
         query: parts.join('^') || undefined,
@@ -472,8 +473,8 @@ export async function executeNotificationToolCall(
     // ── Subscriptions ────────────────────────────────────────────────────────
     case 'list_notification_subscriptions': {
       const parts: string[] = [];
-      if (args.user_sys_id) parts.push(`user=${args.user_sys_id}`);
-      if (args.notification_sys_id) parts.push(`notification=${args.notification_sys_id}`);
+      if (args.user_sys_id) parts.push(`user=${qv(args.user_sys_id)}`);
+      if (args.notification_sys_id) parts.push(`notification=${qv(args.notification_sys_id)}`);
       return await client.queryRecords({
         table: 'sys_notif_subscription',
         query: parts.join('^') || undefined,

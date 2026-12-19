@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 
 export function getMlToolDefinitions() {
@@ -202,7 +203,7 @@ export async function executeMlToolCall(
       if (!args.table || !args.field) throw new ServiceNowError('table and field are required', 'INVALID_REQUEST');
       const days = args.days || 30;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      const resp = await client.queryRecords({ table: args.table, query: `sys_created_on>=${since}`, limit: 1000, fields: `${args.field},sys_created_on` });
+      const resp = await client.queryRecords({ table: args.table, query: `sys_created_on>=${since}`, limit: 1000, fields: `${fld(args.field, 'field')},sys_created_on` });
       const values = resp.records.map((r: any) => parseFloat(r[args.field]) || 0);
       const mean = values.reduce((a: number, b: number) => a + b, 0) / (values.length || 1);
       const variance = values.reduce((sum: number, v: number) => sum + Math.pow(v - mean, 2), 0) / (values.length || 1);
@@ -217,8 +218,8 @@ export async function executeMlToolCall(
       const daysAhead = args.days_ahead || 7;
       const since = new Date(Date.now() - lookback * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       let query = `sys_created_on>=${since}`;
-      if (args.category) query += `^category=${args.category}`;
-      if (args.priority) query += `^priority=${args.priority}`;
+      if (args.category) query += `^category=${qv(args.category)}`;
+      if (args.priority) query += `^priority=${qv(args.priority)}`;
       const resp = await client.queryRecords({ table: 'incident', query, limit: 5000, fields: 'sys_created_on' });
       const dailyRate = resp.count / lookback;
       return { historical_period_days: lookback, total_incidents: resp.count, avg_daily_rate: Math.round(dailyRate * 10) / 10, forecast_days: daysAhead, forecast_total: Math.round(dailyRate * daysAhead), forecast_range: { low: Math.round(dailyRate * daysAhead * 0.7), high: Math.round(dailyRate * daysAhead * 1.3) } };
@@ -231,8 +232,8 @@ export async function executeMlToolCall(
       // Trainable Predictive Intelligence solutions are defined in ml_capability_definition_base
       // (classification subclass); ml_solution rows are the trained versions.
       const query = args.solution_name
-        ? `solution_name=${args.solution_name}^ORsolution_label=${args.solution_name}`
-        : `sys_class_name=ml_capability_definition_classification^table=${table}^ORDERBYDESCactive`;
+        ? `solution_name=${qv(args.solution_name)}^ORsolution_label=${qv(args.solution_name)}`
+        : `sys_class_name=ml_capability_definition_classification^table=${qv(table)}^ORDERBYDESCactive`;
       const defs = await client.queryRecords({ table: 'ml_capability_definition_base', query, limit: 1, fields: 'sys_id,solution_name,solution_label,sys_class_name,table,active' });
       if (defs.count === 0) {
         return { error: `No ${args.solution_name ? `ML solution "${args.solution_name}"` : `classification solution on ${table}`} found. Create one in Predictive Intelligence first.` };
@@ -282,7 +283,7 @@ export async function executeMlToolCall(
         if (!(e instanceof ServiceNowError) || e.code !== 'NOT_FOUND') throw e;
         const latest = await client.queryRecords({
           table: 'ml_solution',
-          query: `ml_capability_definition=${args.model_sys_id}^ORsolution_definition=${args.model_sys_id}^ORDERBYDESCsys_created_on`,
+          query: `ml_capability_definition=${qv(args.model_sys_id)}^ORsolution_definition=${qv(args.model_sys_id)}^ORDERBYDESCsys_created_on`,
           limit: 1,
           fields: SOLUTION_FIELDS,
         });
@@ -317,7 +318,7 @@ export async function executeMlToolCall(
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       // Each training run creates a new ml_solution version sharing the same solution_name
       // (and solution definition). Accept either an ml_solution or an ml_solution_definition sys_id.
-      let match = `solution_definition=${args.model_sys_id}`;
+      let match = `solution_definition=${qv(args.model_sys_id)}`;
       try {
         const model = await client.getRecord('ml_solution', args.model_sys_id, 'solution_name');
         if ((model as any).solution_name) match = `solution_name=${(model as any).solution_name}`;
@@ -337,7 +338,7 @@ export async function executeMlToolCall(
       const days = args.days || 30;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       let query = `sys_created_on>=${since}`;
-      if (args.topic_sys_id) query += `^topic=${args.topic_sys_id}`;
+      if (args.topic_sys_id) query += `^topic=${qv(args.topic_sys_id)}`;
       const conversations = await client.queryRecords({ table: 'sys_cs_conversation', query, limit: 500, fields: 'state,topic,sys_created_on' });
       const total = conversations.count;
       const completed = conversations.records.filter((r: any) => r.state === 'completed' || r.state === 'resolved').length;
@@ -383,7 +384,7 @@ export async function executeMlToolCall(
 
       // Build LIKE query for each keyword (up to 5 keywords to avoid query overload)
       const topKeywords = keywords.slice(0, 5);
-      const likeConditions = topKeywords.map((kw: string) => `short_descriptionLIKE${kw}`).join('^OR');
+      const likeConditions = topKeywords.map((kw: string) => `short_descriptionLIKE${qv(kw)}`).join('^OR');
       const query = `stateIN6,7^(${likeConditions})`;
 
       const resp = await client.queryRecords({

@@ -9,6 +9,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getSysPropertiesToolDefinitions() {
@@ -182,7 +183,7 @@ export async function executeSysPropertiesToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const resp = await client.queryRecords({
         table: 'sys_properties',
-        query: `name=${args.name}`,
+        query: `name=${qv(args.name)}`,
         limit: 1,
         fields: 'sys_id,name,value,description,type,category,private,read_roles,write_roles,sys_updated_on,sys_updated_by',
       });
@@ -194,7 +195,7 @@ export async function executeSysPropertiesToolCall(
       if (!args.name || args.value === undefined) throw new ServiceNowError('name and value are required', 'INVALID_REQUEST');
       requireWrite();
       // Check if exists
-      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${args.name}`, limit: 1, fields: 'sys_id,value' });
+      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(args.name)}`, limit: 1, fields: 'sys_id,value' });
       if (existing.count > 0) {
         const sysId = String(existing.records[0].sys_id);
         const payload: Record<string, any> = { value: args.value };
@@ -213,8 +214,8 @@ export async function executeSysPropertiesToolCall(
 
     case 'list_system_properties': {
       let query = '';
-      if (args.category) query = `category=${args.category}`;
-      if (args.type) query = query ? `${query}^type=${args.type}` : `type=${args.type}`;
+      if (args.category) query = `category=${qv(args.category)}`;
+      if (args.type) query = query ? `${query}^type=${qv(args.type)}` : `type=${qv(args.type)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({
         table: 'sys_properties',
@@ -228,7 +229,7 @@ export async function executeSysPropertiesToolCall(
     case 'delete_system_property': {
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       requireWrite();
-      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${args.name}`, limit: 1, fields: 'sys_id,value' });
+      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(args.name)}`, limit: 1, fields: 'sys_id,value' });
       if (existing.count === 0) return { deleted: false, name: args.name, message: 'Property not found' };
       const sysId = String(existing.records[0].sys_id);
       await client.deleteRecord('sys_properties', sysId);
@@ -237,7 +238,7 @@ export async function executeSysPropertiesToolCall(
 
     case 'search_system_properties': {
       if (!args.search) throw new ServiceNowError('search is required', 'INVALID_REQUEST');
-      const q = `nameLIKE${args.search}^ORvalueLIKE${args.search}^ORdescriptionLIKE${args.search}`;
+      const q = `nameLIKE${qv(args.search)}^ORvalueLIKE${qv(args.search)}^ORdescriptionLIKE${qv(args.search)}`;
       const resp = await client.queryRecords({
         table: 'sys_properties',
         query: q,
@@ -251,10 +252,9 @@ export async function executeSysPropertiesToolCall(
       if (!args.names || !Array.isArray(args.names) || args.names.length === 0) {
         throw new ServiceNowError('names array is required', 'INVALID_REQUEST');
       }
-      const nameIn = args.names.join(',');
       const resp = await client.queryRecords({
         table: 'sys_properties',
-        query: `nameIN${nameIn}`,
+        query: inList('name', args.names),
         limit: args.names.length + 10,
         fields: 'name,value,type,category',
       });
@@ -274,7 +274,7 @@ export async function executeSysPropertiesToolCall(
       requireWrite();
       const results: any[] = [];
       for (const prop of args.properties) {
-        const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${prop.name}`, limit: 1, fields: 'sys_id,value' });
+        const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(prop.name)}`, limit: 1, fields: 'sys_id,value' });
         if (existing.count > 0) {
           const sysId = String(existing.records[0].sys_id);
           await client.updateRecord('sys_properties', sysId, { value: prop.value, ...(prop.description ? { description: prop.description } : {}) });
@@ -289,7 +289,7 @@ export async function executeSysPropertiesToolCall(
 
     case 'export_properties': {
       let query = '';
-      if (args.category) query = `category=${args.category}`;
+      if (args.category) query = `category=${qv(args.category)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({
         table: 'sys_properties',
@@ -312,7 +312,7 @@ export async function executeSysPropertiesToolCall(
       const entries = Object.entries(args.properties);
       const changes: any[] = [];
       for (const [propName, propValue] of entries) {
-        const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${propName}`, limit: 1, fields: 'sys_id,value' });
+        const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(propName)}`, limit: 1, fields: 'sys_id,value' });
         if (existing.count > 0) {
           if (!args.dry_run) {
             await client.updateRecord('sys_properties', String(existing.records[0].sys_id), { value: String(propValue) });
@@ -330,7 +330,7 @@ export async function executeSysPropertiesToolCall(
 
     case 'validate_property': {
       if (!args.name || args.value === undefined) throw new ServiceNowError('name and value are required', 'INVALID_REQUEST');
-      const resp = await client.queryRecords({ table: 'sys_properties', query: `name=${args.name}`, limit: 1, fields: 'name,type,value' });
+      const resp = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(args.name)}`, limit: 1, fields: 'name,type,value' });
       if (resp.count === 0) return { name: args.name, exists: false, validation: 'Property does not exist (would be created as new)' };
       const prop = resp.records[0];
       const propType = String(prop.type || 'string');
@@ -358,7 +358,7 @@ export async function executeSysPropertiesToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const resp = await client.queryRecords({
         table: 'sys_audit',
-        query: `tablename=sys_properties^fieldname=value^documentkey.name=${args.name}`,
+        query: `tablename=sys_properties^fieldname=value^documentkey.name=${qv(args.name)}`,
         limit: args.limit || 20,
         fields: 'sys_created_on,sys_created_by,oldvalue,newvalue,reason',
       });

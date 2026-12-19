@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 import { getInstanceScanSummary, resolveScanResult, startInstanceScan, stripHtml, type ScanType } from '../servicenow/instance-scan.js';
 
@@ -125,7 +126,7 @@ export async function executePlatformOpsToolCall(
 ): Promise<any> {
   switch (name) {
     case 'list_scan_suites': {
-      const query = args.query ? `nameCONTAINS${args.query}` : '';
+      const query = args.query ? `nameCONTAINS${qv(args.query)}` : '';
       return await client.queryRecords({
         table: 'scan_check_suite',
         query,
@@ -135,7 +136,7 @@ export async function executePlatformOpsToolCall(
     }
     case 'get_instance_scan_findings': {
       const parts: string[] = [];
-      if (args.check) parts.push(`check.nameCONTAINS${args.check}`);
+      if (args.check) parts.push(`check.nameCONTAINS${qv(args.check)}`);
       const resultRef = args.result || args.suite_result;
       if (resultRef) {
         if (String(resultRef).toLowerCase() === 'latest') {
@@ -146,9 +147,9 @@ export async function executePlatformOpsToolCall(
           parts.push(`result=${(await resolveScanResult(client, String(resultRef))).sys_id}`);
         }
       }
-      if (args.table) parts.push(`source_table=${args.table}`);
-      if (args.category) parts.push(`check.category=${String(args.category).trim().toLowerCase().replace(/\s+/g, '_')}`);
-      if (args.priority) parts.push(`check.priorityIN${String(args.priority).replace(/\s+/g, '')}`);
+      if (args.table) parts.push(`source_table=${qv(args.table)}`);
+      if (args.category) parts.push(`check.category=${qv(String(args.category).trim().toLowerCase().replace(/\s+/g, '_'), 'category')}`);
+      if (args.priority) parts.push(`check.priorityIN${qv(String(args.priority).replace(/\s+/g, ''), 'priority')}`);
       if (!args.include_muted) parts.push('muted=false');
       const resp = await client.queryRecords({
         table: 'scan_finding',
@@ -212,10 +213,10 @@ export async function executePlatformOpsToolCall(
     }
     case 'get_ecc_queue': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.queue) parts.push(`queue=${args.queue}`);
-      if (args.agent) parts.push(`agentCONTAINS${args.agent}`);
-      if (args.topic) parts.push(`topicCONTAINS${args.topic}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.queue) parts.push(`queue=${qv(args.queue)}`);
+      if (args.agent) parts.push(`agentCONTAINS${qv(args.agent)}`);
+      if (args.topic) parts.push(`topicCONTAINS${qv(args.topic)}`);
       return await client.queryRecords({
         table: 'ecc_queue',
         query: parts.join('^') + (parts.length ? '^' : '') + 'ORDERBYDESCsys_created_on',
@@ -235,7 +236,7 @@ export async function executePlatformOpsToolCall(
       if (args.sys_id) {
         fix = await client.getRecord('sys_script_fix', args.sys_id);
       } else if (args.name) {
-        const resp = await client.queryRecords({ table: 'sys_script_fix', query: `name=${args.name}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'sys_script_fix', query: `name=${qv(args.name)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Fix script not found: ${args.name}`, 'NOT_FOUND');
         fix = resp.records[0];
       } else {

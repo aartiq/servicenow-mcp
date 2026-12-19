@@ -6,6 +6,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 export function getBundleToolDefinitions() {
   return [
@@ -55,7 +56,7 @@ export async function executeBundleToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         incident = await client.getRecord('incident', args.number_or_sysid, undefined, 'all');
       } else {
-        const r = await client.queryRecords({ table: 'incident', query: `number=${args.number_or_sysid}^ORsys_id=${args.number_or_sysid}`, limit: 1, displayValue: 'all' });
+        const r = await client.queryRecords({ table: 'incident', query: `number=${qv(args.number_or_sysid)}^ORsys_id=${qv(args.number_or_sysid)}`, limit: 1, displayValue: 'all' });
         if (r.count === 0) throw new ServiceNowError(`Incident not found: ${args.number_or_sysid}`, 'NOT_FOUND');
         incident = r.records[0];
       }
@@ -68,7 +69,7 @@ export async function executeBundleToolCall(
 
       // 2. Similar recent incidents (same category, excluding this one, newest first).
       try {
-        const q = (category ? `category=${category}^` : '') + `sys_id!=${sysId}^ORDERBYDESCsys_created_on`;
+        const q = (category ? `category=${qv(category)}^` : '') + `sys_id!=${qv(sysId)}^ORDERBYDESCsys_created_on`;
         const sim = await client.queryRecords({ table: 'incident', query: q, limit: 5, fields: 'number,short_description,state,priority,sys_created_on', displayValue: 'all' });
         result.similar_incidents = sim.records;
       } catch { result.similar_incidents = []; }
@@ -79,7 +80,7 @@ export async function executeBundleToolCall(
           const ci = await client.getRecord('cmdb_ci', ciSysId, 'sys_id,name,sys_class_name,operational_status');
           let rels: any[] = [];
           try {
-            const rr = await client.queryRecords({ table: 'cmdb_rel_ci', query: `parent=${ciSysId}^ORchild=${ciSysId}`, limit: 20, fields: 'type,parent,child', displayValue: 'all' });
+            const rr = await client.queryRecords({ table: 'cmdb_rel_ci', query: `parent=${qv(ciSysId)}^ORchild=${qv(ciSysId)}`, limit: 20, fields: 'type,parent,child', displayValue: 'all' });
             rels = rr.records || [];
           } catch { /* no rel access */ }
           result.affected_ci = { ci, relationship_count: rels.length, relationships: rels };
@@ -92,7 +93,7 @@ export async function executeBundleToolCall(
       try {
         const kw = val('short_description').split(/\s+/).filter(w => w.length > 3).slice(0, 2).join(' ');
         if (kw) {
-          const kb = await client.queryRecords({ table: 'kb_knowledge', query: `workflow_state=published^short_descriptionLIKE${kw}`, limit: 3, fields: 'number,short_description,sys_id' });
+          const kb = await client.queryRecords({ table: 'kb_knowledge', query: `workflow_state=published^short_descriptionLIKE${qv(kw)}`, limit: 3, fields: 'number,short_description,sys_id' });
           result.related_knowledge = kb.records;
         } else { result.related_knowledge = []; }
       } catch { result.related_knowledge = []; }
@@ -107,7 +108,7 @@ export async function executeBundleToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         change = await client.getRecord('change_request', args.number_or_sysid, undefined, 'all');
       } else {
-        const r = await client.queryRecords({ table: 'change_request', query: `number=${args.number_or_sysid}^ORsys_id=${args.number_or_sysid}`, limit: 1, displayValue: 'all' });
+        const r = await client.queryRecords({ table: 'change_request', query: `number=${qv(args.number_or_sysid)}^ORsys_id=${qv(args.number_or_sysid)}`, limit: 1, displayValue: 'all' });
         if (r.count === 0) throw new ServiceNowError(`Change not found: ${args.number_or_sysid}`, 'NOT_FOUND');
         change = r.records[0];
       }
@@ -116,10 +117,10 @@ export async function executeBundleToolCall(
       const sysId = cval('sys_id');
       const ci = cval('cmdb_ci');
       const out: Record<string, any> = { change, conflict_status: cdisp('conflict_status') };
-      try { const ap = await client.queryRecords({ table: 'sysapproval_approver', query: `sysapproval=${sysId}`, limit: 20, fields: 'approver,state,sys_created_on', displayValue: 'all' }); out.approvals = ap.records; } catch { out.approvals = []; }
-      try { const tc = await client.queryRecords({ table: 'task_ci', query: `task=${sysId}`, limit: 50, fields: 'ci_item', displayValue: 'all' }); out.affected_cis = tc.records; } catch { out.affected_cis = []; }
+      try { const ap = await client.queryRecords({ table: 'sysapproval_approver', query: `sysapproval=${qv(sysId)}`, limit: 20, fields: 'approver,state,sys_created_on', displayValue: 'all' }); out.approvals = ap.records; } catch { out.approvals = []; }
+      try { const tc = await client.queryRecords({ table: 'task_ci', query: `task=${qv(sysId)}`, limit: 50, fields: 'ci_item', displayValue: 'all' }); out.affected_cis = tc.records; } catch { out.affected_cis = []; }
       if (ci) {
-        try { const pc = await client.queryRecords({ table: 'change_request', query: `cmdb_ci=${ci}^sys_id!=${sysId}^active=true^ORDERBYDESCstart_date`, limit: 5, fields: 'number,short_description,state,start_date,end_date', displayValue: 'all' }); out.potential_conflicts = pc.records; } catch { out.potential_conflicts = []; }
+        try { const pc = await client.queryRecords({ table: 'change_request', query: `cmdb_ci=${qv(ci)}^sys_id!=${qv(sysId)}^active=true^ORDERBYDESCstart_date`, limit: 5, fields: 'number,short_description,state,start_date,end_date', displayValue: 'all' }); out.potential_conflicts = pc.records; } catch { out.potential_conflicts = []; }
       } else { out.potential_conflicts = []; }
       out.summary = `Change ${cval('number') || sysId}: conflict ${out.conflict_status || 'n/a'}, ${out.approvals.length} approval(s), ${out.affected_cis.length} affected CI(s), ${out.potential_conflicts.length} overlapping change(s). One call.`;
       return out;
@@ -131,10 +132,10 @@ export async function executeBundleToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.name_or_sysid)) {
         service = await client.getRecord('cmdb_ci', args.name_or_sysid, 'sys_id,name,sys_class_name,operational_status');
       } else {
-        const r = await client.queryRecords({ table: 'cmdb_ci', query: `name=${args.name_or_sysid}`, limit: 1, fields: 'sys_id,name,sys_class_name,operational_status' });
+        const r = await client.queryRecords({ table: 'cmdb_ci', query: `name=${qv(args.name_or_sysid)}`, limit: 1, fields: 'sys_id,name,sys_class_name,operational_status' });
         if (r.count === 0) {
           // No exact match: try a partial name and offer the candidates instead of a bare "not found".
-          const like = await client.queryRecords({ table: 'cmdb_ci', query: `nameLIKE${args.name_or_sysid}^ORDERBYname`, limit: 10, fields: 'sys_id,name,sys_class_name' });
+          const like = await client.queryRecords({ table: 'cmdb_ci', query: `nameLIKE${qv(args.name_or_sysid)}^ORDERBYname`, limit: 10, fields: 'sys_id,name,sys_class_name' });
           if (like.records.length === 1) service = like.records[0];
           else if (like.records.length > 1) {
             return {
@@ -148,9 +149,9 @@ export async function executeBundleToolCall(
       const sid = service?.sys_id && typeof service.sys_id === 'object' ? service.sys_id.value : service?.sys_id;
       const sname = service?.name && typeof service.name === 'object' ? service.name.value : service?.name;
       const out: Record<string, any> = { service };
-      try { const inc = await client.queryRecords({ table: 'incident', query: `cmdb_ci=${sid}^active=true^ORbusiness_service=${sid}^active=true`, limit: 10, fields: 'number,short_description,priority,state', displayValue: 'all' }); out.open_incidents = inc.records; out.open_incident_count = inc.count; } catch { out.open_incidents = []; out.open_incident_count = 0; }
-      try { const rel = await client.queryRecords({ table: 'cmdb_rel_ci', query: `parent=${sid}^ORchild=${sid}`, limit: 20, fields: 'type,parent,child', displayValue: 'all' }); out.related_cis = rel.records; out.related_ci_count = rel.count; } catch { out.related_cis = []; out.related_ci_count = 0; }
-      try { const chg = await client.queryRecords({ table: 'change_request', query: `cmdb_ci=${sid}^ORDERBYDESCsys_created_on`, limit: 5, fields: 'number,short_description,state,start_date', displayValue: 'all' }); out.recent_changes = chg.records; } catch { out.recent_changes = []; }
+      try { const inc = await client.queryRecords({ table: 'incident', query: `cmdb_ci=${qv(sid)}^active=true^ORbusiness_service=${qv(sid)}^active=true`, limit: 10, fields: 'number,short_description,priority,state', displayValue: 'all' }); out.open_incidents = inc.records; out.open_incident_count = inc.count; } catch { out.open_incidents = []; out.open_incident_count = 0; }
+      try { const rel = await client.queryRecords({ table: 'cmdb_rel_ci', query: `parent=${qv(sid)}^ORchild=${qv(sid)}`, limit: 20, fields: 'type,parent,child', displayValue: 'all' }); out.related_cis = rel.records; out.related_ci_count = rel.count; } catch { out.related_cis = []; out.related_ci_count = 0; }
+      try { const chg = await client.queryRecords({ table: 'change_request', query: `cmdb_ci=${qv(sid)}^ORDERBYDESCsys_created_on`, limit: 5, fields: 'number,short_description,state,start_date', displayValue: 'all' }); out.recent_changes = chg.records; } catch { out.recent_changes = []; }
       out.summary = `Service ${sname || sid}: ${out.open_incident_count} open incident(s), ${out.related_ci_count} related CI(s), ${out.recent_changes.length} recent change(s). One call.`;
       return out;
     }

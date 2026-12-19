@@ -47,7 +47,7 @@ describe('uploadAttachmentFromUrl', () => {
     });
 
     const out = await client().uploadAttachmentFromUrl(
-      'kb_knowledge', 'KB1', 'doc.pdf', 'https://files.example.com/doc.pdf', undefined, { Authorization: 'Bearer XYZ' }
+      'kb_knowledge', 'b'.repeat(32), 'doc.pdf', 'https://files.example.com/doc.pdf', undefined, { Authorization: 'Bearer XYZ' }
     );
     expect(out.sys_id).toBe('ATT1');
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/api/now/attachment/file'))).toBe(true);
@@ -55,7 +55,7 @@ describe('uploadAttachmentFromUrl', () => {
 
   it('rejects a non-http(s) source_url before making any request', async () => {
     await expect(
-      client().uploadAttachmentFromUrl('kb_knowledge', 'KB1', 'x.pdf', 'file:///etc/passwd')
+      client().uploadAttachmentFromUrl('kb_knowledge', 'b'.repeat(32), 'x.pdf', 'file:///etc/passwd')
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -66,7 +66,7 @@ describe('uploadAttachmentFromUrl', () => {
       return res(200, { result: {} });
     });
     await expect(
-      client().uploadAttachmentFromUrl('kb_knowledge', 'KB1', 'x.pdf', 'https://files.example.com/missing.pdf')
+      client().uploadAttachmentFromUrl('kb_knowledge', 'b'.repeat(32), 'x.pdf', 'https://files.example.com/missing.pdf')
     ).rejects.toMatchObject({ code: 'ATTACHMENT_SOURCE_FETCH_FAILED' });
   });
 });

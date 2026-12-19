@@ -9,6 +9,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 export function getAiAgentExecToolDefinitions() {
   return [
@@ -59,7 +60,7 @@ export async function executeAiAgentExecToolCall(
   switch (name) {
     case 'list_ai_agent_executions': {
       const parts: string[] = [];
-      if (args.status) parts.push(`status=${args.status}`);
+      if (args.status) parts.push(`status=${qv(args.status)}`);
       if (args.query) parts.push(args.query);
       return await client.queryRecords({
         table: 'sn_aia_execution_plan',
@@ -71,12 +72,12 @@ export async function executeAiAgentExecToolCall(
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const plan = await client.getRecord('sn_aia_execution_plan', args.sys_id);
       const steps = await client
-        .queryRecords({ table: 'sn_aia_execution_task', query: `execution_plan=${args.sys_id}^ORDERBYorder`, limit: 200 })
+        .queryRecords({ table: 'sn_aia_execution_task', query: `execution_plan=${qv(args.sys_id)}^ORDERBYorder`, limit: 200 })
         .catch(() => ({ records: [] }));
       return { execution_plan: plan, steps: (steps as any).records };
     }
     case 'list_agent_use_cases': {
-      const query = args.query ? `nameCONTAINS${args.query}` : '';
+      const query = args.query ? `nameCONTAINS${qv(args.query)}` : '';
       return await client.queryRecords({ table: 'sn_aia_usecase', query, limit: args.limit ?? 50 });
     }
     default:

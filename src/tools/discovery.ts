@@ -7,6 +7,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { schemaCache, type ColumnSchema } from './schema-cache.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -62,7 +63,7 @@ export async function executeDiscoveryToolCall(
   // Query sys_dictionary for detailed schema
   const dictResult = await client.queryRecords({
     table: 'sys_dictionary',
-    query: `name=${table}^elementISNOTEMPTY^internal_type!=collection`,
+    query: `name=${qv(table)}^elementISNOTEMPTY^internal_type!=collection`,
     fields: 'element,internal_type,column_label,max_length,mandatory,reference,read_only,default_value',
     limit: 200,
   });

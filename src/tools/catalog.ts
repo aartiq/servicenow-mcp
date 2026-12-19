@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv, sid } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getCatalogToolDefinitions() {
@@ -237,13 +238,13 @@ export async function executeCatalogToolCall(
   switch (name) {
     case 'list_catalog_items': {
       let query = 'active=true';
-      if (args.category) query += `^category.title=${args.category}^ORcategory=${args.category}`;
+      if (args.category) query += `^category.title=${qv(args.category)}^ORcategory=${qv(args.category)}`;
       const resp = await client.queryRecords({ table: 'sc_cat_item', query, limit: args.limit || 20, fields: 'sys_id,name,short_description,category,price' });
       return { count: resp.count, catalog_items: resp.records };
     }
     case 'search_catalog': {
       if (!args.query) throw new ServiceNowError('query is required', 'INVALID_REQUEST');
-      const resp = await client.queryRecords({ table: 'sc_cat_item', query: `nameLIKE${args.query}^ORshort_descriptionLIKE${args.query}^active=true`, limit: args.limit || 10 });
+      const resp = await client.queryRecords({ table: 'sc_cat_item', query: `nameLIKE${qv(args.query)}^ORshort_descriptionLIKE${qv(args.query)}^active=true`, limit: args.limit || 10 });
       return { count: resp.count, catalog_items: resp.records };
     }
     case 'get_catalog_item': {
@@ -267,7 +268,7 @@ export async function executeCatalogToolCall(
             : 'This item has no mandatory variables; it can be ordered directly.',
         };
       }
-      const resp = await client.queryRecords({ table: 'sc_cat_item', query: `name=${args.sys_id_or_name}^ORsys_id=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sc_cat_item', query: `name=${qv(args.sys_id_or_name)}^ORsys_id=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Catalog item not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -300,7 +301,7 @@ export async function executeCatalogToolCall(
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       // Service Catalog API lives under the sn_sc namespace, not now/v1.
       // POST /api/sn_sc/servicecatalog/items/{sys_id}/order_now
-      const result = await client.callNowAssist(`/api/sn_sc/servicecatalog/items/${args.sys_id}/order_now`, {
+      const result = await client.callNowAssist(`/api/sn_sc/servicecatalog/items/${sid(args.sys_id)}/order_now`, {
         sysparm_quantity: args.quantity || 1,
         variables: args.variables || {},
       });
@@ -334,14 +335,14 @@ export async function executeCatalogToolCall(
     case 'get_my_approvals': {
       const username = process.env.SERVICENOW_USERNAME || process.env.SERVICENOW_BASIC_USERNAME || '';
       const state = args.state || 'requested';
-      let query = `state=${state}`;
-      if (username) query += `^approver.user_name=${username}`;
+      let query = `state=${qv(state)}`;
+      if (username) query += `^approver.user_name=${qv(username)}`;
       const resp = await client.queryRecords({ table: 'sysapproval_approver', query, limit: 20, fields: 'sys_id,state,approver,sysapproval,comments,sys_updated_on' });
       return { count: resp.count, approvals: resp.records };
     }
     case 'list_approvals': {
       let query = args.query || '';
-      if (args.state) query = query ? `${query}^state=${args.state}` : `state=${args.state}`;
+      if (args.state) query = query ? `${query}^state=${qv(args.state)}` : `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: 'sysapproval_approver', query: query || undefined, limit: args.limit || 10 });
       return { count: resp.count, approvals: resp.records };
     }
@@ -361,7 +362,7 @@ export async function executeCatalogToolCall(
     }
     case 'get_sla_details': {
       if (!args.task_sys_id) throw new ServiceNowError('task_sys_id is required', 'INVALID_REQUEST');
-      const resp = await client.queryRecords({ table: 'task_sla', query: `task=${args.task_sys_id}`, fields: 'sys_id,sla,stage,has_breached,percentage,pause_time,business_time_left,sys_updated_on' });
+      const resp = await client.queryRecords({ table: 'task_sla', query: `task=${qv(args.task_sys_id)}`, fields: 'sys_id,sla,stage,has_breached,percentage,pause_time,business_time_left,sys_updated_on' });
       return { count: resp.count, slas: resp.records };
     }
     case 'list_active_slas': {

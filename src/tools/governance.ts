@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { assertTableWrite } from '../utils/write-gate.js';
 import { instanceManager } from '../servicenow/instances.js';
@@ -132,7 +133,7 @@ export async function executeGovernanceToolCall(
 
       if (property) {
         const propOf = async (c: ServiceNowClient) => {
-          const res = await c.queryRecords({ table: 'sys_properties', query: `name=${property}`, fields: 'name,value', limit: 1 });
+          const res = await c.queryRecords({ table: 'sys_properties', query: `name=${qv(property)}`, fields: 'name,value', limit: 1 });
           return res.records[0]?.value ?? null;
         };
         const [pa, pb] = await Promise.all([propOf(a), propOf(b)]);

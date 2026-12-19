@@ -11,6 +11,7 @@ import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 import { requireWrite } from '../utils/permissions.js';
 
 const LOCAL_SYNC_TOOL_NAMES = new Set([
@@ -40,7 +41,7 @@ function syncDirFor(table: string, sysId: string): string | null {
   const base = process.env.NOWAIKIT_SYNC_DIR;
   if (!base) return null;
   if (!/^[0-9a-f]{32}$/i.test(sysId)) throw new ServiceNowError('sys_id must be a 32-char hex value for local sync', 'VALIDATION_ERROR');
-  if (!/^[a-z0-9_]+$/i.test(table)) throw new ServiceNowError('invalid table name for local sync', 'VALIDATION_ERROR');
+  if (!TABLE_NAME_PATTERN.test(table)) throw new ServiceNowError('invalid table name for local sync', 'VALIDATION_ERROR');
   return resolve(join(base, table, sysId));
 }
 

@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getCatalogFulfillmentToolDefinitions() {
@@ -137,7 +138,7 @@ export async function executeCatalogFulfillmentToolCall(
       if (args.sys_id) {
         ritm = await client.getRecord('sc_req_item', args.sys_id);
       } else if (args.number) {
-        const resp = await client.queryRecords({ table: 'sc_req_item', query: `number=${args.number}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'sc_req_item', query: `number=${qv(args.number)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`RITM not found: ${args.number}`, 'NOT_FOUND');
         ritm = resp.records[0];
       } else {
@@ -145,7 +146,7 @@ export async function executeCatalogFulfillmentToolCall(
       }
       const sysId = (ritm as any).sys_id;
       const vars = await client
-        .queryRecords({ table: 'sc_item_option_mtom', query: `request_item=${sysId}`, fields: 'sc_item_option.item_option_new.question_text,sc_item_option.value', limit: 100 })
+        .queryRecords({ table: 'sc_item_option_mtom', query: `request_item=${qv(sysId)}`, fields: 'sc_item_option.item_option_new.question_text,sc_item_option.value', limit: 100 })
         .catch(() => ({ records: [] }));
       return { request_item: ritm, variables: (vars as any).records };
     }
@@ -160,8 +161,8 @@ export async function executeCatalogFulfillmentToolCall(
     }
     case 'list_catalog_tasks': {
       const parts: string[] = [];
-      if (args.request_item) parts.push(`request_item=${args.request_item}`);
-      if (args.assignment_group) parts.push(`assignment_group=${args.assignment_group}`);
+      if (args.request_item) parts.push(`request_item=${qv(args.request_item)}`);
+      if (args.assignment_group) parts.push(`assignment_group=${qv(args.assignment_group)}`);
       if (args.active !== undefined) parts.push(`active=${args.active ? 'true' : 'false'}`);
       return await client.queryRecords({ table: 'sc_task', query: parts.join('^'), limit: args.limit ?? 50 });
     }
@@ -175,8 +176,8 @@ export async function executeCatalogFulfillmentToolCall(
     }
     case 'list_catalog_categories': {
       const parts: string[] = [];
-      if (args.catalog) parts.push(`sc_catalog=${args.catalog}`);
-      if (args.query) parts.push(`titleCONTAINS${args.query}`);
+      if (args.catalog) parts.push(`sc_catalog=${qv(args.catalog)}`);
+      if (args.query) parts.push(`titleCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sc_category', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     case 'create_catalog_category': {

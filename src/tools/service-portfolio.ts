@@ -8,6 +8,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getServicePortfolioToolDefinitions() {
@@ -82,8 +83,8 @@ export async function executeServicePortfolioToolCall(
     }
     case 'list_service_offerings': {
       const parts: string[] = [];
-      if (args.parent) parts.push(`parent=${args.parent}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.parent) parts.push(`parent=${qv(args.parent)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'service_offering', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     default:

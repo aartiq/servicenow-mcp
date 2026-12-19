@@ -17,6 +17,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 const AIA_PLUGIN = 'ServiceNow Otto AI Agents (sn_aia, plugin com.glide.ai.agents / "Now Assist AI Agents")';
@@ -311,7 +312,7 @@ export async function executeAgentStudioToolCall(
       }
       const existing = await client.queryRecords({
         table: 'sn_aia_agent_tool_m2m',
-        query: `agent=${agentId}^tool=${toolId}`,
+        query: `agent=${qv(agentId)}^tool=${qv(toolId)}`,
         fields: 'sys_id,name,active',
         limit: 1,
       });
@@ -351,7 +352,7 @@ export async function executeAgentStudioToolCall(
         try {
           found = await client.queryRecords({
             table: 'sn_aia_agent_tool_m2m',
-            query: `agent=${agentId}^tool=${toolId}`,
+            query: `agent=${qv(agentId)}^tool=${qv(toolId)}`,
             fields: 'sys_id',
             limit: 1,
           });
@@ -418,7 +419,7 @@ export async function executeAgentStudioToolCall(
 
     case 'get_agent_versions': {
       const target = requireSysId(args.target_id, 'target_id');
-      const parts = [`target_id=${target}`];
+      const parts = [`target_id=${qv(target)}`];
       if (args.target_table) parts.push(`target_table=${safeVal(args.target_table, 'target_table')}`);
       if (args.state) parts.push(`state=${safeVal(args.state, 'state')}`);
       parts.push('ORDERBYDESCversion_number');
@@ -436,11 +437,11 @@ export async function executeAgentStudioToolCall(
       const parts: string[] = [];
       if (args.user) {
         const u = safeVal(args.user, 'user');
-        parts.push(SYS_ID_RE.test(u) ? `user=${u}` : `user.user_name=${u}`);
+        parts.push(SYS_ID_RE.test(u) ? `user=${qv(u)}` : `user.user_name=${qv(u)}`);
       }
       if (args.type) {
         if (!['semantic', 'episodic'].includes(args.type)) throw new ServiceNowError('type must be semantic or episodic', 'INVALID_REQUEST');
-        parts.push(`type=${args.type}`);
+        parts.push(`type=${qv(args.type)}`);
       }
       if (args.category) parts.push(`category=${requireSysId(args.category, 'category')}`);
       if (args.active !== undefined) parts.push(`active=${args.active === true || args.active === 'true'}`);
@@ -482,21 +483,21 @@ export async function executeAgentStudioToolCall(
       const [tasks, messages, toolCalls] = await Promise.all([
         optionalQuery(client, {
           table: 'sn_aia_execution_task',
-          query: `execution_plan=${planId}^ORDERBYorder`,
+          query: `execution_plan=${qv(planId)}^ORDERBYorder`,
           fields: 'sys_id,order,type,status,description,output,target_document_table,target_document_id,parent,start_time,end_time,execution_time_ms,sys_created_on',
           limit: max,
           displayValue: true,
         }, AIA_PLUGIN),
         optionalQuery(client, {
           table: 'sn_aia_message',
-          query: `execution_plan=${planId}^ORDERBYmessage_sequence`,
+          query: `execution_plan=${qv(planId)}^ORDERBYmessage_sequence`,
           fields: 'sys_id,message_sequence,role,type,name,message,user_message,error_type,document_table,sys_created_on',
           limit: max,
           displayValue: true,
         }, AIA_PLUGIN),
         optionalQuery(client, {
           table: 'sn_aia_tools_execution',
-          query: `execution_plan_id=${planId}^ORDERBYsys_created_on`,
+          query: `execution_plan_id=${qv(planId)}^ORDERBYsys_created_on`,
           fields: 'sys_id,tool,execution_status,execution_mode,request,response,error_message,execution_time_ms,run_as_user,sys_created_on',
           limit: max,
           displayValue: true,
@@ -570,14 +571,14 @@ export async function executeAgentStudioToolCall(
       const [metrics, children, records] = await Promise.all([
         optionalQuery(client, {
           table: 'sys_one_extend_eval_metric_result',
-          query: `batch_run=${runId}`,
+          query: `batch_run=${qv(runId)}`,
           fields: 'sys_id,metric,parent_metric,is_child_metric,status,response,additional_info,batch_result',
           limit: max,
           displayValue: true,
         }, EVAL_PLUGIN),
         optionalQuery(client, {
           table: 'sys_one_extend_batch_run',
-          query: `parent=${runId}^ORDERBYsys_created_on`,
+          query: `parent=${qv(runId)}^ORDERBYsys_created_on`,
           fields: 'sys_id,name,status,run_type,evaluation_type,sys_created_on',
           limit: 100,
           displayValue: true,
@@ -586,7 +587,7 @@ export async function executeAgentStudioToolCall(
           ? Promise.resolve({ available: true, records: [] as any[] })
           : optionalQuery(client, {
               table: 'sys_one_extend_batch_result',
-              query: `batch_run=${runId}`,
+              query: `batch_run=${qv(runId)}`,
               fields: 'sys_id,status,input,response,processed_response,is_excluded,test_record,execution_stats',
               limit: max,
               displayValue: true,

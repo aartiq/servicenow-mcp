@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { CHANGE_STATES, mapChoice } from './vr-helpers.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -141,7 +142,7 @@ export async function executeChangeToolCall(
       // On instances with change models, type is derived from chg_model (a bare type=standard is reset to
       // normal), so point chg_model at the model named after the type.
       try {
-        const model = await client.queryRecords({ table: 'chg_model', query: `name=${String(args.type)}^ORname=${String(args.type).charAt(0).toUpperCase()}${String(args.type).slice(1)}`, limit: 1, fields: 'sys_id' });
+        const model = await client.queryRecords({ table: 'chg_model', query: `name=${qv(args.type, 'type')}^ORname=${qv(String(args.type).charAt(0).toUpperCase() + String(args.type).slice(1), 'type')}`, limit: 1, fields: 'sys_id' });
         if (model.count) data.chg_model = String((model.records[0] as any).sys_id);
       } catch { /* no change models on this instance: type alone applies */ }
       const result = await client.createRecord('change_request', data);
@@ -154,7 +155,7 @@ export async function executeChangeToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('change_request', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'change_request', query: `number=${args.number_or_sysid}^ORsys_id=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'change_request', query: `number=${qv(args.number_or_sysid)}^ORsys_id=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Change request not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -168,7 +169,7 @@ export async function executeChangeToolCall(
       let query = args.query || '';
       if (args.state) {
         const st = mapChoice(CHANGE_STATES, args.state, 'change state');
-        query = query ? `${query}^state=${st}` : `state=${st}`;
+        query = query ? `${query}^state=${qv(st)}` : `state=${qv(st)}`;
       }
       const resp = await client.queryRecords({ table: 'change_request', query: query || undefined, limit: args.limit || 10 });
       return { count: resp.count, records: resp.records };
@@ -231,7 +232,7 @@ export async function executeChangeToolCall(
         throw new ServiceNowError('change_id and date are required', 'INVALID_REQUEST');
       let sysId = args.change_id;
       if (!/^[0-9a-f]{32}$/i.test(args.change_id)) {
-        const resp = await client.queryRecords({ table: 'change_request', query: `number=${args.change_id}^ORsys_id=${args.change_id}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'change_request', query: `number=${qv(args.change_id)}^ORsys_id=${qv(args.change_id)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Change request not found: ${args.change_id}`, 'NOT_FOUND');
         sysId = resp.records[0].sys_id;
       }

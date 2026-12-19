@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getDevopsToolDefinitions() {
@@ -151,9 +152,9 @@ export async function executeDevopsToolCall(
 
     case 'list_deployments': {
       const parts: string[] = [DEPLOY_EXECUTIONS];
-      if (args.pipeline_sys_id) parts.push(`orchestration_task.step.pipeline=${args.pipeline_sys_id}`);
-      if (args.environment) parts.push(`environment.name=${args.environment}^ORenvironment=${args.environment}`);
-      if (args.state) parts.push(`result=${args.state}`);
+      if (args.pipeline_sys_id) parts.push(`orchestration_task.step.pipeline=${qv(args.pipeline_sys_id)}`);
+      if (args.environment) parts.push(`environment.name=${qv(args.environment)}^ORenvironment=${qv(args.environment)}`);
+      if (args.state) parts.push(`result=${qv(args.state)}`);
       const resp = await withDevOpsPlugin(() => client.queryRecords({
         table: 'sn_devops_task_execution',
         query: parts.join('^'),
@@ -204,12 +205,12 @@ export async function executeDevopsToolCall(
       const notes: string[] = [];
       const env = await withDevOpsPlugin(() => client.queryRecords({
         table: 'sn_devops_environment',
-        query: /^[0-9a-f]{32}$/i.test(args.environment) ? `sys_id=${args.environment}` : `name=${args.environment}`,
+        query: /^[0-9a-f]{32}$/i.test(args.environment) ? `sys_id=${qv(args.environment)}` : `name=${qv(args.environment)}`,
         limit: 1, fields: 'sys_id,name',
       }));
       let orchestrationTask: string | undefined;
       if (args.pipeline) {
-        const pipeQuery = /^[0-9a-f]{32}$/i.test(args.pipeline) ? `step.pipeline=${args.pipeline}` : `step.pipeline.name=${args.pipeline}`;
+        const pipeQuery = /^[0-9a-f]{32}$/i.test(args.pipeline) ? `step.pipeline=${qv(args.pipeline)}` : `step.pipeline.name=${qv(args.pipeline)}`;
         const task = await client.queryRecords({
           table: 'sn_devops_orchestration_task',
           query: `${pipeQuery}^step.typeINdeploy,prod_deploy,deploy_test`,
@@ -248,7 +249,7 @@ export async function executeDevopsToolCall(
       const days = args.days || 30;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       let query = `${DEPLOY_EXECUTIONS}^sys_created_on>=${since}`;
-      if (args.pipeline_sys_id) query += `^orchestration_task.step.pipeline=${args.pipeline_sys_id}`;
+      if (args.pipeline_sys_id) query += `^orchestration_task.step.pipeline=${qv(args.pipeline_sys_id)}`;
       const resp = await withDevOpsPlugin(() => client.queryRecords({
         table: 'sn_devops_task_execution',
         query,

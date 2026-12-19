@@ -24,6 +24,7 @@
  */
 import type { ServiceNowClient } from './client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 export const SCAN_CATEGORIES = ['security', 'performance', 'upgradability', 'manageability', 'user_experience'] as const;
 
@@ -120,7 +121,7 @@ function toResultRow(r: any): ScanResultRow {
 export async function resolveScanResult(client: ServiceNowClient, ref: string): Promise<ScanResultRow> {
   const r = String(ref || '').trim();
   if (!r) throw new ServiceNowError('A scan result sys_id, number or progress id is required', 'INVALID_REQUEST');
-  const query = SYS_ID.test(r) ? `sys_id=${r}^ORprogress_id=${r}` : `number=${r}`;
+  const query = SYS_ID.test(r) ? `sys_id=${r}^ORprogress_id=${r}` : `number=${qv(r, 'result')}`;
   const resp = await client.queryRecords({ table: 'scan_result', query, fields: RESULT_FIELDS, limit: 1 });
   const row = resp.records[0];
   if (!row) throw new ServiceNowError(`Scan result not found: ${r}`, 'NOT_FOUND');
@@ -571,7 +572,7 @@ async function resolveSuite(client: ServiceNowClient, suite: string): Promise<{ 
   if (!s) throw new ServiceNowError('suite (name or sys_id) is required for this scan type', 'INVALID_REQUEST');
   const resp = await client.queryRecords({
     table: 'scan_check_suite',
-    query: SYS_ID.test(s) ? `sys_id=${s}` : `name=${s}`,
+    query: SYS_ID.test(s) ? `sys_id=${s}` : `name=${qv(s, 'suite')}`,
     fields: 'sys_id,name,active',
     limit: 2,
   });

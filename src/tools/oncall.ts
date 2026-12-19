@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getOnCallToolDefinitions() {
@@ -88,13 +89,13 @@ export function getOnCallToolDefinitions() {
 /** cmn_rota_member.member and override spans reference sys_user; accept a sys_user_grmember sys_id too. */
 async function resolveMemberUser(client: ServiceNowClient, member: string): Promise<string> {
   if (!/^[0-9a-f]{32}$/i.test(member)) {
-    const u = await client.queryRecords({ table: 'sys_user', query: `user_name=${member}`, limit: 1, fields: 'sys_id' });
+    const u = await client.queryRecords({ table: 'sys_user', query: `user_name=${qv(member)}`, limit: 1, fields: 'sys_id' });
     if (u.count === 0) throw new ServiceNowError(`User not found: ${member}`, 'NOT_FOUND');
     return (u.records[0] as any).sys_id;
   }
-  const u = await client.queryRecords({ table: 'sys_user', query: `sys_id=${member}`, limit: 1, fields: 'sys_id' });
+  const u = await client.queryRecords({ table: 'sys_user', query: `sys_id=${qv(member)}`, limit: 1, fields: 'sys_id' });
   if (u.count > 0) return member;
-  const gm = await client.queryRecords({ table: 'sys_user_grmember', query: `sys_id=${member}`, limit: 1, fields: 'user' });
+  const gm = await client.queryRecords({ table: 'sys_user_grmember', query: `sys_id=${qv(member)}`, limit: 1, fields: 'user' });
   if (gm.count > 0) {
     const ref = (gm.records[0] as any).user;
     return typeof ref === 'object' ? ref.value : ref;
@@ -111,7 +112,7 @@ function toScheduleDateTime(v: string): string {
 
 async function resolveGroup(client: ServiceNowClient, group: string): Promise<string> {
   if (/^[0-9a-f]{32}$/i.test(group)) return group;
-  const resp = await client.queryRecords({ table: 'sys_user_group', query: `name=${group}`, limit: 1 });
+  const resp = await client.queryRecords({ table: 'sys_user_group', query: `name=${qv(group, 'group')}`, limit: 1 });
   if (resp.count === 0) throw new ServiceNowError(`Group not found: ${group}`, 'NOT_FOUND');
   return (resp.records[0] as any).sys_id;
 }
@@ -124,7 +125,7 @@ export async function executeOnCallToolCall(
   switch (name) {
     case 'get_on_call_now': {
       const groupId = await resolveGroup(client, args.group);
-      const rotas = await client.queryRecords({ table: 'cmn_rota', query: `group=${groupId}`, limit: 20 });
+      const rotas = await client.queryRecords({ table: 'cmn_rota', query: `group=${qv(groupId)}`, limit: 20 });
       const rotaIds = (rotas.records as any[]).map((r) => r.sys_id);
       if (rotaIds.length === 0) return { group: args.group, rotations: [], members: [], note: 'No rotations defined for this group.' };
       const rosters = await client.queryRecords({ table: 'cmn_rota_roster', query: `rotaIN${rotaIds.join(',')}`, limit: 50 });
@@ -146,8 +147,8 @@ export async function executeOnCallToolCall(
     }
     case 'list_rotas': {
       const parts: string[] = [];
-      if (args.group) parts.push(`group=${args.group}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.group) parts.push(`group=${qv(args.group)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'cmn_rota', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     case 'create_rota_schedule': {

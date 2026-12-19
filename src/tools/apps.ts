@@ -12,6 +12,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import {
   APPROVALS_URI, APP_ONLY_TOOL_META, CATALOG_FORM_URI, RECORD_FORM_URI, viewToolMeta,
@@ -173,7 +174,7 @@ async function tableHierarchy(client: ServiceNowClient, table: string): Promise<
   let current = table;
   for (let i = 0; i < 8 && current; i++) {
     tables.push(current);
-    const resp = await client.queryRecords({ table: 'sys_db_object', query: `name=${current}`, fields: 'name,label,super_class.name', limit: 1 });
+    const resp = await client.queryRecords({ table: 'sys_db_object', query: `name=${qv(current)}`, fields: 'name,label,super_class.name', limit: 1 });
     const rec = resp.records[0] as any;
     if (!rec) {
       if (i === 0) throw new ServiceNowError(`Table not found: ${table}`, 'NOT_FOUND');
@@ -208,18 +209,18 @@ async function displayField(client: ServiceNowClient, table: string): Promise<st
 async function formLayoutFields(client: ServiceNowClient, tables: string[]): Promise<string[]> {
   for (const t of tables) {
     const sections = await client.queryRecords({
-      table: 'sys_ui_form_section', query: `sys_ui_form.name=${t}^sys_ui_form.view.name=NULL^ORDERBYposition`, fields: 'sys_ui_section', limit: 20,
+      table: 'sys_ui_form_section', query: `sys_ui_form.name=${qv(t)}^sys_ui_form.view.name=NULL^ORDERBYposition`, fields: 'sys_ui_section', limit: 20,
     });
     let ids = (sections.records as any[]).map((r) => val(r, 'sys_ui_section')).filter(Boolean);
     if (!ids.length) {
-      const fallback = await client.queryRecords({ table: 'sys_ui_section', query: `name=${t}^view.name=NULL^caption=`, fields: 'sys_id', limit: 1 });
+      const fallback = await client.queryRecords({ table: 'sys_ui_section', query: `name=${qv(t)}^view.name=NULL^caption=`, fields: 'sys_id', limit: 1 });
       ids = (fallback.records as any[]).map((r) => val(r, 'sys_id')).filter(Boolean);
     }
     if (!ids.length) continue;
     const out: string[] = [];
     for (const id of ids.slice(0, 2)) {
       const els = await client.queryRecords({
-        table: 'sys_ui_element', query: `sys_ui_section=${id}^ORDERBYposition`, fields: 'element,type', limit: 200,
+        table: 'sys_ui_element', query: `sys_ui_section=${qv(id)}^ORDERBYposition`, fields: 'element,type', limit: 200,
       });
       for (const r of els.records as any[]) {
         const name = val(r, 'element');
@@ -313,7 +314,7 @@ export async function executeAppsToolCall(client: ServiceNowClient, name: string
       let sysId = SYS_ID.test(ref) ? ref : '';
       if (!sysId) {
         const t = queryText(ref);
-        const resp = await client.queryRecords({ table: 'sc_cat_item', query: `active=true^name=${t}^ORnameLIKE${t}^ORDERBYname`, fields: 'sys_id,name', limit: 5 });
+        const resp = await client.queryRecords({ table: 'sc_cat_item', query: `active=true^name=${qv(t)}^ORnameLIKE${qv(t)}^ORDERBYname`, fields: 'sys_id,name', limit: 5 });
         const recs = resp.records as any[];
         const exact = recs.find((r) => val(r, 'name').toLowerCase() === ref.toLowerCase());
         const pick = exact || recs[0];
@@ -541,7 +542,7 @@ export async function executeAppsToolCall(client: ServiceNowClient, name: string
       const parts: string[] = [];
       const qual = String(args.qualifier || '').trim();
       if (qual && !/^javascript:/i.test(qual)) parts.push(qual);
-      parts.push(SYS_ID.test(term) ? `sys_id=${term}` : `${field}LIKE${term}`);
+      parts.push(SYS_ID.test(term) ? `sys_id=${qv(term)}` : `${field}LIKE${term}`);
       if (table === 'sys_user') parts.push('active=true');
       const secondary = table === 'sys_user' ? 'email' : '';
       const resp = await client.queryRecords({

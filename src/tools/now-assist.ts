@@ -15,6 +15,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireNowAssist } from '../utils/permissions.js';
 
 export function getNowAssistToolDefinitions() {
@@ -114,7 +115,7 @@ async function aiSearch(
   opts: { limit?: number; sources?: string[]; table?: string; searchApp?: string },
 ): Promise<any> {
   const appQuery = opts.searchApp
-    ? (/^[0-9a-f]{32}$/i.test(opts.searchApp) ? `sys_id=${opts.searchApp}` : `name=${opts.searchApp}`)
+    ? (/^[0-9a-f]{32}$/i.test(opts.searchApp) ? `sys_id=${opts.searchApp}` : `name=${qv(opts.searchApp, 'search_app')}`)
     : 'search_engine=ai_search^name=Service Portal Default Search Application';
   let apps = await client.queryRecords({ table: 'sys_search_context_config', query: appQuery, limit: 1, fields: 'sys_id,name' })
     .catch(() => ({ count: 0, records: [] as any[] }));
@@ -191,7 +192,7 @@ export async function executeNowAssistToolCall(
       const terms = String(args.short_description).replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
       const resp = await client.queryRecords({
         table: 'incident',
-        query: `short_descriptionLIKE${terms}^stateIN6,7`,
+        query: `short_descriptionLIKE${qv(terms)}^stateIN6,7`,
         limit: 20,
         fields: 'number,short_description,category,subcategory,assignment_group,priority',
       });
@@ -221,7 +222,7 @@ export async function executeNowAssistToolCall(
     case 'get_virtual_agent_topics': {
       let query = '';
       if (args.active !== false) query = 'active=true';
-      if (args.category) query = query ? `${query}^category.title=${args.category}` : `category.title=${args.category}`;
+      if (args.category) query = query ? `${query}^category.title=${qv(args.category)}` : `category.title=${qv(args.category)}`;
       const resp = await client.queryRecords({ table: 'sys_cs_topic', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,active,category,description' });
       return { count: resp.count, topics: resp.records };
     }

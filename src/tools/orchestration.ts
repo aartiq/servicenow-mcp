@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireNowAssist, requireWrite } from '../utils/permissions.js';
 
 interface PlaybookStep {
@@ -247,7 +248,7 @@ export async function executeOrchestrationToolCall(
       }
       const slug = String(args.name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'playbook';
       const propName = `${PLAYBOOK_PREFIX}${slug}`;
-      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${propName}`, limit: 1, fields: 'sys_id' });
+      const existing = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(propName)}`, limit: 1, fields: 'sys_id' });
       const payload = { name: propName, value, type: 'string', description: `NowAIKit playbook: ${args.description}`.slice(0, 4000) };
       const record = existing.count
         ? await client.updateRecord('sys_properties', String((existing.records[0] as any).sys_id), payload)

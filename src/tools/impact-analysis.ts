@@ -12,6 +12,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 /** A table/column identifier: letters, digits, underscore, dot (for dot-walk). No query operators. */
 function assertIdentifier(value: string, label: string): string {
@@ -146,13 +147,13 @@ export async function executeImpactAnalysisToolCall(
       const t = assertIdentifier(String(args.table), 'table');
       const limit = args.limit || 50;
       const [business_rules, client_scripts, ui_policies, acls, ui_actions, data_policies, dictionary_fields] = await Promise.all([
-        safeQuery(client, 'sys_script', `collection=${t}`, 'sys_id,name,when,active', limit),
-        safeQuery(client, 'sys_script_client', `table=${t}`, 'sys_id,name,type,active', limit),
-        safeQuery(client, 'sys_ui_policy', `table=${t}`, 'sys_id,short_description,active', limit),
-        safeQuery(client, 'sys_security_acl', `name=${t}^ORnameSTARTSWITH${t}.`, 'sys_id,name,operation,active', limit),
-        safeQuery(client, 'sys_ui_action', `table=${t}`, 'sys_id,name,action_name,active', limit),
-        safeQuery(client, 'sys_data_policy2', `table=${t}`, 'sys_id,short_description,active', limit),
-        safeQuery(client, 'sys_dictionary', `name=${t}^elementISNOTEMPTY`, 'element,column_label,internal_type', limit),
+        safeQuery(client, 'sys_script', `collection=${qv(t)}`, 'sys_id,name,when,active', limit),
+        safeQuery(client, 'sys_script_client', `table=${qv(t)}`, 'sys_id,name,type,active', limit),
+        safeQuery(client, 'sys_ui_policy', `table=${qv(t)}`, 'sys_id,short_description,active', limit),
+        safeQuery(client, 'sys_security_acl', `name=${qv(t)}^ORnameSTARTSWITH${qv(t)}.`, 'sys_id,name,operation,active', limit),
+        safeQuery(client, 'sys_ui_action', `table=${qv(t)}`, 'sys_id,name,action_name,active', limit),
+        safeQuery(client, 'sys_data_policy2', `table=${qv(t)}`, 'sys_id,short_description,active', limit),
+        safeQuery(client, 'sys_dictionary', `name=${qv(t)}^elementISNOTEMPTY`, 'element,column_label,internal_type', limit),
       ]);
       const countOf = (r: any) => (r && typeof r.count === 'number' ? r.count : 0);
       return {
@@ -175,7 +176,7 @@ export async function executeImpactAnalysisToolCall(
       const t = assertIdentifier(String(args.table), 'table');
       const f = assertIdentifier(String(args.field), 'field');
       const limit = args.limit || 50;
-      const dictionary = await safeQuery(client, 'sys_dictionary', `name=${t}^element=${f}`, 'sys_id,element,column_label,internal_type,reference', 5);
+      const dictionary = await safeQuery(client, 'sys_dictionary', `name=${qv(t)}^element=${qv(f)}`, 'sys_id,element,column_label,internal_type,reference', 5);
       const references: Record<string, any> = {};
       await Promise.all(SCRIPT_TABLES.map(async (s) => {
         references[s.label] = await safeQuery(client, s.table, `${s.field}LIKE${f}`, 'sys_id,name', limit);
@@ -203,7 +204,7 @@ export async function executeImpactAnalysisToolCall(
       const updates = await safeQuery(
         client,
         'sys_update_xml',
-        `target_nameLIKE${n}^ORnameLIKE${n}`,
+        `target_nameLIKE${qv(n)}^ORnameLIKE${qv(n)}`,
         'sys_id,name,target_name,type,action,update_set',
         limit,
       );
@@ -224,7 +225,7 @@ export async function executeImpactAnalysisToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const n = assertSearchTerm(String(args.name), 'name');
       const limit = args.limit || 50;
-      const property = await safeQuery(client, 'sys_properties', `name=${n}`, 'sys_id,name,value,description', 3);
+      const property = await safeQuery(client, 'sys_properties', `name=${qv(n)}`, 'sys_id,name,value,description', 3);
       const usage: Record<string, any> = {};
       await Promise.all(SCRIPT_TABLES.map(async (s) => {
         usage[s.label] = await safeQuery(client, s.table, `${s.field}LIKE${n}`, 'sys_id,name', limit);

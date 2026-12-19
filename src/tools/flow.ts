@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting, isScriptingEnabled } from '../utils/permissions.js';
 
 export function getFlowToolDefinitions() {
@@ -275,8 +276,8 @@ export async function executeFlowToolCall(
     case 'list_flows': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.category) parts.push(`category=${args.category}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.category) parts.push(`category=${qv(args.category)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sys_hub_flow', query: parts.join('^') || '', limit: args.limit ?? 50 });
     }
     case 'get_flow': {
@@ -284,7 +285,7 @@ export async function executeFlowToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.name_or_sysid)) {
         return await client.getRecord('sys_hub_flow', args.name_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'sys_hub_flow', query: `nameCONTAINS${args.name_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_hub_flow', query: `nameCONTAINS${qv(args.name_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Flow not found: ${args.name_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -300,14 +301,14 @@ export async function executeFlowToolCall(
     }
     case 'list_flow_executions': {
       if (!args.flow_sys_id) throw new ServiceNowError('flow_sys_id is required', 'INVALID_REQUEST');
-      const parts = [`flow=${args.flow_sys_id}`];
-      if (args.status) parts.push(`status=${args.status}`);
+      const parts = [`flow=${qv(args.flow_sys_id)}`];
+      if (args.status) parts.push(`status=${qv(args.status)}`);
       return await client.queryRecords({ table: 'sys_flow_context', query: parts.join('^'), limit: args.limit ?? 25 });
     }
     case 'list_subflows': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_hub_flow',
         query: ['type=subflow', ...parts].join('^'),
@@ -322,15 +323,15 @@ export async function executeFlowToolCall(
         if ((rec as any).type && (rec as any).type !== 'subflow') throw new ServiceNowError(`${args.name_or_sysid} is a ${(rec as any).type}, not a subflow. Use get_flow for flows.`, 'INVALID_REQUEST');
         return rec;
       }
-      const resp = await client.queryRecords({ table: 'sys_hub_flow', query: `type=subflow^nameCONTAINS${args.name_or_sysid}^ORinternal_name=${args.name_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_hub_flow', query: `type=subflow^nameCONTAINS${qv(args.name_or_sysid)}^ORinternal_name=${qv(args.name_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Subflow not found: ${args.name_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
     case 'list_action_instances': {
       const parts: string[] = [];
-      if (args.flow_id) parts.push(`flow=${args.flow_id}`);
-      if (args.category) parts.push(`category=${args.category}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.flow_id) parts.push(`flow=${qv(args.flow_id)}`);
+      if (args.category) parts.push(`category=${qv(args.category)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sys_hub_action_instance', query: parts.join('^') || '', limit: args.limit ?? 50, orderBy: 'order' });
     }
     case 'get_process_automation': {
@@ -338,14 +339,14 @@ export async function executeFlowToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.name_or_sysid)) {
         return await client.getRecord('sys_pd_process_definition', args.name_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'sys_pd_process_definition', query: `nameCONTAINS${args.name_or_sysid}^ORlabelCONTAINS${args.name_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_pd_process_definition', query: `nameCONTAINS${qv(args.name_or_sysid)}^ORlabelCONTAINS${qv(args.name_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Process automation not found: ${args.name_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
     case 'list_process_automations': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORlabelCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORlabelCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_pd_process_definition',
         query: parts.join('^') || '',
@@ -420,7 +421,7 @@ export async function executeFlowToolCall(
       if (!args.flow_sys_id) throw new ServiceNowError('flow_sys_id is required', 'INVALID_REQUEST');
       const days = args.days || 7;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      return await client.queryRecords({ table: 'sys_flow_context', query: `flow=${args.flow_sys_id}^status=error^sys_created_on>=${since}`, limit: args.limit ?? 25 });
+      return await client.queryRecords({ table: 'sys_flow_context', query: `flow=${qv(args.flow_sys_id)}^status=error^sys_created_on>=${since}`, limit: args.limit ?? 25 });
     }
     default:
       return null;

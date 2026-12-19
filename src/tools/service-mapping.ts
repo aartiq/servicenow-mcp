@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 export function getServiceMappingToolDefinitions() {
   return [
@@ -74,8 +75,8 @@ export async function executeServiceMappingToolCall(
   switch (name) {
     case 'list_application_services': {
       const parts: string[] = [];
-      if (args.operational_status) parts.push(`operational_status=${args.operational_status}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}`);
+      if (args.operational_status) parts.push(`operational_status=${qv(args.operational_status)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'cmdb_ci_service_auto',
         query: parts.join('^'),
@@ -86,14 +87,14 @@ export async function executeServiceMappingToolCall(
     case 'cmdb_services_for_ci': {
       let ciId = args.ci;
       if (!ciId && args.ci_name) {
-        const r = await client.queryRecords({ table: 'cmdb_ci', query: `name=${args.ci_name}`, limit: 1 });
+        const r = await client.queryRecords({ table: 'cmdb_ci', query: `name=${qv(args.ci_name)}`, limit: 1 });
         if (r.count === 0) throw new ServiceNowError(`CI not found: ${args.ci_name}`, 'NOT_FOUND');
         ciId = (r.records[0] as any).sys_id;
       }
       if (!ciId) throw new ServiceNowError('ci or ci_name is required', 'INVALID_REQUEST');
       const assoc = await client.queryRecords({
         table: 'svc_ci_assoc',
-        query: `ci_id=${ciId}`,
+        query: `ci_id=${qv(ciId, 'ci')}`,
         fields: 'cmdb_ci_service,cmdb_ci_service.name,ci_id,ci_id.name',
         limit: args.limit ?? 50,
       });
@@ -128,7 +129,7 @@ export async function executeServiceMappingToolCall(
     case 'cmdb_find_unmapped_cis': {
       const limit = args.limit ?? 100;
       const ciQuery = ['operational_status=1'];
-      if (args.ci_class) ciQuery.push(`sys_class_name=${args.ci_class}`);
+      if (args.ci_class) ciQuery.push(`sys_class_name=${qv(args.ci_class)}`);
       const cis = await client.queryRecords({ table: 'cmdb_ci', query: ciQuery.join('^'), fields: 'sys_id,name,sys_class_name', limit });
       const ciIds = (cis.records as any[]).map((c) => c.sys_id);
       if (ciIds.length === 0) return { unmapped: [], count: 0, note: 'No operational CIs matched.' };
@@ -154,7 +155,7 @@ export async function executeServiceMappingToolCall(
       const kw = String(args.keyword).trim();
       let resp = await client.queryRecords({
         table: 'cmdb_class_info',
-        query: `labelLIKE${kw}^ORnameLIKE${kw}`,
+        query: `labelLIKE${qv(kw)}^ORnameLIKE${qv(kw)}`,
         fields: 'name,label,super_class,sys_id',
         limit: args.limit ?? 10,
       }).catch(() => null as any);
@@ -162,7 +163,7 @@ export async function executeServiceMappingToolCall(
         // Fall back to the dictionary of tables extending cmdb_ci.
         resp = await client.queryRecords({
           table: 'sys_db_object',
-          query: `nameSTARTSWITHcmdb_ci^labelLIKE${kw}`,
+          query: `nameSTARTSWITHcmdb_ci^labelLIKE${qv(kw)}`,
           fields: 'name,label,super_class,sys_id',
           limit: args.limit ?? 10,
         });

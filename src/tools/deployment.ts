@@ -11,6 +11,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { fld, qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 
 export function getDeploymentToolDefinitions() {
@@ -78,8 +79,8 @@ export async function executeDeploymentToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const tableMap: Record<string, string> = { business_rule: 'sys_script', script_include: 'sys_script_include', client_script: 'sys_script_client', ui_policy: 'sys_ui_policy', ui_action: 'sys_ui_action', widget: 'sp_widget', flow: 'sys_hub_flow', sys_properties: 'sys_properties' };
       const table = args.type ? (tableMap[args.type] || args.type) : 'sys_metadata';
-      let query = `nameLIKE${args.name}`;
-      if (args.scope) query += `^sys_scope.name=${args.scope}`;
+      let query = `nameLIKE${qv(args.name)}`;
+      if (args.scope) query += `^sys_scope.name=${qv(args.scope)}`;
       const resp = await client.queryRecords({ table, query, limit: args.limit || 25, fields: 'sys_id,name,sys_class_name,sys_scope,active,sys_updated_on' });
       return { count: resp.count, artifacts: resp.records };
     }
@@ -119,7 +120,7 @@ export async function executeDeploymentToolCall(
       if (!args.update_set_sys_id && !args.app_sys_id) throw new ServiceNowError('update_set_sys_id or app_sys_id required', 'INVALID_REQUEST');
       if (args.update_set_sys_id) {
         const us = await client.getRecord('sys_update_set', args.update_set_sys_id);
-        const changes = await client.queryRecords({ table: 'sys_update_xml', query: `update_set=${args.update_set_sys_id}`, limit: 500, fields: 'sys_id,name,type,action' });
+        const changes = await client.queryRecords({ table: 'sys_update_xml', query: `update_set=${qv(args.update_set_sys_id)}`, limit: 500, fields: 'sys_id,name,type,action' });
         return { update_set: us.name, state: us.state, total_changes: changes.count, changes_summary: changes.records.slice(0, 20), validation: us.state === 'complete' ? 'READY' : 'NOT_COMPLETE' };
       }
       const app = await client.getRecord('sys_app', args.app_sys_id);
@@ -184,7 +185,7 @@ export async function executeDeploymentToolCall(
       const issues: string[] = [];
       if (args.required_fields) {
         for (const field of args.required_fields.split(',').map((f: string) => f.trim())) {
-          const emptyResp = await client.queryRecords({ table: args.table, query: `${field}ISEMPTY`, limit: 1, fields: 'sys_id' });
+          const emptyResp = await client.queryRecords({ table: args.table, query: `${fld(field, 'required_fields')}ISEMPTY`, limit: 1, fields: 'sys_id' });
           if (emptyResp.count > 0) issues.push(`${field}: ${emptyResp.count} empty records`);
         }
       }

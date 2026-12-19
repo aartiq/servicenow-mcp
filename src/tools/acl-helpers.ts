@@ -9,6 +9,8 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { qv } from '../utils/query.js';
 
 export const DECISION_TYPES = ['allow', 'deny'] as const;
 export const STRICT_DENY_PROPERTY = 'glide.security.acl_with_invalid_roles_strict_deny';
@@ -61,7 +63,7 @@ export async function supportsDecisionType(client: ServiceNowClient): Promise<bo
 export async function resolveSecurityAttribute(client: ServiceNowClient, ref: string): Promise<string> {
   if (/^[0-9a-f]{32}$/i.test(ref)) return ref;
   if (ref.includes('^')) throw new ServiceNowError('security_attribute must not contain "^"', 'INVALID_REQUEST');
-  const r = await client.queryRecords({ table: 'sys_security_attribute', query: `name=${ref}^ORlabel=${ref}`, fields: 'sys_id,name', limit: 2 });
+  const r = await client.queryRecords({ table: 'sys_security_attribute', query: `name=${qv(ref)}^ORlabel=${qv(ref)}`, fields: 'sys_id,name', limit: 2 });
   const hit = r.records[0] as any;
   if (!hit) throw new ServiceNowError(`Security attribute "${ref}" not found (sys_security_attribute)`, 'NOT_FOUND');
   return String(val(hit.sys_id));
@@ -113,10 +115,10 @@ async function group(client: ServiceNowClient, table: string, field: string, que
 export async function aclPosture(client: ServiceNowClient, opts: AclPostureOptions = {}): Promise<Record<string, any>> {
   const limit = Math.min(Math.max(Number(opts.limit) || 25, 1), 200);
   const table = opts.table ? String(opts.table).trim() : '';
-  if (table && !/^[a-z0-9_]+$/i.test(table)) throw new ServiceNowError('table must be a table name', 'INVALID_REQUEST');
-  const scope = table ? `name=${table}^ORnameSTARTSWITH${table}.` : '';
+  if (table && !TABLE_NAME_PATTERN.test(table)) throw new ServiceNowError('table must be a table name', 'INVALID_REQUEST');
+  const scope = table ? `name=${qv(table)}^ORnameSTARTSWITH${qv(table)}.` : '';
   const and = (q: string) => [scope, q].filter(Boolean).join('^');
-  const roleScope = table ? `sys_security_acl.name=${table}^ORsys_security_acl.nameSTARTSWITH${table}.` : '';
+  const roleScope = table ? `sys_security_acl.name=${qv(table)}^ORsys_security_acl.nameSTARTSWITH${qv(table)}.` : '';
   const roleAnd = (q: string) => [roleScope, q].filter(Boolean).join('^');
   const url = (t: string, id: string) => (typeof (client as any).recordUrl === 'function' ? client.recordUrl(t, id) : undefined);
 

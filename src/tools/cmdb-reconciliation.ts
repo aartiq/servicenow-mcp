@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireCmdbWrite } from '../utils/permissions.js';
 
 export function getCmdbReconciliationToolDefinitions() {
@@ -196,7 +197,7 @@ export async function executeCmdbReconciliationToolCall(
         // Check for any relationship (as parent or child)
         const relResp = await client.queryRecords({
           table: 'cmdb_rel_ci',
-          query: `parent=${sysId}^ORchild=${sysId}`,
+          query: `parent=${qv(sysId)}^ORchild=${qv(sysId)}`,
           limit: 1,
           fields: 'sys_id',
         });
@@ -281,7 +282,7 @@ export async function executeCmdbReconciliationToolCall(
               // Move relationships from duplicate to survivor
               const parentRels = await client.queryRecords({
                 table: 'cmdb_rel_ci',
-                query: `parent=${dupId}`,
+                query: `parent=${qv(dupId)}`,
                 limit: 200,
                 fields: 'sys_id,child,type',
               });
@@ -291,7 +292,7 @@ export async function executeCmdbReconciliationToolCall(
 
               const childRels = await client.queryRecords({
                 table: 'cmdb_rel_ci',
-                query: `child=${dupId}`,
+                query: `child=${qv(dupId)}`,
                 limit: 200,
                 fields: 'sys_id,parent,type',
               });

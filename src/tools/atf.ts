@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv, sid } from '../utils/query.js';
 import { requireAtf } from '../utils/permissions.js';
 
 export function getAtfToolDefinitions() {
@@ -137,7 +138,7 @@ export async function executeAtfToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sys_atf_test_suite', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sys_atf_test_suite', query: `name=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_atf_test_suite', query: `name=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Test suite not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -149,7 +150,7 @@ export async function executeAtfToolCall(
       // The old /api/now/atf/runner/* path does not exist and returns
       // "Requested URI does not represent any resource".
       try {
-        const result = await client.callNowAssist(`/api/sn_cicd/testsuite/run?test_suite_sys_id=${encodeURIComponent(args.sys_id)}`, {});
+        const result = await client.callNowAssist(`/api/sn_cicd/testsuite/run?test_suite_sys_id=${sid(args.sys_id)}`, {});
         return { action: 'suite_run_started', sys_id: args.sys_id, ...result };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -165,7 +166,7 @@ export async function executeAtfToolCall(
       if (args.suite_sys_id) {
         // Suite membership lives in sys_atf_test_suite_test; sys_atf_test has no suite field, and ServiceNow
         // ignores a filter on a missing field, which used to return every test.
-        const links = await client.queryRecords({ table: 'sys_atf_test_suite_test', query: `test_suite=${args.suite_sys_id}^ORDERBYorder`, fields: 'test', limit: 1000 });
+        const links = await client.queryRecords({ table: 'sys_atf_test_suite_test', query: `test_suite=${qv(args.suite_sys_id)}^ORDERBYorder`, fields: 'test', limit: 1000 });
         const ids = (links.records as any[]).map((r) => (r.test && typeof r.test === 'object' ? r.test.value : r.test)).filter(Boolean);
         if (!ids.length) return { count: 0, tests: [], note: 'This suite has no tests.' };
         query = query ? `${query}^sys_idIN${ids.join(',')}` : `sys_idIN${ids.join(',')}`;
@@ -194,7 +195,7 @@ export async function executeAtfToolCall(
     }
     case 'list_atf_test_results': {
       let query = '';
-      if (args.suite_result_sys_id) query = `parent=${args.suite_result_sys_id}`;
+      if (args.suite_result_sys_id) query = `parent=${qv(args.suite_result_sys_id)}`;
       const resp = await client.queryRecords({
         table: 'sys_atf_test_result',
         query: query || undefined,
@@ -210,7 +211,7 @@ export async function executeAtfToolCall(
       // failing test result. Accept a suite result (its tests' rows) or a single test result.
       const resp = await client.queryRecords({
         table: 'sys_atf_what_changed',
-        query: `sys_atf_test_result.parent=${args.result_sys_id}^ORsys_atf_test_result=${args.result_sys_id}`,
+        query: `sys_atf_test_result.parent=${qv(args.result_sys_id)}^ORsys_atf_test_result=${qv(args.result_sys_id)}`,
         limit: 200,
         fields: 'sys_id,type,sys_atf_test_result,previous_test_result,sys_atf_step,application_file,update_name,update_set,sys_created_on',
       });

@@ -11,6 +11,7 @@
  * data_coverage section, so the report says what is missing instead of guessing.
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 
 export interface PlanContext {
   /** Capability arguments (CLI -t, -s, -f and --arg key=value). */
@@ -34,7 +35,7 @@ export type PlanStep =
 export interface CoverageEntry { key: string; status: 'gathered' | 'empty' | 'skipped' | 'failed'; detail?: string }
 
 const SYS_ID_RE = /^[0-9a-f]{32}$/i;
-const TABLE_RE = /^[a-z0-9_]+$/i;
+const TABLE_RE = TABLE_NAME_PATTERN;
 
 const val = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
 

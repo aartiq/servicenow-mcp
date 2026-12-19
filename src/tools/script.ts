@@ -6,6 +6,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
 import { aclPosture, aclRoleLinks, normaliseDecisionType, parseRoleList, resolveRoles, resolveSecurityAttribute, supportsDecisionType } from './acl-helpers.js';
 
@@ -418,8 +419,8 @@ export async function executeScriptToolCall(
   switch (name) {
     case 'list_business_rules': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
-      if (args.table) query = query ? `${query}^collection=${args.table}` : `collection=${args.table}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
+      if (args.table) query = query ? `${query}^collection=${qv(args.table)}` : `collection=${qv(args.table)}`;
       const resp = await client.queryRecords({ table: 'sys_script', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,collection,when,active,order,sys_updated_on' });
       return { count: resp.count, business_rules: resp.records, note: 'ServiceNow supports ES2021 (async/await, ?., ??) in script bodies' };
     }
@@ -441,7 +442,7 @@ export async function executeScriptToolCall(
     }
     case 'list_script_includes': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({ table: 'sys_script_include', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,api_name,active,access,sys_updated_on' });
       return { count: resp.count, script_includes: resp.records };
@@ -451,7 +452,7 @@ export async function executeScriptToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sys_script_include', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sys_script_include', query: `api_name=${args.sys_id_or_name}^ORname=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_script_include', query: `api_name=${qv(args.sys_id_or_name)}^ORname=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Script include not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -490,9 +491,9 @@ export async function executeScriptToolCall(
     }
     case 'list_client_scripts': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
-      if (args.table) query = query ? `${query}^table=${args.table}` : `table=${args.table}`;
-      if (args.type) query = query ? `${query}^type=${args.type}` : `type=${args.type}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
+      if (args.table) query = query ? `${query}^table=${qv(args.table)}` : `table=${qv(args.table)}`;
+      if (args.type) query = query ? `${query}^type=${qv(args.type)}` : `type=${qv(args.type)}`;
       const resp = await client.queryRecords({ table: 'sys_script_client', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,table,type,active,sys_updated_on' });
       return { count: resp.count, client_scripts: resp.records };
     }
@@ -502,7 +503,7 @@ export async function executeScriptToolCall(
     }
     case 'list_changesets': {
       let query = '';
-      if (args.state) query = `state=${args.state}`;
+      if (args.state) query = `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: 'sys_update_set', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,state,description,application,sys_updated_on' });
       return { count: resp.count, changesets: resp.records, note: 'Latest ReleaseOps provides automated deployment pipelines for changesets' };
     }
@@ -511,7 +512,7 @@ export async function executeScriptToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sys_update_set', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sys_update_set', query: `name=${args.sys_id_or_name}^ORsys_id=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sys_update_set', query: `name=${qv(args.sys_id_or_name)}^ORsys_id=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Changeset not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -550,9 +551,9 @@ export async function executeScriptToolCall(
     // ── UI Policies ──────────────────────────────────────────────────────────
     case 'list_ui_policies': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
       // UI policies use "table"; catalog UI policies (a subclass) use model_table.
-      if (args.table) query = query ? `${query}^table=${args.table}^ORmodel_table=${args.table}` : `table=${args.table}^ORmodel_table=${args.table}`;
+      if (args.table) query = query ? `${query}^table=${qv(args.table)}^ORmodel_table=${qv(args.table)}` : `table=${qv(args.table)}^ORmodel_table=${qv(args.table)}`;
       const resp = await client.queryRecords({
         table: 'sys_ui_policy',
         query: query || undefined,
@@ -583,8 +584,8 @@ export async function executeScriptToolCall(
     // ── UI Actions ───────────────────────────────────────────────────────────
     case 'list_ui_actions': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
-      if (args.table) query = query ? `${query}^table=${args.table}` : `table=${args.table}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
+      if (args.table) query = query ? `${query}^table=${qv(args.table)}` : `table=${qv(args.table)}`;
       if (args.type) {
         const placement: Record<string, string> = { button: 'form_button', form_button: 'form_button', context_menu: 'form_context_menu', related_link: 'form_link', link: 'form_link', list_button: 'list_button', list_link: 'list_link', list_context_menu: 'list_context_menu' };
         const flag = placement[String(args.type).toLowerCase()];
@@ -634,11 +635,11 @@ export async function executeScriptToolCall(
     // ── ACL Management ───────────────────────────────────────────────────────
     case 'list_acls': {
       let query = '';
-      if (args.active !== undefined) query = `active=${args.active}`;
-      if (args.table) query = query ? `${query}^name=${args.table}.*^ORname=${args.table}` : `nameLIKE${args.table}`;
-      if (args.operation) query = query ? `${query}^operation=${args.operation}` : `operation=${args.operation}`;
+      if (args.active !== undefined) query = `active=${qv(args.active)}`;
+      if (args.table) query = query ? `${query}^name=${qv(args.table)}.*^ORname=${qv(args.table)}` : `nameLIKE${qv(args.table)}`;
+      if (args.operation) query = query ? `${query}^operation=${qv(args.operation)}` : `operation=${qv(args.operation)}`;
       const decision = normaliseDecisionType(args.decision_type);
-      if (decision) query = query ? `${query}^decision_type=${decision}` : `decision_type=${decision}`;
+      if (decision) query = query ? `${query}^decision_type=${qv(decision)}` : `decision_type=${qv(decision)}`;
       const resp = await client.queryRecords({
         table: 'sys_security_acl',
         query: query || undefined,

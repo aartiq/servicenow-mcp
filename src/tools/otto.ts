@@ -22,6 +22,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { executeActionFabricToolCall } from './action-fabric.js';
 
@@ -76,7 +77,7 @@ async function resolveTarget(client: ServiceNowClient, type: TargetType, ref: un
   const { table, label } = TARGETS[type];
   const fields = 'sys_id,name,sys_scope,sys_scope.scope';
   const pick = async (query: string) => (await client.queryRecords({ table, query, fields, limit: 5, displayValue: 'all' })).records as any[];
-  let rows = SYS_ID.test(r) ? await pick(`sys_id=${r}`) : await pick(`name=${q(r)}`);
+  let rows = SYS_ID.test(r) ? await pick(`sys_id=${qv(r)}`) : await pick(`name=${q(r)}`);
   if (!rows.length && !SYS_ID.test(r)) rows = await pick(`nameLIKE${q(r)}^ORDERBYname`);
   if (!rows.length) throw new ServiceNowError(`${label} not found: ${r}`, 'NOT_FOUND');
   if (rows.length > 1 && !SYS_ID.test(r) && !rows.every((x) => val(x, 'name') === val(rows[0], 'name'))) {
@@ -256,14 +257,14 @@ interface AclCheck {
 async function resolveUser(client: ServiceNowClient, ref: unknown) {
   const r = String(ref ?? '').trim();
   if (!r) throw new ServiceNowError('user is required (sys_id, user_name or email)', 'INVALID_REQUEST');
-  const query = SYS_ID.test(r) ? `sys_id=${r}` : `user_name=${q(r)}^ORemail=${q(r)}`;
+  const query = SYS_ID.test(r) ? `sys_id=${qv(r)}` : `user_name=${q(r)}^ORemail=${q(r)}`;
   const u = (await client.queryRecords({ table: 'sys_user', query, fields: 'sys_id,user_name,name,active,locked_out', limit: 1 })).records[0];
   if (!u) throw new ServiceNowError(`User not found: ${r}`, 'NOT_FOUND');
   return { sys_id: val(u, 'sys_id'), user_name: val(u, 'user_name'), name: val(u, 'name'), active: val(u, 'active') === 'true', locked_out: val(u, 'locked_out') === 'true' };
 }
 
 async function userRoles(client: ServiceNowClient, userSysId: string): Promise<Set<string>> {
-  const rows = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${userSysId}^state=active`, fields: 'role.name', limit: 1000 });
+  const rows = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${qv(userSysId)}^state=active`, fields: 'role.name', limit: 1000 });
   return new Set((rows.records as any[]).map((r) => val(r, 'role.name')).filter(Boolean));
 }
 
@@ -277,7 +278,7 @@ async function findAcls(client: ServiceNowClient, t: Target): Promise<{ acls: an
   if (t.type !== 'skill' && !t.scope) throw new ServiceNowError(`Could not read the application scope of ${t.name}`, 'NOT_FOUND');
   const rows = await client.queryRecords({
     table: 'sys_security_acl',
-    query: `type.name=${aclType}^operation=execute^active=true^nameENDSWITH${q(suffix)}^ORname=*`,
+    query: `type.name=${qv(aclType)}^operation=execute^active=true^nameENDSWITH${q(suffix)}^ORname=*`,
     fields: 'sys_id,name,decision_type,admin_overrides,condition,script,advanced,security_attribute,security_attribute.name,security_attribute.condition',
     limit: 50,
   });

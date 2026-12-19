@@ -17,6 +17,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 const ACT_PLUGIN = 'AI Control Tower (sn_ai_governance, "AI Control Tower Core")';
 const GENAI_PLUGIN = 'Generative AI Controller (sn_generative_ai) / Otto (Now Assist)';
@@ -267,7 +268,7 @@ export async function executeAiGovernanceToolCall(
         if (args.governance_status) parts.push(`status=${safeVal(args.governance_status, 'governance_status')}`);
         if (args.risk_score) parts.push(`risk_score=${safeVal(args.risk_score, 'risk_score')}`);
         if (args.lifecycle_phase) parts.push(`lifecycle_phase.name=${safeVal(args.lifecycle_phase, 'lifecycle_phase')}`);
-        if (cls !== 'all') parts.push(`asset.sys_class_name=${table}`);
+        if (cls !== 'all') parts.push(`asset.sys_class_name=${qv(table)}`);
         if (args.name) parts.push(`asset.display_nameLIKE${safeVal(args.name, 'name')}`);
         if (args.install_status) parts.push(`asset.install_status=${safeVal(args.install_status, 'install_status')}`);
         parts.push('ORDERBYasset.display_name');
@@ -337,7 +338,7 @@ export async function executeAiGovernanceToolCall(
         // Maybe the caller passed the governance details sys_id instead.
         const g = await optionalQuery(client, {
           table: 'sn_ai_governance_asset_governance_details',
-          query: `sys_id=${id}`,
+          query: `sys_id=${qv(id)}`,
           fields: 'sys_id,asset,status,risk_score,lifecycle_phase,deployed_at',
           limit: 1,
           displayValue: 'all',
@@ -540,7 +541,7 @@ export async function executeAiGovernanceToolCall(
       try {
         res = await client.queryRecords({
           table: 'sys_meta_graph',
-          query: SYS_ID_RE.test(g) ? `sys_id=${g}` : `name=${g}^ORlabel=${g}`,
+          query: SYS_ID_RE.test(g) ? `sys_id=${qv(g)}` : `name=${qv(g)}^ORlabel=${qv(g)}`,
           fields: 'sys_id,name,label,description,model,default,parent,scope,schema_json',
           limit: 1,
           displayValue: true,

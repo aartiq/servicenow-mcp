@@ -13,6 +13,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { invokeNowAssistSkill } from './now-assist-skills.js';
 
@@ -27,7 +28,7 @@ async function tryInvokeSkill(client: ServiceNowClient, skillName: string, input
   try {
     const found = await client.queryRecords({
       table: 'sn_nowassist_skill_config',
-      query: `nameCONTAINS${skillName}^active=true^skill_table=sys_one_extend_capability`,
+      query: `nameCONTAINS${qv(skillName)}^active=true^skill_table=sys_one_extend_capability`,
       limit: 1,
       fields: 'sys_id,name',
     });
@@ -46,7 +47,7 @@ async function recordContext(client: ServiceNowClient, table: string, sysId: str
   const record = await client.getRecord(table, sysId);
   const journal = await client.queryRecords({
     table: 'sys_journal_field',
-    query: `element_id=${sysId}^ORDERBYsys_created_on`,
+    query: `element_id=${qv(sysId)}^ORDERBYsys_created_on`,
     fields: 'element,value,sys_created_by,sys_created_on',
     limit: 100,
   }).catch(() => ({ records: [] }));
@@ -55,7 +56,7 @@ async function recordContext(client: ServiceNowClient, table: string, sysId: str
 
 async function resolveCase(client: ServiceNowClient, table: string, ref: string): Promise<string> {
   if (/^[0-9a-f]{32}$/i.test(ref)) return ref;
-  const r = await client.queryRecords({ table, query: `number=${ref}`, limit: 1 });
+  const r = await client.queryRecords({ table, query: `number=${qv(ref)}`, limit: 1 });
   if (r.count === 0) throw new ServiceNowError(`Record not found: ${ref}`, 'NOT_FOUND');
   return (r.records[0] as any).sys_id;
 }
@@ -204,8 +205,8 @@ export async function executeSnParityToolCall(
     }
     case 'search_hr_knowledge': {
       if (!args.query) throw new ServiceNowError('query is required', 'INVALID_REQUEST');
-      const parts = [`workflow_state=published`, `short_descriptionLIKE${args.query}^ORtextLIKE${args.query}`];
-      if (args.kb) parts.push(`kb_knowledge_base=${args.kb}`);
+      const parts = [`workflow_state=published`, `short_descriptionLIKE${qv(args.query)}^ORtextLIKE${qv(args.query)}`];
+      if (args.kb) parts.push(`kb_knowledge_base=${qv(args.kb)}`);
       else parts.push('kb_knowledge_base.titleLIKEHR^ORkb_knowledge_base.titleLIKEHuman Resources');
       return await client.queryRecords({
         table: 'kb_knowledge',
@@ -250,10 +251,10 @@ export async function executeSnParityToolCall(
       return { table, sys_id: sysId, ...ctx, now_assist: skill, note: skill ? 'Now Assist resolution notes included.' : 'Now Assist resolution-notes skill not found; draft resolution notes from the returned work notes/activity.' };
     }
     case 'check_hr_eligibility': {
-      const u = await client.queryRecords({ table: 'sys_user', query: `user_name=${args.user}^ORemail=${args.user}^ORsys_id=${args.user}`, limit: 1 });
+      const u = await client.queryRecords({ table: 'sys_user', query: `user_name=${qv(args.user)}^ORemail=${qv(args.user)}^ORsys_id=${qv(args.user)}`, limit: 1 });
       if (u.count === 0) throw new ServiceNowError(`User not found: ${args.user}`, 'NOT_FOUND');
       const user = u.records[0];
-      const svc = await client.queryRecords({ table: 'sn_hr_core_service', query: `sys_id=${args.hr_service}^ORname=${args.hr_service}`, limit: 1 }).catch(() => ({ records: [], count: 0 }));
+      const svc = await client.queryRecords({ table: 'sn_hr_core_service', query: `sys_id=${qv(args.hr_service)}^ORname=${qv(args.hr_service)}`, limit: 1 }).catch(() => ({ records: [], count: 0 }));
       const service = (svc as any).count ? (svc as any).records[0] : { note: `HR service not resolved: ${args.hr_service}` };
       const skill = await tryInvokeSkill(client, 'Case Evaluator', { user: (user as any).sys_id, hr_service: args.hr_service });
       return { user, hr_service: service, now_assist: skill, note: skill ? 'Policy Based HR Case Evaluator result included.' : 'Policy Based HR Case Evaluator skill not found; evaluate eligibility from the employee + HR service context.' };

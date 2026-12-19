@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireNowAssist, requireWrite } from '../utils/permissions.js';
 
 export function getNowAssistSkillsToolDefinitions() {
@@ -77,7 +78,7 @@ const CAPABILITY_TABLE = 'sys_one_extend_capability';
 async function resolveSkillFamily(client: ServiceNowClient, family?: string): Promise<string> {
   if (family && /^[0-9a-f]{32}$/i.test(family)) return family;
   const wanted = family || 'Platform';
-  const found = await withSkillPlugin(() => client.queryRecords({ table: 'sn_nowassist_skill_family', query: `name=${wanted}`, limit: 1, fields: 'sys_id' }));
+  const found = await withSkillPlugin(() => client.queryRecords({ table: 'sn_nowassist_skill_family', query: `name=${qv(wanted)}`, limit: 1, fields: 'sys_id' }));
   if (found.count) return (found.records[0] as any).sys_id;
   if (family) throw new ServiceNowError(`Now Assist skill family not found: ${family}`, 'NOT_FOUND');
   const any = await client.queryRecords({ table: 'sn_nowassist_skill_family', limit: 1, fields: 'sys_id' });
@@ -104,7 +105,7 @@ function refValue(v: any): string {
 async function resolveSkillIds(client: ServiceNowClient, id: string): Promise<{ name: string; capabilityId: string; skillConfigId?: string }> {
   const byConfig = await withSkillPlugin(() => client.queryRecords({
     table: SKILL_TABLE,
-    query: `sys_id=${id}^ORskill_id=${id}`,
+    query: `sys_id=${qv(id)}^ORskill_id=${qv(id)}`,
     limit: 1,
     fields: 'sys_id,name,skill_table,skill_id',
   }));
@@ -118,7 +119,7 @@ async function resolveSkillIds(client: ServiceNowClient, id: string): Promise<{ 
     }
     return { name: cfg.name, capabilityId: refValue(cfg.skill_id), skillConfigId: cfg.sys_id };
   }
-  const cap = await client.queryRecords({ table: 'sys_one_extend_capability', query: `sys_id=${id}`, limit: 1, fields: 'sys_id,name' });
+  const cap = await client.queryRecords({ table: 'sys_one_extend_capability', query: `sys_id=${qv(id)}`, limit: 1, fields: 'sys_id,name' });
   if (!cap.count) throw new ServiceNowError(`Now Assist skill not found: ${id}`, 'NOT_FOUND');
   return { name: (cap.records[0] as any).name, capabilityId: id };
 }
@@ -235,7 +236,7 @@ export async function executeNowAssistSkillsToolCall(
       // Now Assist skills (OOB and Now Assist Skill Kit) are registered in sn_nowassist_skill_config;
       // skill_table/skill_id point at the backing OneExtend capability.
       const parts: string[] = [];
-      if (args.active !== undefined) parts.push(`active=${args.active}`);
+      if (args.active !== undefined) parts.push(`active=${qv(args.active)}`);
       if (args.query) parts.push(args.query);
       const query = parts.length > 0 ? parts.join('^') : undefined;
 

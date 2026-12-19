@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getCsmToolDefinitions() {
@@ -170,7 +171,7 @@ export async function executeCsmToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('sn_customerservice_case', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'sn_customerservice_case', query: `number=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sn_customerservice_case', query: `number=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`CSM case not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -182,10 +183,10 @@ export async function executeCsmToolCall(
     }
     case 'list_csm_cases': {
       const parts: string[] = [];
-      if (args.account) parts.push(`account.name=${args.account}`);
-      if (args.contact) parts.push(`contact.name=${args.contact}`);
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.priority) parts.push(`priority=${args.priority}`);
+      if (args.account) parts.push(`account.name=${qv(args.account)}`);
+      if (args.contact) parts.push(`contact.name=${qv(args.contact)}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.priority) parts.push(`priority=${qv(args.priority)}`);
       if (args.query) parts.push(args.query);
       const resp = await client.queryRecords({ table: 'sn_customerservice_case', query: parts.join('^') || '', limit: args.limit ?? 25 });
       return resp;
@@ -205,13 +206,13 @@ export async function executeCsmToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.name_or_sysid)) {
         return await client.getRecord('customer_account', args.name_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'customer_account', query: `name=${args.name_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'customer_account', query: `name=${qv(args.name_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Account not found: ${args.name_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
     case 'list_csm_accounts': {
       const active = args.active !== false ? 'active=true' : '';
-      const q = args.query ? `nameCONTAINS${args.query}` : '';
+      const q = args.query ? `nameCONTAINS${qv(args.query)}` : '';
       const query = [active, q].filter(Boolean).join('^');
       return await client.queryRecords({ table: 'customer_account', query, limit: args.limit ?? 50 });
     }
@@ -222,7 +223,7 @@ export async function executeCsmToolCall(
       }
       const resp = await client.queryRecords({
         table: 'customer_contact',
-        query: `nameCONTAINS${args.name_or_sysid}^ORemail=${args.name_or_sysid}`,
+        query: `nameCONTAINS${qv(args.name_or_sysid)}^ORemail=${qv(args.name_or_sysid)}`,
         limit: 1,
       });
       if (resp.count === 0) throw new ServiceNowError(`Contact not found: ${args.name_or_sysid}`, 'NOT_FOUND');
@@ -230,16 +231,16 @@ export async function executeCsmToolCall(
     }
     case 'list_csm_contacts': {
       const parts: string[] = [];
-      if (args.account_sysid) parts.push(`account=${args.account_sysid}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORemail=${args.query}`);
+      if (args.account_sysid) parts.push(`account=${qv(args.account_sysid)}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORemail=${qv(args.query)}`);
       return await client.queryRecords({ table: 'customer_contact', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
     case 'get_csm_case_sla': {
       if (!args.case_sysid) throw new ServiceNowError('case_sysid is required', 'INVALID_REQUEST');
-      return await client.queryRecords({ table: 'task_sla', query: `task=${args.case_sysid}`, limit: 10 });
+      return await client.queryRecords({ table: 'task_sla', query: `task=${qv(args.case_sysid)}`, limit: 10 });
     }
     case 'list_csm_products': {
-      const q = args.query ? `nameCONTAINS${args.query}` : '';
+      const q = args.query ? `nameCONTAINS${qv(args.query)}` : '';
       return await client.queryRecords({ table: 'cmdb_ci_service', query: q, limit: args.limit ?? 50 });
     }
     default:

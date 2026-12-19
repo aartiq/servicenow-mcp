@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 
 export function getKnowledgeToolDefinitions() {
@@ -146,11 +147,11 @@ export async function executeKnowledgeToolCall(
       // Zing full-text search (123TEXTQUERY321) gives relevance ranking and keeps the
       // published filter as a proper AND. The previous LIKE^OR form let the OR break out
       // of the workflow_state=published constraint and leak unpublished articles.
-      let query = `workflow_state=published^123TEXTQUERY321=${args.query}`;
+      let query = `workflow_state=published^123TEXTQUERY321=${qv(args.query)}`;
       if (args.knowledge_base) {
         query += /^[0-9a-f]{32}$/i.test(args.knowledge_base)
-          ? `^kb_knowledge_base=${args.knowledge_base}`
-          : `^kb_knowledge_base.title=${args.knowledge_base}`;
+          ? `^kb_knowledge_base=${qv(args.knowledge_base)}`
+          : `^kb_knowledge_base.title=${qv(args.knowledge_base)}`;
       }
       const resp = await client.queryRecords({ table: 'kb_knowledge', query, limit: args.limit || 10, fields: 'sys_id,number,short_description,workflow_state,kb_knowledge_base,view_count' });
       return { count: resp.count, articles: resp.records };
@@ -160,7 +161,7 @@ export async function executeKnowledgeToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('kb_knowledge', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'kb_knowledge', query: `number=${args.number_or_sysid}^ORsys_id=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'kb_knowledge', query: `number=${qv(args.number_or_sysid)}^ORsys_id=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`Article not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -205,7 +206,7 @@ export async function executeKnowledgeToolCall(
       if (!args.article_id) throw new ServiceNowError('article_id is required', 'INVALID_REQUEST');
       let sysId = args.article_id;
       if (!/^[0-9a-f]{32}$/i.test(args.article_id)) {
-        const resp = await client.queryRecords({ table: 'kb_knowledge', query: `number=${args.article_id}^ORsys_id=${args.article_id}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'kb_knowledge', query: `number=${qv(args.article_id)}^ORsys_id=${qv(args.article_id)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Article not found: ${args.article_id}`, 'NOT_FOUND');
         sysId = resp.records[0].sys_id;
       }

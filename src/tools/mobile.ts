@@ -8,6 +8,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getMobileToolDefinitions() {
@@ -108,7 +109,7 @@ export function pushMessageText(title: string, body: string, link?: string): str
 async function resolveUsers(client: ServiceNowClient, refs: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const ref of refs.map(clean).filter(Boolean)) {
-    const query = SYS_ID.test(ref) ? `sys_id=${ref}` : `user_name=${ref}`;
+    const query = SYS_ID.test(ref) ? `sys_id=${qv(ref)}` : `user_name=${qv(ref)}`;
     const r = (await client.queryRecords({ table: 'sys_user', query, fields: 'sys_id,user_name,active', limit: 1 })).records[0] as any;
     if (!r || (fv(r, 'sys_id') !== ref && fv(r, 'user_name') !== ref)) throw new ServiceNowError(`User not found: ${ref}`, 'NOT_FOUND');
     out.push(fv(r, 'sys_id'));
@@ -120,7 +121,7 @@ async function resolveGroupMembers(client: ServiceNowClient, refs: string[]): Pr
   const groups: string[] = [];
   const members: string[] = [];
   for (const ref of refs.map(clean).filter(Boolean)) {
-    const query = SYS_ID.test(ref) ? `sys_id=${ref}` : `name=${ref}`;
+    const query = SYS_ID.test(ref) ? `sys_id=${qv(ref)}` : `name=${qv(ref)}`;
     const g = (await client.queryRecords({ table: 'sys_user_group', query, fields: 'sys_id,name', limit: 1 })).records[0] as any;
     if (!g || (fv(g, 'sys_id') !== ref && fv(g, 'name') !== ref)) throw new ServiceNowError(`Group not found: ${ref}`, 'NOT_FOUND');
     const gid = fv(g, 'sys_id');
@@ -164,7 +165,7 @@ export async function sendPushNotification(client: ServiceNowClient, args: Recor
   }
   const appRef = clean(args.push_app || 'SkyNowPushApp');
   const app = ((await client.queryRecords({
-    table: 'sys_push_application', query: SYS_ID.test(appRef) ? `sys_id=${appRef}` : `name=${appRef}`, fields: 'sys_id,name,display_name,push', limit: 1,
+    table: 'sys_push_application', query: SYS_ID.test(appRef) ? `sys_id=${qv(appRef)}` : `name=${qv(appRef)}`, fields: 'sys_id,name,display_name,push', limit: 1,
   })).records as any[]).find((r) => fv(r, 'sys_id') === appRef || fv(r, 'name') === appRef);
   if (!app) {
     const any = await client.queryRecords({ table: 'sys_push_application', fields: 'name', limit: 20 });
@@ -255,7 +256,7 @@ export async function sendPushNotification(client: ServiceNowClient, args: Recor
 /** Resolve a sys_id-or-name reference; when no value is given, pick the first record matching fallbackQuery. */
 async function resolveRef(client: ServiceNowClient, table: string, value: string | undefined, fallbackQuery: string): Promise<string> {
   if (value && /^[0-9a-f]{32}$/i.test(value)) return value;
-  const query = value ? `name=${value}` : fallbackQuery;
+  const query = value ? `name=${qv(value)}` : fallbackQuery;
   let found = await client.queryRecords({ table, query, limit: 1, fields: 'sys_id' });
   if (!found.count && !value) found = await client.queryRecords({ table, limit: 1, fields: 'sys_id' });
   if (!found.count) throw new ServiceNowError(`${table} not found: ${value ?? '(default)'}`, 'NOT_FOUND');

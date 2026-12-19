@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireNowAssist, requireWrite } from '../utils/permissions.js';
 
 export function getAiAgentsToolDefinitions() {
@@ -101,7 +102,7 @@ async function withAiaPlugin<T>(fn: () => Promise<T>): Promise<T> {
 
 /** Return the record's latest version, giving it the instructions; create V1 (draft) if there is none. */
 async function ensureVersion(client: ServiceNowClient, targetTable: string, targetId: string, instructions: string): Promise<any> {
-  const existing = await client.queryRecords({ table: 'sn_aia_version', query: `target_id=${targetId}`, limit: 1, orderBy: '-version_number', fields: 'sys_id,instructions' });
+  const existing = await client.queryRecords({ table: 'sn_aia_version', query: `target_id=${qv(targetId)}`, limit: 1, orderBy: '-version_number', fields: 'sys_id,instructions' });
   if (existing.count) {
     const v = existing.records[0] as any;
     return v.instructions === instructions ? await client.getRecord('sn_aia_version', String(v.sys_id)) : await client.updateRecord('sn_aia_version', String(v.sys_id), { instructions });
@@ -126,7 +127,7 @@ async function createExecuteAcl(client: ServiceNowClient, aclType: 'gen_ai_agent
   const internalName = String((fresh as any).internal_name || '');
   if (!internalName) throw new ServiceNowError(`${table} ${record.sys_id} has no internal_name yet`, 'NOT_FOUND');
   const [type, op] = await Promise.all([
-    client.queryRecords({ table: 'sys_security_type', query: `name=${aclType}`, limit: 1, fields: 'sys_id' }),
+    client.queryRecords({ table: 'sys_security_type', query: `name=${qv(aclType)}`, limit: 1, fields: 'sys_id' }),
     client.queryRecords({ table: 'sys_security_operation', query: 'name=execute', limit: 1, fields: 'sys_id' }),
   ]);
   if (!type.count || !op.count) throw new ServiceNowError(`ACL type ${aclType} or operation execute not found`, 'NOT_FOUND');
@@ -171,7 +172,7 @@ export async function executeAiAgentsToolCall(
       }));
       const agentSysId = String(agentRecord.sys_id);
 
-      const existingConfig = await client.queryRecords({ table: 'sn_aia_agent_config', query: `agent=${agentSysId}`, limit: 1, fields: 'sys_id' });
+      const existingConfig = await client.queryRecords({ table: 'sn_aia_agent_config', query: `agent=${qv(agentSysId)}`, limit: 1, fields: 'sys_id' });
       const config = existingConfig.count
         ? await client.updateRecord('sn_aia_agent_config', String(existingConfig.records[0].sys_id), { active: 'true' })
         : await client.createRecord('sn_aia_agent_config', { agent: agentSysId, active: 'true', public: 'false' });
@@ -183,7 +184,7 @@ export async function executeAiAgentsToolCall(
       const tools: any[] = [];
       const unresolvedCapabilities: string[] = [];
       for (const cap of args.capabilities as string[]) {
-        const query = /^[0-9a-f]{32}$/i.test(cap) ? `sys_id=${cap}` : `name=${cap}`;
+        const query = /^[0-9a-f]{32}$/i.test(cap) ? `sys_id=${qv(cap)}` : `name=${qv(cap)}`;
         const found = await client.queryRecords({ table: 'sn_aia_tool', query, limit: 1, fields: 'sys_id,name' });
         if (!found.count) { unresolvedCapabilities.push(cap); continue; }
         const tool = found.records[0] as any;
@@ -226,11 +227,11 @@ export async function executeAiAgentsToolCall(
       let agents: any[];
       const typeFilter = args.agent_type ? String(args.agent_type).trim() : '';
       if (typeFilter.includes('^')) throw new ServiceNowError('agent_type must not contain "^"', 'INVALID_REQUEST');
-      const typeQ = typeFilter ? `^agent_type=${typeFilter}` : '';
+      const typeQ = typeFilter ? `^agent_type=${qv(typeFilter)}` : '';
       if (args.active !== undefined) {
         const cfgs = await withAiaPlugin(() => client.queryRecords({
           table: 'sn_aia_agent_config',
-          query: `active=${args.active}`,
+          query: `active=${qv(args.active)}`,
           limit: args.limit || 25,
           fields: 'agent',
         }));
@@ -262,9 +263,9 @@ export async function executeAiAgentsToolCall(
       const agent = await withAiaPlugin(() => client.getRecord('sn_aia_agent', args.sys_id));
       const agentSysId = String(agent.sys_id);
       const [config, tools, versions] = await Promise.all([
-        client.queryRecords({ table: 'sn_aia_agent_config', query: `agent=${agentSysId}`, limit: 1 }),
-        client.queryRecords({ table: 'sn_aia_agent_tool_m2m', query: `agent=${agentSysId}`, limit: 100, fields: 'sys_id,name,tool,active,execution_mode,description' }),
-        client.queryRecords({ table: 'sn_aia_version', query: `target_id=${agentSysId}`, limit: 20, orderBy: '-version_number', fields: 'sys_id,version_name,version_number,state,sys_updated_on' }),
+        client.queryRecords({ table: 'sn_aia_agent_config', query: `agent=${qv(agentSysId)}`, limit: 1 }),
+        client.queryRecords({ table: 'sn_aia_agent_tool_m2m', query: `agent=${qv(agentSysId)}`, limit: 100, fields: 'sys_id,name,tool,active,execution_mode,description' }),
+        client.queryRecords({ table: 'sn_aia_version', query: `target_id=${qv(agentSysId)}`, limit: 20, orderBy: '-version_number', fields: 'sys_id,version_name,version_number,state,sys_updated_on' }),
       ]);
       // Agent execute ACLs are type gen_ai_agent and named after the agent's internal_name.
       const aclResp = (agent as any).internal_name
@@ -318,7 +319,7 @@ export async function executeAiAgentsToolCall(
       });
       const usecaseSysId = String(record.sys_id);
       const version = await ensureVersion(client, 'sn_aia_usecase', usecaseSysId, instructions);
-      const existingOverride = await client.queryRecords({ table: 'sn_aia_usecase_config_override', query: `usecase_configuration=${usecaseSysId}`, limit: 1, fields: 'sys_id' });
+      const existingOverride = await client.queryRecords({ table: 'sn_aia_usecase_config_override', query: `usecase_configuration=${qv(usecaseSysId)}`, limit: 1, fields: 'sys_id' });
       const configOverride = existingOverride.count
         ? await client.updateRecord('sn_aia_usecase_config_override', String(existingOverride.records[0].sys_id), { active: 'true' })
         : await client.createRecord('sn_aia_usecase_config_override', { usecase_configuration: usecaseSysId, active: 'true' });

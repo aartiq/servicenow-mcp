@@ -12,6 +12,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getVaToolDefinitions() {
@@ -144,7 +145,7 @@ export async function executeVaToolCall(
 
     case 'list_va_topics_full': {
       let query = args.active !== false ? 'active=true' : '';
-      if (args.category) query = query ? `${query}^category.title=${args.category}` : `category.title=${args.category}`;
+      if (args.category) query = query ? `${query}^category.title=${qv(args.category)}` : `category.title=${qv(args.category)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({
         table: 'sys_cs_topic',
@@ -159,7 +160,7 @@ export async function executeVaToolCall(
       if (!args.conversation_id) throw new ServiceNowError('conversation_id is required', 'INVALID_REQUEST');
       const resp = await client.queryRecords({
         table: 'sys_cs_message',
-        query: `conversation=${args.conversation_id}^ORsession=${args.conversation_id}`,
+        query: `conversation=${qv(args.conversation_id)}^ORsession=${qv(args.conversation_id)}`,
         limit: args.limit || 50,
         orderBy: 'sys_created_on',
         fields: 'sys_id,conversation,sequence,direction,sender,is_bot_message,is_agent,message_type,payload,status,sys_created_on',
@@ -174,8 +175,8 @@ export async function executeVaToolCall(
 
     case 'list_va_conversations': {
       let query = '';
-      if (args.topic_sys_id) query = `topic=${args.topic_sys_id}`;
-      if (args.user_sys_id) query = query ? `${query}^user=${args.user_sys_id}` : `user=${args.user_sys_id}`;
+      if (args.topic_sys_id) query = `topic=${qv(args.topic_sys_id)}`;
+      if (args.user_sys_id) query = query ? `${query}^user=${qv(args.user_sys_id)}` : `user=${qv(args.user_sys_id)}`;
       const resp = await client.queryRecords({
         table: 'sys_cs_conversation',
         query: query || undefined,

@@ -12,6 +12,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { VERSION } from '../utils/version.js';
 
@@ -94,7 +95,7 @@ async function withMcp<T>(client: ServiceNowClient, server: string, fn: (mcp: Cl
 async function resolveAgent(client: ServiceNowClient, ref: string): Promise<{ sys_id: string; name: string }> {
   const r = String(ref || '').trim();
   if (!r) throw new ServiceNowError('agent is required (sys_id or name)', 'INVALID_REQUEST');
-  const q = SYS_ID.test(r) ? `sys_id=${r}` : `name=${r.replace(/[\^\n]/g, ' ')}^ORnameLIKE${r.replace(/[\^\n]/g, ' ')}`;
+  const q = SYS_ID.test(r) ? `sys_id=${qv(r)}` : `name=${r.replace(/[\^\n]/g, ' ')}^ORnameLIKE${r.replace(/[\^\n]/g, ' ')}`;
   const resp = await client.queryRecords({ table: 'sn_aia_agent', query: q, fields: 'sys_id,name', limit: 1 });
   const rec = resp.records[0] as any;
   if (!rec) throw new ServiceNowError(`AI agent not found: ${r}`, 'NOT_FOUND');
@@ -139,7 +140,7 @@ interface ServerRec { sys_id: string; name: string; label: string; status: strin
 async function resolveServer(client: ServiceNowClient, ref: unknown): Promise<ServerRec> {
   const r = q(ref);
   if (!r) throw new ServiceNowError('server is required (name, label or sys_id)', 'INVALID_REQUEST');
-  const query = SYS_ID.test(r) ? `sys_id=${r}` : `name=${r}^ORname=${r.replace(/_(?=[^_]*$)/, '.')}^ORlabel=${r}`;
+  const query = SYS_ID.test(r) ? `sys_id=${qv(r)}` : `name=${qv(r)}^ORname=${r.replace(/_(?=[^_]*$)/, '.')}^ORlabel=${qv(r)}`;
   const reg = await client.queryRecords({ table: 'sn_mcp_server_registry', query, fields: 'sys_id,name,label,status,url,tools,sys_scope', limit: 1 });
   const rec = reg.records[0] as any;
   if (!rec) throw new ServiceNowError(`MCP server not found: ${r}. List servers with sn_mcp_list_servers.`, 'NOT_FOUND');
@@ -200,16 +201,16 @@ export async function serverFootprint(client: ServiceNowClient, server: { sys_id
   };
   add('oauth_entity', await safeQuery(client, 'oauth_entity', `name=${q(server.name)}`, 'sys_id,name', (r) => val(r, 'name') === server.name),
     'OAuth client (Application Registry) that MCP clients sign in with');
-  const providers = await safeQuery(client, 'oauth_entity', `nameSTARTSWITH${autoGen}`, 'sys_id,name', (r) => val(r, 'name').startsWith(autoGen));
+  const providers = await safeQuery(client, 'oauth_entity', `nameSTARTSWITH${qv(autoGen)}`, 'sys_id,name', (r) => val(r, 'name').startsWith(autoGen));
   add('oauth_entity', providers, 'AutoGen OAuth provider');
   const providerIds = providers.map((p) => val(p, 'sys_id'));
   if (providerIds.length) {
     add('oauth_entity_profile', await safeQuery(client, 'oauth_entity_profile', `oauth_entityIN${providerIds.join(',')}`, 'sys_id,name,oauth_entity',
       (r) => providerIds.includes(val(r, 'oauth_entity'))), 'OAuth provider profile');
   }
-  add('oauth_resource', await safeQuery(client, 'oauth_resource', `oauth_resource=${url}`, 'sys_id,oauth_resource', (r) => val(r, 'oauth_resource') === url),
+  add('oauth_resource', await safeQuery(client, 'oauth_resource', `oauth_resource=${qv(url)}`, 'sys_id,oauth_resource', (r) => val(r, 'oauth_resource') === url),
     'OAuth resource (the server URL)', 'oauth_resource');
-  const aliases = await safeQuery(client, 'sys_alias', `nameSTARTSWITH${autoGen}`, 'sys_id,name', (r) => val(r, 'name').startsWith(autoGen));
+  const aliases = await safeQuery(client, 'sys_alias', `nameSTARTSWITH${qv(autoGen)}`, 'sys_id,name', (r) => val(r, 'name').startsWith(autoGen));
   add('sys_alias', aliases, 'AutoGen connection alias');
   const aliasIds = aliases.map((a) => val(a, 'sys_id'));
   if (aliasIds.length) {
@@ -226,9 +227,9 @@ export async function serverFootprint(client: ServiceNowClient, server: { sys_id
     add('auth_server_connection', await safeQuery(client, 'auth_server_connection', `connection_aliasIN${aliasIds.join(',')}`, 'sys_id,resource,connection_alias',
       inAlias('connection_alias')), 'Auth server connection (MCP resource governance)', 'resource');
   }
-  add('sys_security_acl', await safeQuery(client, 'sys_security_acl', `name=${endpoint}^operation=execute`, 'sys_id,name,operation',
+  add('sys_security_acl', await safeQuery(client, 'sys_security_acl', `name=${qv(endpoint)}^operation=execute`, 'sys_id,name,operation',
     (r) => val(r, 'name') === endpoint), 'Default-allow execute ACL for the endpoint');
-  add('cmdb_ci_function_mcp', await safeQuery(client, 'cmdb_ci_function_mcp', `mcp_url=${url}`, 'sys_id,name,mcp_url', (r) => val(r, 'mcp_url') === url),
+  add('cmdb_ci_function_mcp', await safeQuery(client, 'cmdb_ci_function_mcp', `mcp_url=${qv(url)}`, 'sys_id,name,mcp_url', (r) => val(r, 'mcp_url') === url),
     'AI Control Tower CI (MCP function)');
   add('cmdb_mcp_product_model', await safeQuery(client, 'cmdb_mcp_product_model', `name=${q(server.name)}`, 'sys_id,name', (r) => val(r, 'name') === server.name),
     'AI Control Tower product model');
@@ -277,7 +278,7 @@ export function a2aCallbackUrl(): string {
 /** Make sure the callback URL is in the instance's external agent callback registry as verified. */
 async function ensureA2aCallback(client: ServiceNowClient): Promise<void> {
   const url = a2aCallbackUrl();
-  const found = await client.queryRecords({ table: 'sn_aia_external_agent_callback_registry', query: `url=${url}`, fields: 'sys_id,state', limit: 1 });
+  const found = await client.queryRecords({ table: 'sn_aia_external_agent_callback_registry', query: `url=${qv(url)}`, fields: 'sys_id,state', limit: 1 });
   const rec = found.records[0] as any;
   if (!rec) await client.createRecord('sn_aia_external_agent_callback_registry', { url, state: 'verified' });
   else if (val(rec, 'state') !== 'verified') await client.updateRecord('sn_aia_external_agent_callback_registry', val(rec, 'sys_id'), { state: 'verified' });
@@ -658,7 +659,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       const ref = String(args.server || '').trim();
       if (!ref) throw new ServiceNowError('server is required', 'INVALID_REQUEST');
       const safe = ref.replace(/[\^\n]/g, ' ');
-      const q = SYS_ID.test(ref) ? `sys_id=${ref}` : `name=${safe}^ORname=${safe.replace(/_(?=[^_]*$)/, '.')}^ORlabel=${safe}`;
+      const q = SYS_ID.test(ref) ? `sys_id=${qv(ref)}` : `name=${qv(safe)}^ORname=${safe.replace(/_(?=[^_]*$)/, '.')}^ORlabel=${qv(safe)}`;
       const reg = await client.queryRecords({ table: 'sn_mcp_server_registry', query: q, fields: 'sys_id,name,status,tools', limit: 1 });
       const rec = reg.records[0] as any;
       if (!rec) throw new ServiceNowError(`MCP server not found: ${ref}`, 'NOT_FOUND');
@@ -838,7 +839,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       const status = args.status === 'active' ? 'active' : 'draft';
       const endpoint = endpointFor(client, name);
       // The console looks servers up by URL, so a clash on either name or URL breaks routing.
-      const clash = await client.queryRecords({ table: 'sn_mcp_server_registry', query: `name=${name}^ORurl=${endpoint}`, fields: 'sys_id,name', limit: 1 });
+      const clash = await client.queryRecords({ table: 'sn_mcp_server_registry', query: `name=${qv(name)}^ORurl=${qv(endpoint)}`, fields: 'sys_id,name', limit: 1 });
       if (clash.records.length) throw new ServiceNowError(`An MCP server named "${val(clash.records[0], 'name')}" already uses this name or endpoint. Pick another name.`, 'ALREADY_EXISTS');
       const tools = await resolveToolDefs(client, Array.isArray(args.tools) ? args.tools : []);
       const rec = await client.createRecord('sn_mcp_server_registry', {
@@ -920,11 +921,11 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
         const ref = q(args.skill);
         let cfg: any;
         if (SYS_ID.test(ref)) {
-          cfg = (await client.queryRecords({ table: 'sn_nowassist_skill_config', query: `sys_id=${ref}`, fields: 'sys_id,name,description,skill_id', limit: 1 })).records[0];
+          cfg = (await client.queryRecords({ table: 'sn_nowassist_skill_config', query: `sys_id=${qv(ref)}`, fields: 'sys_id,name,description,skill_id', limit: 1 })).records[0];
         } else {
-          cfg = (await client.queryRecords({ table: 'sn_nowassist_skill_config', query: `name=${ref}`, fields: 'sys_id,name,description,skill_id', limit: 1 })).records[0];
+          cfg = (await client.queryRecords({ table: 'sn_nowassist_skill_config', query: `name=${qv(ref)}`, fields: 'sys_id,name,description,skill_id', limit: 1 })).records[0];
           if (!cfg) {
-            const existing = (await client.queryRecords({ table: src.table, query: `name=${ref}`, fields: 'tool', limit: 1 })).records[0];
+            const existing = (await client.queryRecords({ table: src.table, query: `name=${qv(ref)}`, fields: 'tool', limit: 1 })).records[0];
             if (existing && val(existing, 'tool')) {
               cfg = (await client.queryRecords({ table: 'sn_nowassist_skill_config', query: `sys_id=${val(existing, 'tool')}`, fields: 'sys_id,name,description,skill_id', limit: 1 })).records[0];
             }
@@ -949,12 +950,12 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
         const ref = q(args.rest_operation);
         let op: any;
         if (SYS_ID.test(ref)) {
-          op = (await client.queryRecords({ table: 'sys_ws_operation', query: `sys_id=${ref}`, fields: 'sys_id,name,http_method,operation_uri', limit: 1 })).records[0];
+          op = (await client.queryRecords({ table: 'sys_ws_operation', query: `sys_id=${qv(ref)}`, fields: 'sys_id,name,http_method,operation_uri', limit: 1 })).records[0];
         } else {
           const m = ref.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)$/i);
           const uri = m ? m[2]! : ref;
           const recs = (await client.queryRecords({
-            table: 'sys_ws_operation', query: `operation_uri=${uri}${m ? `^http_method=${m[1]!.toUpperCase()}` : ''}^active=true`,
+            table: 'sys_ws_operation', query: `operation_uri=${qv(uri)}${m ? `^http_method=${m[1]!.toUpperCase()}` : ''}^active=true`,
             fields: 'sys_id,name,http_method,operation_uri', limit: 5,
           })).records;
           if (recs.length > 1 && !m) throw new ServiceNowError(`Several operations use ${uri}; pass "METHOD ${uri}" or the sys_id.`, 'AMBIGUOUS');
@@ -970,7 +971,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
 
       const name = args.name ? String(args.name).trim() : slugName(def.label!);
       if (!TOOL_NAME.test(name)) throw new ServiceNowError('name must be lowercase letters, digits, "_" and "." (max 128)', 'INVALID_REQUEST');
-      const dup = await client.queryRecords({ table: 'sn_mcp_tool_definition', query: `name=${name}`, fields: 'sys_id,name', limit: 1 });
+      const dup = await client.queryRecords({ table: 'sn_mcp_tool_definition', query: `name=${qv(name)}`, fields: 'sys_id,name', limit: 1 });
       if (dup.records.length) {
         throw new ServiceNowError(`A tool definition named "${name}" already exists. Attach it with tool="${name}", or pass a different name.`, 'ALREADY_EXISTS');
       }
@@ -1099,7 +1100,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       let aliasId: string;
       if (args.connection_alias) {
         const ref = q(args.connection_alias);
-        const a = (await client.queryRecords({ table: 'sys_alias', query: SYS_ID.test(ref) ? `sys_id=${ref}` : `name=${ref}^ORid=${ref}`, fields: 'sys_id,name', limit: 1 })).records[0];
+        const a = (await client.queryRecords({ table: 'sys_alias', query: SYS_ID.test(ref) ? `sys_id=${qv(ref)}` : `name=${qv(ref)}^ORid=${qv(ref)}`, fields: 'sys_id,name', limit: 1 })).records[0];
         if (!a) throw new ServiceNowError(`Connection alias not found: ${ref}`, 'NOT_FOUND');
         aliasId = val(a, 'sys_id');
       } else {
@@ -1148,11 +1149,11 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       requireWrite();
       const ref = q(args.server);
       if (!ref) throw new ServiceNowError('server is required', 'INVALID_REQUEST');
-      const srv = ((await client.queryRecords({ table: 'sn_mcp_server', query: SYS_ID.test(ref) ? `sys_id=${ref}` : `name=${ref}`, fields: 'sys_id,name,connection_alias', limit: 1 })).records as any[])
+      const srv = ((await client.queryRecords({ table: 'sn_mcp_server', query: SYS_ID.test(ref) ? `sys_id=${qv(ref)}` : `name=${qv(ref)}`, fields: 'sys_id,name,connection_alias', limit: 1 })).records as any[])
         .find((r) => val(r, 'sys_id') === ref || val(r, 'name') === ref);
       if (!srv) throw new ServiceNowError(`External MCP server not found: ${ref}. See sn_mcp_list_registry.`, 'NOT_FOUND');
       const sid = val(srv, 'sys_id');
-      const used = await safeQuery(client, 'sn_aia_tool', `target_document_table=sn_mcp_server^target_document=${sid}`, 'sys_id,name,target_document', (r) => val(r, 'target_document') === sid);
+      const used = await safeQuery(client, 'sn_aia_tool', `target_document_table=sn_mcp_server^target_document=${qv(sid)}`, 'sys_id,name,target_document', (r) => val(r, 'target_document') === sid);
       if (used.length) {
         throw new ServiceNowError(`AI agent tools still use "${val(srv, 'name')}": ${used.map((t) => val(t, 'name')).join(', ')}. Remove them in AI Agent Studio first.`, 'IN_USE');
       }
@@ -1161,15 +1162,15 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       let leftover: any[] = [];
       const aliasId = val(srv, 'connection_alias');
       if (aliasId && !args.keep_connection) {
-        const sharers = await safeQuery(client, 'sn_mcp_server', `connection_alias=${aliasId}`, 'sys_id,connection_alias', (r) => val(r, 'connection_alias') === aliasId);
+        const sharers = await safeQuery(client, 'sn_mcp_server', `connection_alias=${qv(aliasId)}`, 'sys_id,connection_alias', (r) => val(r, 'connection_alias') === aliasId);
         if (!sharers.length) {
-          const conns = await safeQuery(client, 'sys_connection', `connection_alias=${aliasId}`, 'sys_id,name,credential,connection_alias', (r) => val(r, 'connection_alias') === aliasId, 50);
+          const conns = await safeQuery(client, 'sys_connection', `connection_alias=${qv(aliasId)}`, 'sys_id,name,credential,connection_alias', (r) => val(r, 'connection_alias') === aliasId, 50);
           const recs: Footprint[] = conns.map((c) => ({ table: 'http_connection', sys_id: val(c, 'sys_id'), name: val(c, 'name'), what: 'HTTP connection' }));
           const credIds = conns.map((c) => val(c, 'credential')).filter(Boolean);
           for (const c of await safeQuery(client, 'discovery_credentials', `sys_idIN${credIds.join(',')}`, 'sys_id,name', (r) => credIds.includes(val(r, 'sys_id')))) {
             recs.push({ table: 'discovery_credentials', sys_id: val(c, 'sys_id'), name: val(c, 'name'), what: 'Credential' });
           }
-          const alias = await safeQuery(client, 'sys_alias', `sys_id=${aliasId}`, 'sys_id,name', (r) => val(r, 'sys_id') === aliasId);
+          const alias = await safeQuery(client, 'sys_alias', `sys_id=${qv(aliasId)}`, 'sys_id,name', (r) => val(r, 'sys_id') === aliasId);
           for (const a of alias) recs.push({ table: 'sys_alias', sys_id: aliasId, name: val(a, 'name'), what: 'Connection alias' });
           const res = await deleteAll(client, recs);
           removed.push(...res.deleted);

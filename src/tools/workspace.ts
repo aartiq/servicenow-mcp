@@ -12,6 +12,8 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 
 export function getWorkspaceToolDefinitions() {
@@ -110,7 +112,7 @@ function refValue(v: any): string {
 
 /** Accept an app config sys_id, or an experience (sys_ux_page_registry) sys_id and use its admin panel app config. */
 async function resolveAppConfig(client: ServiceNowClient, id: string): Promise<string> {
-  const reg = await client.queryRecords({ table: 'sys_ux_page_registry', query: `sys_id=${id}`, limit: 1, fields: 'admin_panel,admin_panel_table' });
+  const reg = await client.queryRecords({ table: 'sys_ux_page_registry', query: `sys_id=${qv(id)}`, limit: 1, fields: 'admin_panel,admin_panel_table' });
   if (reg.count) {
     const r = reg.records[0] as any;
     const panel = refValue(r.admin_panel);
@@ -122,7 +124,7 @@ async function resolveAppConfig(client: ServiceNowClient, id: string): Promise<s
 /** Find (or create) a list category on a workspace; sys_aw_list.category is mandatory. */
 async function ensureListCategory(client: ServiceNowClient, workspace: string, category?: string): Promise<string> {
   if (category && /^[0-9a-f]{32}$/i.test(category)) return category;
-  const q = category ? `workspace=${workspace}^title=${category}` : `workspace=${workspace}^ORDERBYorder`;
+  const q = category ? `workspace=${qv(workspace)}^title=${qv(category)}` : `workspace=${qv(workspace)}^ORDERBYorder`;
   const found = await client.queryRecords({ table: 'sys_aw_list_category', query: q, limit: 1, fields: 'sys_id' });
   if (found.count) return (found.records[0] as any).sys_id;
   const created = await client.createRecord('sys_aw_list_category', { workspace, title: category || 'Lists', order: '100', active: 'true' });
@@ -177,8 +179,8 @@ export async function executeWorkspaceToolCall(
       const id = collection.sys_id;
       const [routes, screens] = id
         ? await Promise.all([
-          client.queryRecords({ table: 'sys_ux_app_route', query: `screen_type=${id}`, limit: 50, fields: 'sys_id,name,route_type,app_config,parent_macroponent' }),
-          client.queryRecords({ table: 'sys_ux_screen', query: `screen_type=${id}`, limit: 50, fields: 'sys_id,name,macroponent,app_config,order,active' }),
+          client.queryRecords({ table: 'sys_ux_app_route', query: `screen_type=${qv(id)}`, limit: 50, fields: 'sys_id,name,route_type,app_config,parent_macroponent' }),
+          client.queryRecords({ table: 'sys_ux_screen', query: `screen_type=${qv(id)}`, limit: 50, fields: 'sys_id,name,macroponent,app_config,order,active' }),
         ])
         : [{ records: [] }, { records: [] }];
       return { ...collection, routes: routes.records, screens: screens.records };
@@ -216,7 +218,7 @@ export async function executeWorkspaceToolCall(
       if (path) routeFields.route_type = path;
       let routesUpdated = 0;
       if (Object.keys(routeFields).length) {
-        const routes = await client.queryRecords({ table: 'sys_ux_app_route', query: `screen_type=${sys_id}`, limit: 50, fields: 'sys_id' });
+        const routes = await client.queryRecords({ table: 'sys_ux_app_route', query: `screen_type=${qv(sys_id)}`, limit: 50, fields: 'sys_id' });
         for (const r of routes.records as any[]) { await client.updateRecord('sys_ux_app_route', r.sys_id, routeFields); routesUpdated++; }
       }
       return { action: 'updated', ...result, routes_updated: routesUpdated };
@@ -226,14 +228,14 @@ export async function executeWorkspaceToolCall(
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const deleted: string[] = [];
       for (const table of ['sys_ux_app_route', 'sys_ux_screen']) {
-        const rows = await client.queryRecords({ table, query: `screen_type=${args.sys_id}`, limit: 100, fields: 'sys_id' });
+        const rows = await client.queryRecords({ table, query: `screen_type=${qv(args.sys_id)}`, limit: 100, fields: 'sys_id' });
         for (const r of rows.records as any[]) { await client.deleteRecord(table, r.sys_id); deleted.push(`${table}:${r.sys_id}`); }
       }
       await client.deleteRecord('sys_ux_screen_type', args.sys_id);
       return { action: 'deleted', sys_id: args.sys_id, also_deleted: deleted };
     }
     case 'list_uib_components': {
-      const resp = await client.queryRecords({ table: 'sys_ux_macroponent', query: args.scope ? `sys_scope=${args.scope}` : undefined, limit: args.limit || 50, fields: 'sys_id,name,label,category,sys_scope,sys_updated_on' });
+      const resp = await client.queryRecords({ table: 'sys_ux_macroponent', query: args.scope ? `sys_scope=${qv(args.scope)}` : undefined, limit: args.limit || 50, fields: 'sys_id,name,label,category,sys_scope,sys_updated_on' });
       return { count: resp.count, components: resp.records };
     }
     case 'create_uib_component': {
@@ -262,7 +264,7 @@ export async function executeWorkspaceToolCall(
     case 'create_uib_data_broker': {
       requireScripting();
       if (!args.name || !args.table) throw new ServiceNowError('name and table are required', 'INVALID_REQUEST');
-      if (!/^[a-z0-9_]+$/i.test(args.table)) throw new ServiceNowError('table must be a table name', 'INVALID_REQUEST');
+      if (!TABLE_NAME_PATTERN.test(String(args.table))) throw new ServiceNowError('table must be a table name', 'INVALID_REQUEST');
       const fieldList = String(args.fields || '').split(',').map((f: string) => f.trim()).filter((f: string) => /^[a-z0-9_.]+$/i.test(f));
       const script = [
         'function transform(input) {',
@@ -293,7 +295,7 @@ export async function executeWorkspaceToolCall(
     case 'get_workspace': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const ws = await client.getRecord('sys_aw_master_config', args.sys_id);
-      const lists = await client.queryRecords({ table: 'sys_aw_list', query: `workspace=${args.sys_id}`, limit: 50, fields: 'sys_id,title,table,condition,columns,category,active,order' });
+      const lists = await client.queryRecords({ table: 'sys_aw_list', query: `workspace=${qv(args.sys_id)}`, limit: 50, fields: 'sys_id,title,table,condition,columns,category,active,order' });
       return { ...ws, lists: lists.records };
     }
     case 'create_workspace': {
@@ -334,7 +336,7 @@ export async function executeWorkspaceToolCall(
       const slug = String(args.path || args.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
       const config = await client.createRecord('sys_ux_app_config', { name: args.name, landing_path: args.landing_page || 'home', active: 'true' });
       try {
-        const parent = await client.queryRecords({ table: 'sys_ux_app', query: `sys_id=${args.app_sys_id}`, limit: 1, fields: 'sys_id' });
+        const parent = await client.queryRecords({ table: 'sys_ux_app', query: `sys_id=${qv(args.app_sys_id)}`, limit: 1, fields: 'sys_id' });
         const registry = await client.createRecord('sys_ux_page_registry', {
           title: args.name,
           path: slug,

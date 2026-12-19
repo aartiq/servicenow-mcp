@@ -16,6 +16,7 @@ import type {
   ServiceMappingSummaryParams,
 } from '../servicenow/types.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { tableHierarchy } from './platform-insights.js';
 import { requireWrite, isWriteEnabled, isCmdbWriteEnabled, isScriptingEnabled, isNowAssistEnabled, isAtfEnabled } from '../utils/permissions.js';
 import { instanceManager } from '../servicenow/instances.js';
@@ -534,7 +535,7 @@ export async function executeCoreToolCall(
       if (!Object.keys(parsed.fields).length) {
         throw new ServiceNowError('Could not find any field changes. Use phrases like "set priority to 2" or "state=6".', 'INVALID_REQUEST');
       }
-      const lookup = /^[0-9a-f]{32}$/i.test(parsed.identifier) ? `sys_id=${parsed.identifier}` : `number=${parsed.identifier}`;
+      const lookup = /^[0-9a-f]{32}$/i.test(parsed.identifier) ? `sys_id=${qv(parsed.identifier)}` : `number=${qv(parsed.identifier)}`;
       const found = await client.queryRecords({ table: args.table, query: lookup, limit: 1 });
       if (!found.count) throw new ServiceNowError(`Record ${parsed.identifier} not found in ${args.table}`, 'NOT_FOUND');
       const target = found.records[0] as Record<string, any>;
@@ -617,7 +618,7 @@ export async function executeCoreToolCall(
         const other = from === 'parent' ? 'child' : 'parent';
         const resp = await client.queryRecords({
           table: 'cmdb_rel_ci',
-          query: `${from}=${ciSysId}`,
+          query: `${from}=${qv(ciSysId, 'ci_sys_id')}`,
           fields: 'sys_id,child,type,parent,parent.name,parent.sys_class_name,child.name,child.sys_class_name,type.name',
           limit: 100,
         });

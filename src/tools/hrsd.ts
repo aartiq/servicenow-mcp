@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getHrsdToolDefinitions() {
@@ -235,7 +236,7 @@ async function withPlugin<T>(plugin: string, fn: () => Promise<T>): Promise<T> {
 /** hr_service is a reference: resolve a sys_id, an exact name, or the first active service matching a keyword. */
 async function resolveHrService(client: ServiceNowClient, value: string | undefined, keyword: string): Promise<string> {
   if (value && /^[0-9a-f]{32}$/i.test(value)) return value;
-  const query = value ? `name=${value}^ORvalue=${value}` : `active=true^nameLIKE${keyword}^ORvalueLIKE${keyword}`;
+  const query = value ? `name=${qv(value)}^ORvalue=${qv(value)}` : `active=true^nameLIKE${qv(keyword)}^ORvalueLIKE${qv(keyword)}`;
   const found = await client.queryRecords({ table: 'sn_hr_core_service', query, limit: 1, fields: 'sys_id' });
   if (!found.count) {
     throw new ServiceNowError(
@@ -265,7 +266,7 @@ export async function executeHrsdToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.number_or_sysid)) {
         return await client.getRecord('sn_hr_core_case', args.number_or_sysid);
       }
-      const resp = await client.queryRecords({ table: 'sn_hr_core_case', query: `number=${args.number_or_sysid}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sn_hr_core_case', query: `number=${qv(args.number_or_sysid)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`HR case not found: ${args.number_or_sysid}`, 'NOT_FOUND');
       return resp.records[0];
     }
@@ -277,9 +278,9 @@ export async function executeHrsdToolCall(
     }
     case 'list_hr_cases': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.subject_person) parts.push(`subject_person.user_name=${args.subject_person}`);
-      if (args.hr_service) parts.push(`hr_service.name=${args.hr_service}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.subject_person) parts.push(`subject_person.user_name=${qv(args.subject_person)}`);
+      if (args.hr_service) parts.push(`hr_service.name=${qv(args.hr_service)}`);
       if (args.query) parts.push(args.query);
       const resp = await client.queryRecords({ table: 'sn_hr_core_case', query: parts.join('^') || '', limit: args.limit ?? 25 });
       return resp;
@@ -295,7 +296,7 @@ export async function executeHrsdToolCall(
       return { ...result, summary: `Closed HR case ${args.sys_id}` };
     }
     case 'list_hr_services': {
-      const q = args.query ? `nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}` : '';
+      const q = args.query ? `nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}` : '';
       const active = args.active !== false ? 'active=true^' : '';
       const resp = await client.queryRecords({ table: 'sn_hr_core_service', query: `${active}${q}`, limit: args.limit ?? 50 });
       return resp;
@@ -305,15 +306,15 @@ export async function executeHrsdToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.sys_id_or_name)) {
         return await client.getRecord('sn_hr_core_service', args.sys_id_or_name);
       }
-      const resp = await client.queryRecords({ table: 'sn_hr_core_service', query: `name=${args.sys_id_or_name}`, limit: 1 });
+      const resp = await client.queryRecords({ table: 'sn_hr_core_service', query: `name=${qv(args.sys_id_or_name)}`, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`HR service not found: ${args.sys_id_or_name}`, 'NOT_FOUND');
       return resp.records[0];
     }
     case 'get_hr_profile': {
       if (!args.user_identifier) throw new ServiceNowError('user_identifier is required', 'INVALID_REQUEST');
       const userQ = /^[0-9a-f]{32}$/i.test(args.user_identifier)
-        ? `user=${args.user_identifier}`
-        : `user.user_name=${args.user_identifier}`;
+        ? `user=${qv(args.user_identifier)}`
+        : `user.user_name=${qv(args.user_identifier)}`;
       const resp = await client.queryRecords({ table: 'sn_hr_core_profile', query: userQ, limit: 1 });
       if (resp.count === 0) throw new ServiceNowError(`HR profile not found for: ${args.user_identifier}`, 'NOT_FOUND');
       return resp.records[0];
@@ -321,7 +322,7 @@ export async function executeHrsdToolCall(
     case 'update_hr_profile': {
       requireWrite();
       if (!args.user_sys_id || !args.fields) throw new ServiceNowError('user_sys_id and fields are required', 'INVALID_REQUEST');
-      const profileResp = await client.queryRecords({ table: 'sn_hr_core_profile', query: `user=${args.user_sys_id}`, limit: 1 });
+      const profileResp = await client.queryRecords({ table: 'sn_hr_core_profile', query: `user=${qv(args.user_sys_id)}`, limit: 1 });
       if (profileResp.count === 0) throw new ServiceNowError(`No HR profile found for user ${args.user_sys_id}`, 'NOT_FOUND');
       const profileSysId = String(profileResp.records[0].sys_id);
       const result = await client.updateRecord('sn_hr_core_profile', profileSysId, args.fields);
@@ -329,7 +330,7 @@ export async function executeHrsdToolCall(
     }
     case 'list_hr_tasks': {
       if (!args.hr_case_sysid) throw new ServiceNowError('hr_case_sysid is required', 'INVALID_REQUEST');
-      const q = `parent=${args.hr_case_sysid}${args.state ? `^state=${args.state}` : ''}`;
+      const q = `parent=${qv(args.hr_case_sysid)}${args.state ? `^state=${qv(args.state)}` : ''}`;
       return await client.queryRecords({ table: 'sn_hr_core_task', query: q, limit: 50 });
     }
     case 'create_hr_task': {
@@ -344,7 +345,7 @@ export async function executeHrsdToolCall(
     }
     case 'get_hr_case_activity': {
       if (!args.hr_case_sysid) throw new ServiceNowError('hr_case_sysid is required', 'INVALID_REQUEST');
-      return await client.queryRecords({ table: 'sys_journal_field', query: `element_id=${args.hr_case_sysid}`, limit: 100 });
+      return await client.queryRecords({ table: 'sys_journal_field', query: `element_id=${qv(args.hr_case_sysid)}`, limit: 100 });
     }
     case 'create_onboarding_case': {
       requireWrite();
@@ -378,8 +379,8 @@ export async function executeHrsdToolCall(
       if (!args.employee_sys_id) throw new ServiceNowError('employee_sys_id is required', 'INVALID_REQUEST');
       // Lifecycle events are HR cases on sn_hr_le_case; the event type lives on the case's
       // HR service -> Lifecycle Event Type (event_type: onboarding, offboarding, transitions, hr_services).
-      let query = `subject_person=${args.employee_sys_id}`;
-      if (args.event_type) query += `^hr_service.le_type.event_type=${args.event_type}^ORhr_service.le_type.titleLIKE${args.event_type}`;
+      let query = `subject_person=${qv(args.employee_sys_id)}`;
+      if (args.event_type) query += `^hr_service.le_type.event_type=${qv(args.event_type)}^ORhr_service.le_type.titleLIKE${qv(args.event_type)}`;
       return await withPlugin('HR Lifecycle Events (com.sn_hr_lifecycle_events)', () => client.queryRecords({
         table: 'sn_hr_le_case',
         query,
@@ -391,7 +392,7 @@ export async function executeHrsdToolCall(
     case 'list_hr_document_templates': {
       const parts: string[] = [];
       if (args.active !== false) parts.push('active=true');
-      if (args.category) parts.push(`category.nameLIKE${args.category}`);
+      if (args.category) parts.push(`category.nameLIKE${qv(args.category)}`);
       return await withPlugin('Document Templates (com.snc.document_templates)', () => client.queryRecords({
         table: 'sn_doc_template',
         query: parts.join('^') || '',

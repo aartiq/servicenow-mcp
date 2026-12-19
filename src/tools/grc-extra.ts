@@ -9,6 +9,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getGrcExtraToolDefinitions() {
@@ -81,9 +82,9 @@ export async function executeGrcExtraToolCall(
   switch (name) {
     case 'list_grc_issues': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.owner) parts.push(`assigned_to=${args.owner}`);
-      if (args.query) parts.push(`short_descriptionCONTAINS${args.query}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.owner) parts.push(`assigned_to=${qv(args.owner)}`);
+      if (args.query) parts.push(`short_descriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sn_grc_issue', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     case 'create_grc_issue': {
@@ -121,7 +122,7 @@ export async function executeGrcExtraToolCall(
         );
       }
       if (!indicator) {
-        const found = await client.queryRecords({ table: 'sn_grc_indicator', query: `item=${args.control}^type=manual`, limit: 1, fields: 'sys_id' });
+        const found = await client.queryRecords({ table: 'sn_grc_indicator', query: `item=${qv(args.control)}^type=manual`, limit: 1, fields: 'sys_id' });
         if (found.count > 0) indicator = String((found.records[0] as any).sys_id);
         else {
           const created = await client.createRecord('sn_grc_indicator', {

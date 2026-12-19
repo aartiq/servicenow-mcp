@@ -8,6 +8,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getSurveyToolDefinitions() {
@@ -105,8 +106,8 @@ export async function executeSurveyToolCall(
     }
     case 'get_survey_results': {
       let query = '';
-      if (args.instance) query = `instance=${args.instance}`;
-      else if (args.metric_type) query = `instance.metric_type=${args.metric_type}`;
+      if (args.instance) query = `instance=${qv(args.instance)}`;
+      else if (args.metric_type) query = `instance.metric_type=${qv(args.metric_type)}`;
       else throw new ServiceNowError('instance or metric_type is required', 'INVALID_REQUEST');
       return await client.queryRecords({
         table: 'asmt_assessment_instance_question',
@@ -117,9 +118,9 @@ export async function executeSurveyToolCall(
     }
     case 'list_assessments': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.user) parts.push(`user=${args.user}`);
-      if (args.metric_type) parts.push(`metric_type=${args.metric_type}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.user) parts.push(`user=${qv(args.user)}`);
+      if (args.metric_type) parts.push(`metric_type=${qv(args.metric_type)}`);
       return await client.queryRecords({ table: 'asmt_assessment_instance', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     default:

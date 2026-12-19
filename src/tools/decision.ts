@@ -10,6 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 export function getDecisionToolDefinitions() {
@@ -114,7 +115,7 @@ export async function executeDecisionToolCall(
     case 'list_decision_tables': {
       const parts: string[] = [];
       if (args.active !== undefined) parts.push(`active=${args.active ? 'true' : 'false'}`);
-      if (args.query) parts.push(`nameCONTAINS${args.query}^ORdescriptionCONTAINS${args.query}`);
+      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sys_decision', query: parts.join('^'), limit: args.limit ?? 50 });
     }
     case 'get_decision_table': {
@@ -123,25 +124,25 @@ export async function executeDecisionToolCall(
       if (/^[0-9a-f]{32}$/i.test(args.name_or_sysid)) {
         decision = await client.getRecord('sys_decision', args.name_or_sysid);
       } else {
-        const resp = await client.queryRecords({ table: 'sys_decision', query: `nameCONTAINS${args.name_or_sysid}`, limit: 1 });
+        const resp = await client.queryRecords({ table: 'sys_decision', query: `nameCONTAINS${qv(args.name_or_sysid)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Decision table not found: ${args.name_or_sysid}`, 'NOT_FOUND');
         decision = resp.records[0];
       }
       const sysId = (decision as any).sys_id;
-      const inputs = await client.queryRecords({ table: 'sys_decision_input', query: `model=${sysId}`, limit: 100 }).catch(() => ({ records: [] }));
-      const answers = await client.queryRecords({ table: 'sys_decision_question', query: `decision_table=${sysId}`, limit: 100, orderBy: 'order' }).catch(() => ({ records: [] }));
+      const inputs = await client.queryRecords({ table: 'sys_decision_input', query: `model=${qv(sysId)}`, limit: 100 }).catch(() => ({ records: [] }));
+      const answers = await client.queryRecords({ table: 'sys_decision_question', query: `decision_table=${qv(sysId)}`, limit: 100, orderBy: 'order' }).catch(() => ({ records: [] }));
       return { decision, inputs: (inputs as any).records, answers: (answers as any).records };
     }
     case 'list_decision_inputs': {
       if (!args.decision_sys_id) throw new ServiceNowError('decision_sys_id is required', 'INVALID_REQUEST');
-      return await client.queryRecords({ table: 'sys_decision_input', query: `model=${args.decision_sys_id}`, limit: 100 });
+      return await client.queryRecords({ table: 'sys_decision_input', query: `model=${qv(args.decision_sys_id)}`, limit: 100 });
     }
     case 'list_decision_answers': {
       if (!args.decision_sys_id) throw new ServiceNowError('decision_sys_id is required', 'INVALID_REQUEST');
       // Each decision table row (sys_decision_question) holds its conditions and the answer it returns.
       return await client.queryRecords({
         table: 'sys_decision_question',
-        query: `decision_table=${args.decision_sys_id}`,
+        query: `decision_table=${qv(args.decision_sys_id)}`,
         limit: args.limit ?? 100,
         orderBy: 'order',
         fields: 'sys_id,label,order,answer,default_answer,condition,active,decision_table',

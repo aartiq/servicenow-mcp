@@ -19,6 +19,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -258,7 +259,7 @@ export async function getAiModelProviders(client: ServiceNowClient, args: Record
   const providerFilter = args.provider ? safe(args.provider, 'provider').toLowerCase() : '';
   const base = ['default=true', 'active=true'];
   if (args.agents_only) base.push('capability.sys_scope.scope=sn_aia');
-  if (skillFilter) base.push(`capability.nameLIKE${skillFilter}`);
+  if (skillFilter) base.push(`capability.nameLIKE${qv(skillFilter)}`);
   base.push('ORDERBYcapability.name');
 
   const [providers, routing, selection, prefs, audit, avail, versions, sysMap, guardian, defs, props, agents] = await Promise.all([
@@ -617,7 +618,7 @@ export async function executeAiPlatformToolCall(client: ServiceNowClient, name: 
       const parts = [`sys_created_on>=javascript:gs.daysAgoStart(${days})`];
       if (args.direction) {
         if (!['inbound', 'outbound'].includes(String(args.direction))) throw new ServiceNowError('direction must be inbound or outbound', 'INVALID_REQUEST');
-        parts.push(`direction=${args.direction}`);
+        parts.push(`direction=${qv(args.direction)}`);
       }
       const fields = `sys_id,direction,protocol,method,type,mode,state,associated_table,associated_record,context_id,task_id,sys_created_on${args.include_payload ? ',payload' : ''}`;
       let runs;

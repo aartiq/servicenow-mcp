@@ -12,6 +12,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 const val = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
@@ -80,7 +81,7 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
   const today = new Date().toISOString().slice(0, 10);
 
   // Remediation tasks matched by name can add CVEs we were not given.
-  const tasksByName = name ? await soft(c, { table: 'sn_vul_vulnerability', query: `short_descriptionLIKE${name}^ORdescriptionLIKE${name}`, fields: 'sys_id,number', limit: 20 }) : { records: [] as any[] };
+  const tasksByName = name ? await soft(c, { table: 'sn_vul_vulnerability', query: `short_descriptionLIKE${qv(name)}^ORdescriptionLIKE${qv(name)}`, fields: 'sys_id,number', limit: 20 }) : { records: [] as any[] };
   let itemQuery = cves.length ? `vulnerability.idIN${cves.join(',')}` : '';
   if (!itemQuery && tasksByName.records.length) {
     const links = await soft(c, { table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerabilityIN${tasksByName.records.map((t: any) => val(t.sys_id)).join(',')}`, fields: 'sn_vul_vulnerable_item', limit: 2000 });
@@ -94,7 +95,7 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
   const itemIds = items.records.map((i: any) => String(val(i.sys_id)));
   const ciIds = [...new Set(items.records.map((i: any) => String(val(i.cmdb_ci) ?? '')).filter(Boolean))];
 
-  const sirQuery = [...allCves, ...(name ? [name] : [])].map((t) => `short_descriptionLIKE${t}^ORdescriptionLIKE${t}`).join('^OR');
+  const sirQuery = [...allCves, ...(name ? [name] : [])].map((t) => `short_descriptionLIKE${qv(t)}^ORdescriptionLIKE${qv(t)}`).join('^OR');
   const [library, groupLinks, approvals, sirs, services] = await Promise.all([
     allCves.length ? soft(c, { table: 'sn_vul_entry', query: `idIN${allCves.join(',')}`, fields: 'sys_id,id,summary,cisa_exists,due_date,epss_score,epss_percentile,risk_score,v3_base_score,v4_base_score,sys_class_name', limit: 50 }) : Promise.resolve({ records: [] as any[] }),
     itemIds.length ? soft(c, { table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerable_itemIN${itemIds.join(',')}`, fields: 'sn_vul_vulnerability,sn_vul_vulnerable_item', limit: 4000 }) : Promise.resolve({ records: [] as any[] }),

@@ -11,18 +11,19 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 async function resolveUser(client: ServiceNowClient, user: string): Promise<string> {
   if (/^[0-9a-f]{32}$/i.test(user)) return user;
-  const resp = await client.queryRecords({ table: 'sys_user', query: `user_name=${user}^ORemail=${user}`, limit: 1 });
+  const resp = await client.queryRecords({ table: 'sys_user', query: `user_name=${qv(user)}^ORemail=${qv(user)}`, limit: 1 });
   if (resp.count === 0) throw new ServiceNowError(`User not found: ${user}`, 'NOT_FOUND');
   return (resp.records[0] as any).sys_id;
 }
 
 async function resolveRole(client: ServiceNowClient, role: string): Promise<string> {
   if (/^[0-9a-f]{32}$/i.test(role)) return role;
-  const resp = await client.queryRecords({ table: 'sys_user_role', query: `name=${role}`, limit: 1 });
+  const resp = await client.queryRecords({ table: 'sys_user_role', query: `name=${qv(role)}`, limit: 1 });
   if (resp.count === 0) throw new ServiceNowError(`Role not found: ${role}`, 'NOT_FOUND');
   return (resp.records[0] as any).sys_id;
 }
@@ -140,7 +141,7 @@ export async function executeAccessAdminToolCall(
       const userId = await resolveUser(client, args.user);
       return await client.queryRecords({
         table: 'sys_user_has_role',
-        query: `user=${userId}`,
+        query: `user=${qv(userId)}`,
         fields: 'role,role.name,inherited,granted_by,state',
         limit: 200,
       });
@@ -149,7 +150,7 @@ export async function executeAccessAdminToolCall(
       requireWrite();
       const userId = await resolveUser(client, args.user);
       const roleId = await resolveRole(client, args.role);
-      const existing = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${userId}^role=${roleId}`, limit: 1 });
+      const existing = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${qv(userId)}^role=${qv(roleId)}`, limit: 1 });
       if (existing.count > 0) return { already_granted: true, summary: `User already has role ${args.role}` };
       const result = await client.createRecord('sys_user_has_role', { user: userId, role: roleId });
       return { ...result, summary: `Granted role ${args.role} to ${args.user}` };
@@ -158,7 +159,7 @@ export async function executeAccessAdminToolCall(
       requireWrite();
       const userId = await resolveUser(client, args.user);
       const roleId = await resolveRole(client, args.role);
-      const existing = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${userId}^role=${roleId}^inherited=false`, limit: 1 });
+      const existing = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${qv(userId)}^role=${qv(roleId)}^inherited=false`, limit: 1 });
       if (existing.count === 0) throw new ServiceNowError(`No directly-granted role ${args.role} on ${args.user} to revoke`, 'NOT_FOUND');
       await client.deleteRecord('sys_user_has_role', (existing.records[0] as any).sys_id);
       return { success: true, summary: `Revoked role ${args.role} from ${args.user}` };
@@ -195,13 +196,13 @@ export async function executeAccessAdminToolCall(
     case 'list_group_members': {
       let groupId = args.group;
       if (!/^[0-9a-f]{32}$/i.test(groupId)) {
-        const g = await client.queryRecords({ table: 'sys_user_group', query: `name=${args.group}`, limit: 1 });
+        const g = await client.queryRecords({ table: 'sys_user_group', query: `name=${qv(args.group)}`, limit: 1 });
         if (g.count === 0) throw new ServiceNowError(`Group not found: ${args.group}`, 'NOT_FOUND');
         groupId = (g.records[0] as any).sys_id;
       }
       return await client.queryRecords({
         table: 'sys_user_grmember',
-        query: `group=${groupId}`,
+        query: `group=${qv(groupId)}`,
         fields: 'user,user.name,user.user_name,user.email,user.active',
         limit: args.limit ?? 100,
       });
@@ -209,8 +210,8 @@ export async function executeAccessAdminToolCall(
     case 'get_user_entitlements': {
       const userId = await resolveUser(client, args.user);
       const user = await client.getRecord('sys_user', userId);
-      const roles = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${userId}`, fields: 'role.name,inherited', limit: 200 }).catch(() => ({ records: [] }));
-      const groups = await client.queryRecords({ table: 'sys_user_grmember', query: `user=${userId}`, fields: 'group.name', limit: 200 }).catch(() => ({ records: [] }));
+      const roles = await client.queryRecords({ table: 'sys_user_has_role', query: `user=${qv(userId)}`, fields: 'role.name,inherited', limit: 200 }).catch(() => ({ records: [] }));
+      const groups = await client.queryRecords({ table: 'sys_user_grmember', query: `user=${qv(userId)}`, fields: 'group.name', limit: 200 }).catch(() => ({ records: [] }));
       return {
         user: { sys_id: userId, name: (user as any).name, user_name: (user as any).user_name, active: (user as any).active },
         roles: (roles as any).records,

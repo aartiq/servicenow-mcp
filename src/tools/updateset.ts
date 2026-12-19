@@ -14,6 +14,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
 
 // The caller's current update set is a per-USER preference (sys_user_preference name=sys_update_set),
@@ -168,7 +169,7 @@ export async function executeUpdateSetToolCall(
 
     case 'list_update_sets': {
       let query = '';
-      if (args.state) query = `state=${args.state}`;
+      if (args.state) query = `state=${qv(args.state)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({
         table: 'sys_update_set',
@@ -213,7 +214,7 @@ export async function executeUpdateSetToolCall(
       // List all update XML records for this update set
       const resp = await client.queryRecords({
         table: 'sys_update_xml',
-        query: `update_set=${args.sys_id}`,
+        query: `update_set=${qv(args.sys_id)}`,
         limit: args.limit || 100,
         fields: 'sys_id,name,type,action,payload,sys_updated_on',
       });
@@ -237,7 +238,7 @@ export async function executeUpdateSetToolCall(
       const updateSet = await client.getRecord('sys_update_set', args.sys_id);
       const xmlRecords = await client.queryRecords({
         table: 'sys_update_xml',
-        query: `update_set=${args.sys_id}`,
+        query: `update_set=${qv(args.sys_id)}`,
         limit: 500,
         fields: 'sys_id,name,type,action,payload',
       });

@@ -11,6 +11,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
 const QUOTE_TABLES = ['sn_quote_mgmt_core_quote', 'sn_sales_quote', 'quote'];
@@ -131,15 +132,15 @@ export async function executeApprovalsExtraToolCall(
         throw new ServiceNowError('Quote not found by sys_id in known quote tables', 'NOT_FOUND');
       }
       if (!args.number) throw new ServiceNowError('number or sys_id is required', 'INVALID_REQUEST');
-      const hit = await findQuote(client, `number=${args.number}`, tables);
+      const hit = await findQuote(client, `number=${qv(args.number)}`, tables);
       if (!hit) throw new ServiceNowError(`Quote ${args.number} not found (CPQ/Sales quote tables may not be installed)`, 'NOT_FOUND');
       return { table: hit.table, quote: hit.record };
     }
     case 'list_quotes': {
       const tables = args.table ? [args.table] : QUOTE_TABLES;
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${args.state}`);
-      if (args.account) parts.push(`account=${args.account}`);
+      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.account) parts.push(`account=${qv(args.account)}`);
       for (const t of tables) {
         try {
           const r = await client.queryRecords({ table: t, query: parts.join('^'), limit: args.limit ?? 25 });
@@ -152,7 +153,7 @@ export async function executeApprovalsExtraToolCall(
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
       return await client.queryRecords({
         table: 'sysapproval_approver',
-        query: `sysapproval=${args.record}^ORDERBYorder`,
+        query: `sysapproval=${qv(args.record)}^ORDERBYorder`,
         fields: 'approver,approver.name,state,order,comments,sys_created_on,sys_updated_on,group',
         limit: args.limit ?? 100,
       });
@@ -161,7 +162,7 @@ export async function executeApprovalsExtraToolCall(
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
       const existing = await client.queryRecords({
         table: 'sysapproval_approver',
-        query: `sysapproval=${args.record}^ORDERBYorder`,
+        query: `sysapproval=${qv(args.record)}^ORDERBYorder`,
         fields: 'approver,approver.name,state,order,group,group.name',
         limit: 100,
       });
@@ -169,7 +170,7 @@ export async function executeApprovalsExtraToolCall(
       if (args.table) {
         rules = await client.queryRecords({
           table: 'sysrule_assignment',
-          query: `table=${args.table}`,
+          query: `table=${qv(args.table)}`,
           fields: 'name,order,active',
           limit: 20,
         }).catch(() => ({ records: [], count: 0 }));
@@ -203,7 +204,7 @@ export async function executeApprovalsExtraToolCall(
     case 'recall_approval_request': {
       requireWrite();
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
-      const pending = await client.queryRecords({ table: 'sysapproval_approver', query: `sysapproval=${args.record}^stateINrequested,not requested`, fields: 'sys_id', limit: 100 });
+      const pending = await client.queryRecords({ table: 'sysapproval_approver', query: `sysapproval=${qv(args.record)}^stateINrequested,not requested`, fields: 'sys_id', limit: 100 });
       let cancelled = 0;
       for (const r of pending.records as any[]) {
         await client.updateRecord('sysapproval_approver', r.sys_id, { state: 'cancelled' }).then(() => cancelled++).catch(() => {});

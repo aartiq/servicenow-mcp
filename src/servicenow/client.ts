@@ -18,6 +18,7 @@ import { gateOutgoing } from '../utils/write-gate.js';
 import { getToolCall, withInternalWrites } from '../utils/call-context.js';
 import { requireScripting } from '../utils/permissions.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { qv } from '../utils/query.js';
 import { assertPublicHttpsUrl, safeFetch } from '../utils/safe-fetch.js';
 
 /**
@@ -208,6 +209,16 @@ export function validateQuery(query: string): string {
     throw new ServiceNowError('Query string exceeds maximum length of 4096 characters.', 'VALIDATION_ERROR');
   }
   return query;
+}
+
+/** Row cap for the list helpers that used to send no limit at all. */
+const LIST_LIMIT = 1000;
+/** Rows sampled per class by the CMDB health dashboard. */
+const HEALTH_SAMPLE = 1000;
+function limitNote(returned: number): { truncated?: true; note?: string } {
+  return returned >= LIST_LIMIT
+    ? { truncated: true, note: `Showing the first ${LIST_LIMIT} rows. More may exist: use query_records with limit and offset to page.` }
+    : {};
 }
 
 /** Journal fields always read back empty after a write, so they can't be verified from the response. */
@@ -801,6 +812,8 @@ export class ServiceNowClient {
     }
 
     if (params.orderBy) {
+      // The sort field is appended to the encoded query, so it must be a field name and nothing else.
+      validateFieldPath(params.orderBy.replace(/^-/, ''), 'orderBy');
       // Handle descending sort (prefix with "-")
       if (params.orderBy.startsWith('-')) {
         const field = params.orderBy.substring(1);
@@ -864,7 +877,7 @@ export class ServiceNowClient {
     const s = String(scope || '').trim();
     if (!s || s.toLowerCase() === 'global') return 'global';
     if (/^[0-9a-f]{32}$/i.test(s)) return s;
-    const resp = await this.queryRecords({ table: 'sys_scope', query: `scope=${s}^ORname=${s}`, limit: 1, fields: 'sys_id,scope,name' });
+    const resp = await this.queryRecords({ table: 'sys_scope', query: `scope=${qv(s, 'scope')}^ORname=${qv(s, 'scope')}`, limit: 1, fields: 'sys_id,scope,name' });
     const rec = resp.records && resp.records[0];
     if (rec && (rec as any).sys_id) return String((rec as any).sys_id);
     throw new ServiceNowError(`Scope not found: "${scope}". Pass "global", a scope name (e.g. x_myco_app), or a sys_scope sys_id.`, 'INVALID_REQUEST');
@@ -909,6 +922,8 @@ export class ServiceNowClient {
    * Get table schema/structure
    */
   async getTableSchema(tableName: string): Promise<any> {
+    // The name goes into the URL path, so anything but a plain table name could reach another API.
+    validateTableName(tableName);
     await this.authenticate();
 
     const url = `${this.baseUrl}/api/now/table/${tableName}?sysparm_exclude_reference_link=true&sysparm_limit=1`;
@@ -1063,13 +1078,14 @@ export class ServiceNowClient {
    * Search CMDB configuration items
    */
   async searchCmdbCi(query?: string, limit: number = 10): Promise<QueryRecordsResponse> {
+    if (query) validateQuery(query);
     await this.authenticate();
 
     const queryParams = new URLSearchParams();
     if (query) {
       queryParams.set('sysparm_query', query);
     }
-    queryParams.set('sysparm_limit', Math.min(limit, 100).toString());
+    queryParams.set('sysparm_limit', Math.min(Number(limit) > 0 ? Number(limit) : 10, 100).toString());
 
     const url = `${this.baseUrl}/api/now/table/cmdb_ci?${queryParams.toString()}`;
 
@@ -1104,10 +1120,11 @@ export class ServiceNowClient {
    * List relationships for a CI
    */
   async listRelationships(ciSysId: string): Promise<any> {
+    validateSysId(ciSysId);
     await this.authenticate();
 
-    const query = `parent=${ciSysId}^ORchild=${ciSysId}`;
-    const url = `${this.baseUrl}/api/now/table/cmdb_rel_ci?sysparm_query=${query}`;
+    const params = new URLSearchParams({ sysparm_query: `parent=${ciSysId}^ORchild=${ciSysId}`, sysparm_limit: String(LIST_LIMIT) });
+    const url = `${this.baseUrl}/api/now/table/cmdb_rel_ci?${params.toString()}`;
 
     logger.info(`Listing relationships for CI: ${ciSysId}`);
 
@@ -1117,6 +1134,7 @@ export class ServiceNowClient {
       return {
         count: response.result.length,
         relationships: response.result,
+        ...limitNote(response.result.length),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1135,8 +1153,9 @@ export class ServiceNowClient {
   async listDiscoverySchedules(activeOnly: boolean = false): Promise<any> {
     await this.authenticate();
 
-    const query = activeOnly ? 'active=true' : '';
-    const url = `${this.baseUrl}/api/now/table/discovery_schedule${query ? '?sysparm_query=' + query : ''}`;
+    const params = new URLSearchParams({ sysparm_limit: String(LIST_LIMIT) });
+    if (activeOnly) params.set('sysparm_query', 'active=true');
+    const url = `${this.baseUrl}/api/now/table/discovery_schedule?${params.toString()}`;
 
     logger.info('Listing discovery schedules');
 
@@ -1146,6 +1165,7 @@ export class ServiceNowClient {
       return {
         count: response.result.length,
         schedules: response.result,
+        ...limitNote(response.result.length),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1164,8 +1184,9 @@ export class ServiceNowClient {
   async listMidServers(activeOnly: boolean = false): Promise<any> {
     await this.authenticate();
 
-    const query = activeOnly ? 'status=Up' : '';
-    const url = `${this.baseUrl}/api/now/table/ecc_agent${query ? '?sysparm_query=' + query : ''}`;
+    const params = new URLSearchParams({ sysparm_limit: String(LIST_LIMIT) });
+    if (activeOnly) params.set('sysparm_query', 'status=Up');
+    const url = `${this.baseUrl}/api/now/table/ecc_agent?${params.toString()}`;
 
     logger.info('Listing MID servers');
 
@@ -1175,6 +1196,7 @@ export class ServiceNowClient {
       return {
         count: response.result.length,
         mid_servers: response.result,
+        ...limitNote(response.result.length),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1191,13 +1213,14 @@ export class ServiceNowClient {
    * List active events
    */
   async listActiveEvents(query?: string, limit: number = 10): Promise<QueryRecordsResponse> {
+    if (query) validateQuery(query);
     await this.authenticate();
 
     const queryParams = new URLSearchParams();
     if (query) {
       queryParams.set('sysparm_query', query);
     }
-    queryParams.set('sysparm_limit', limit.toString());
+    queryParams.set('sysparm_limit', Math.min(Number(limit) > 0 ? Number(limit) : 10, 1000).toString());
 
     const url = `${this.baseUrl}/api/now/table/em_event?${queryParams.toString()}`;
 
@@ -1231,7 +1254,7 @@ export class ServiceNowClient {
 
     try {
       // Get server metrics
-      const serversUrl = `${this.baseUrl}/api/now/table/cmdb_ci_server?sysparm_fields=sys_id,ip_address,os,serial_number`;
+      const serversUrl = `${this.baseUrl}/api/now/table/cmdb_ci_server?sysparm_fields=sys_id,ip_address,os,serial_number&sysparm_limit=${HEALTH_SAMPLE}`;
       const serversResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(serversUrl);
 
       const servers = serversResponse.result;
@@ -1240,7 +1263,7 @@ export class ServiceNowClient {
       const serversWithSerial = servers.filter(s => s.serial_number).length;
 
       // Get network device metrics
-      const networkUrl = `${this.baseUrl}/api/now/table/cmdb_ci_network_adapter?sysparm_fields=sys_id,ip_address,mac_address&sysparm_limit=100`;
+      const networkUrl = `${this.baseUrl}/api/now/table/cmdb_ci_network_adapter?sysparm_fields=sys_id,ip_address,mac_address&sysparm_limit=${HEALTH_SAMPLE}`;
       const networkResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(networkUrl);
 
       const network = networkResponse.result;
@@ -1263,6 +1286,11 @@ export class ServiceNowClient {
           ip_completeness: network.length > 0 ? ((networkWithIp / network.length) * 100).toFixed(2) : '0',
           mac_completeness: network.length > 0 ? ((networkWithMac / network.length) * 100).toFixed(2) : '0',
         },
+        // Completeness is measured on at most HEALTH_SAMPLE rows per class. When a class has more,
+        // "total" is the sample size, not the class size: say so instead of passing it off as a total.
+        ...(servers.length >= HEALTH_SAMPLE || network.length >= HEALTH_SAMPLE
+          ? { sampled: true, note: `Figures are based on the first ${HEALTH_SAMPLE} rows of each class, not the whole class. Use get_table_record_count for true totals.` }
+          : {}),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1279,6 +1307,7 @@ export class ServiceNowClient {
    * Get service mapping summary
    */
   async serviceMappingSummary(serviceSysId: string): Promise<any> {
+    validateSysId(serviceSysId);
     await this.authenticate();
 
     logger.info(`Getting service mapping summary for: ${serviceSysId}`);
@@ -1289,13 +1318,15 @@ export class ServiceNowClient {
       const serviceResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord>>(serviceUrl);
 
       // Get related CIs
-      const relatedUrl = `${this.baseUrl}/api/now/table/cmdb_rel_ci?sysparm_query=parent=${serviceSysId}^ORchild=${serviceSysId}`;
+      const relatedParams = new URLSearchParams({ sysparm_query: `parent=${serviceSysId}^ORchild=${serviceSysId}`, sysparm_limit: String(LIST_LIMIT) });
+      const relatedUrl = `${this.baseUrl}/api/now/table/cmdb_rel_ci?${relatedParams.toString()}`;
       const relatedResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(relatedUrl);
 
       return {
         service: serviceResponse.result,
         related_cis_count: relatedResponse.result.length,
         related_cis: relatedResponse.result,
+        ...limitNote(relatedResponse.result.length),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1522,6 +1553,7 @@ export class ServiceNowClient {
    * so callers cannot tell which fields are required before ordering.
    */
   async getServiceCatalogItem(sysId: string): Promise<any> {
+    validateSysId(sysId);
     await this.authenticate();
     const url = `${this.baseUrl}/api/sn_sc/servicecatalog/items/${sysId}`;
     const response = await this.request<any>(url, { method: 'GET' });
@@ -1551,6 +1583,12 @@ export class ServiceNowClient {
     table: string,
     opts: { groupBy?: string; query?: string; count?: boolean; avgFields?: string[]; sumFields?: string[]; minFields?: string[]; maxFields?: string[]; displayValue?: boolean },
   ): Promise<any[]> {
+    validateTableName(table);
+    if (opts.query) validateQuery(opts.query);
+    // Field lists go into their own URL parameters, but a stray "^" or "&" has no business there.
+    for (const list of [opts.groupBy ? opts.groupBy.split(',') : [], opts.avgFields, opts.sumFields, opts.minFields, opts.maxFields]) {
+      for (const f of list ?? []) validateFieldPath(String(f).trim(), 'field');
+    }
     await this.authenticate();
     const params = new URLSearchParams();
     if (opts.groupBy) params.set('sysparm_group_by', opts.groupBy);
@@ -1573,6 +1611,9 @@ export class ServiceNowClient {
    * Run aggregate/stats query on a table (ServiceNow Reporting API)
    */
   async runAggregateQuery(table: string, groupBy: string, _aggregate: string = 'COUNT', query?: string): Promise<any> {
+    validateTableName(table);
+    if (query) validateQuery(query);
+    for (const f of String(groupBy ?? '').split(',')) validateFieldPath(f.trim(), 'group_by');
     await this.authenticate();
     const params = new URLSearchParams();
     params.set('sysparm_group_by', groupBy);
@@ -1720,6 +1761,8 @@ export class ServiceNowClient {
     contentType: string,
     binary: Buffer
   ): Promise<any> {
+    validateTableName(table);
+    validateSysId(recordSysId);
     await this.authenticate();
 
     const url = `${this.baseUrl}/api/now/attachment/file?table_name=${encodeURIComponent(table)}&table_sys_id=${encodeURIComponent(recordSysId)}&file_name=${encodeURIComponent(fileName)}`;
