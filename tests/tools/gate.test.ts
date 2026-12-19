@@ -141,6 +141,57 @@ describe('C1: per-instance permission flags', () => {
     expect(entry).toMatchObject({ instance: 'prod', instance_host: 'prod-mock.service-now.com', tool: 'delete_record', via: 'run_tool', result: 'refused' });
   });
 
+  it('the environment flags speak for the instance SERVICENOW_INSTANCE_URL names, and only for that one', async () => {
+    const savedUrl = process.env.SERVICENOW_INSTANCE_URL;
+    try {
+      // A client config written for prod, with writes switched on by hand: that is an explicit choice for prod.
+      process.env.SERVICENOW_INSTANCE_URL = 'https://prod-mock.service-now.com/';
+      process.env.WRITE_ENABLED = 'true';
+      await executeTool(instanceManager.getClient('prod'), 'update_record', { table: 'incident', sys_id: SID, fields: { state: '2' } });
+      expect(writesTo('prod-mock.service-now.com')).toHaveLength(1);
+
+      // The same environment, written for dev, says nothing about prod: prod keeps its own setting.
+      sent = [];
+      process.env.SERVICENOW_INSTANCE_URL = 'https://dev-mock.service-now.com';
+      expect(await code(executeTool(instanceManager.getClient('prod'), 'update_record', { table: 'incident', sys_id: SID, fields: { state: '2' } }))).toBe('WRITE_NOT_ENABLED');
+      expect(writes()).toHaveLength(0);
+
+      // A flag the environment does not set at all leaves the stored one in charge, also for that instance.
+      delete process.env.WRITE_ENABLED;
+      process.env.SERVICENOW_INSTANCE_URL = 'https://prod-mock.service-now.com';
+      expect(await code(executeTool(instanceManager.getClient('prod'), 'update_record', { table: 'incident', sys_id: SID, fields: { state: '2' } }))).toBe('WRITE_NOT_ENABLED');
+    } finally {
+      if (savedUrl === undefined) delete process.env.SERVICENOW_INSTANCE_URL; else process.env.SERVICENOW_INSTANCE_URL = savedUrl;
+    }
+  });
+
+  it('a setup-format store named by SN_INSTANCES_CONFIG is loaded like the setup store, flags included', async () => {
+    // This is what the web dashboard does: it points SN_INSTANCES_CONFIG at ~/.config/nowaikit/instances.json.
+    const file = join(dir, 'wizard.json');
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      defaultInstance: 'Sandbox',
+      instances: {
+        Sandbox: { name: 'Sandbox', instanceUrl: 'https://sandbox-mock.service-now.com', authMethod: 'basic', username: 'u', password: 'p', writeEnabled: true, scriptingEnabled: false, environment: 'pdi' },
+        Live: { name: 'Live', instanceUrl: 'https://live-mock.service-now.com', authMethod: 'basic', username: 'u', password: 'p', writeEnabled: false },
+      },
+    }));
+    process.env.SN_INSTANCES_CONFIG = file;
+    instanceManager.reload();
+    expect(instanceManager.listNames()).toEqual(['Sandbox', 'Live']);
+    expect(instanceManager.getCurrentName()).toBe('Sandbox');
+    expect(instanceManager.info('live')).toMatchObject({ name: 'Live', host: 'live-mock.service-now.com', flags: { write: false } });
+    expect(instanceManager.info()).toMatchObject({ flags: { write: true, scripting: false }, environment: 'pdi' });
+
+    await executeTool(instanceManager.getClient(), 'create_record', { table: 'incident', fields: { short_description: 'x' } });
+    expect(writesTo('sandbox-mock.service-now.com')).toHaveLength(1);
+    expect(await code(executeTool(instanceManager.getClient(), 'execute_script', { script: 'gs.info(1)' }))).toBe('SCRIPTING_NOT_ENABLED');
+    const err: any = await executeTool(instanceManager.getClient('Live'), 'create_record', { table: 'incident', fields: { short_description: 'x' } }).catch((e) => e);
+    expect(err.code).toBe('WRITE_NOT_ENABLED');
+    expect(err.message).toMatch(/Instance "Live" has "writeEnabled": false/);
+    expect(writesTo('live-mock.service-now.com')).toHaveLength(0);
+  });
+
   it('instance names are matched case-insensitively', () => {
     expect(instanceManager.getClient('uat').instanceUrl).toBe('https://uat-mock.service-now.com');
     instanceManager.switch('Uat');

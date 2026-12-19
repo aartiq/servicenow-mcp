@@ -171,13 +171,21 @@ export class InstanceManager {
         process.stderr.write(`[nowaikit] ${this.configError}\n`);
         return;
       }
-      const defaultName: string = raw.default_instance || raw.default || raw.defaultInstance || 'default';
+      // The file may be the store `nowaikit setup` writes (camelCase keys, stored OAuth sessions). The
+      // web dashboard points SN_INSTANCES_CONFIG at exactly that file. Load it the way that store is
+      // always loaded, so nothing depends on which variable named it.
+      const entries = Object.values(raw.instances) as Array<Record<string, unknown>>;
+      if (raw.defaultInstance !== undefined || entries.some((e) => e && e['instanceUrl'] !== undefined && e['instance_url'] === undefined && e['url'] === undefined)) {
+        this.loadWizardStore(raw);
+        return;
+      }
+      const defaultName: string = raw.default_instance || raw.default || 'default';
       for (const [name, cfg] of Object.entries(raw.instances)) {
         const c = cfg as any;
         try {
           this.register(name, this.buildConfig(
-            c.instance_url || c.url || c.instanceUrl,
-            c.auth_method || c.auth || c.authMethod || 'basic',
+            c.instance_url || c.url,
+            c.auth_method || c.auth || 'basic',
             c
           ), c.group || 'Default', c.environment || '', flagsFromConfig(c));
         } catch (err) {
@@ -196,66 +204,11 @@ export class InstanceManager {
     if (existsSync(wizardConfigPath)) {
       try {
         const raw = JSON.parse(readFileSync(wizardConfigPath, 'utf8'));
-        const defaultName: string = raw.defaultInstance || 'default';
-        for (const [name, cfg] of Object.entries(raw.instances || {})) {
-          const c = cfg as Record<string, unknown>;
-          const url = c['instanceUrl'] as string;
-          const authMethod = (c['authMethod'] as 'basic' | 'oauth') || 'basic';
-          const group = (c['group'] as string) || 'Default';
-          const environment = (c['environment'] as string) || '';
-          const flags = flagsFromConfig(c);
-          try { assertSecureInstanceUrl(url, name); } catch (err) {
-            process.stderr.write(`[nowaikit] Skipping instance "${name}": ${err instanceof Error ? err.message : String(err)}\n`);
-            continue;
-          }
-
-          // Local per-user OAuth: if the user ran `nowaikit auth login`, use their own stored token
-          // and let the client refresh it (self-heals the 30-min token, no launcher needed). This
-          // path is entirely separate from the multi-tenant gateway (which injects tokens via the
-          // SERVICENOW_BEARER_TOKEN env branch and never reads this config file), and from basic/ROPC.
-          const stored = authMethod === 'oauth' ? readStoredToken(url) : undefined;
-          if (stored?.accessToken && stored.refreshToken && c['clientId']) {
-            this.register(name, {
-              instanceUrl: url,
-              authMethod: 'oauth',
-              authMode: 'per-user',
-              perUserBearerToken: stored.accessToken,
-              perUserRefreshToken: stored.refreshToken,
-              perUserTokenExpiry: stored.expiresAt,
-              oauth: {
-                clientId: c['clientId'] as string | undefined,
-                clientSecret: c['clientSecret'] as string | undefined,
-              },
-              onTokenRefreshed: (t) => writeStoredToken(url, t),
-            }, group, environment, flags);
-            continue;
-          }
-
-          this.register(name, {
-            instanceUrl: url,
-            authMethod,
-            basic: {
-              username: c['username'] as string | undefined,
-              password: c['password'] as string | undefined,
-            },
-            oauth: {
-              clientId: c['clientId'] as string | undefined,
-              clientSecret: c['clientSecret'] as string | undefined,
-              username: c['username'] as string | undefined,
-              password: c['password'] as string | undefined,
-            },
-          }, group, environment, flags);
-        }
-        const chosen = this.pickDefault(defaultName);
-        if (chosen) this.currentName = chosen;
-
-        // Permission flags are NOT copied into process.env any more. Each instance keeps its own
-        // flags and the tool gate resolves them for the instance a call really targets (the
-        // `instance` argument or the one switch_instance selected), so a read-only instance stays
-        // read-only whichever instance the server started on. See utils/permissions.ts.
+        this.loadWizardStore(raw);
         return;
-      } catch {
-        // fall through to env vars
+      } catch (err) {
+        // Keep going with the environment, but say that the saved instances were not used.
+        process.stderr.write(`[nowaikit] Could not read ${wizardConfigPath} (${err instanceof Error ? err.message : String(err)}). Using environment variables only.\n`);
       }
     }
 
@@ -342,14 +295,75 @@ export class InstanceManager {
     }
   }
 
+  /** Load the store written by `nowaikit setup` (camelCase keys, optional stored OAuth session per instance). */
+  private loadWizardStore(raw: any): void {
+    const defaultName: string = raw.defaultInstance || 'default';
+    for (const [name, cfg] of Object.entries(raw.instances || {})) {
+      const c = cfg as Record<string, unknown>;
+      const url = c['instanceUrl'] as string;
+      const authMethod = (c['authMethod'] as 'basic' | 'oauth') || 'basic';
+      const group = (c['group'] as string) || 'Default';
+      const environment = (c['environment'] as string) || '';
+      const flags = flagsFromConfig(c);
+      try { assertSecureInstanceUrl(url, name); } catch (err) {
+        process.stderr.write(`[nowaikit] Skipping instance "${name}": ${err instanceof Error ? err.message : String(err)}\n`);
+        continue;
+      }
+
+      // Local per-user OAuth: if the user ran `nowaikit auth login`, use their own stored token
+      // and let the client refresh it (self-heals the 30-min token, no launcher needed). This
+      // path is entirely separate from the multi-tenant gateway (which injects tokens via the
+      // SERVICENOW_BEARER_TOKEN env branch and never reads this config file), and from basic/ROPC.
+      const stored = authMethod === 'oauth' ? readStoredToken(url) : undefined;
+      if (stored?.accessToken && stored.refreshToken && c['clientId']) {
+        this.register(name, {
+          instanceUrl: url,
+          authMethod: 'oauth',
+          authMode: 'per-user',
+          perUserBearerToken: stored.accessToken,
+          perUserRefreshToken: stored.refreshToken,
+          perUserTokenExpiry: stored.expiresAt,
+          oauth: {
+            clientId: c['clientId'] as string | undefined,
+            clientSecret: c['clientSecret'] as string | undefined,
+          },
+          onTokenRefreshed: (t) => writeStoredToken(url, t),
+        }, group, environment, flags);
+        continue;
+      }
+
+      this.register(name, {
+        instanceUrl: url,
+        authMethod,
+        basic: {
+          username: c['username'] as string | undefined,
+          password: c['password'] as string | undefined,
+        },
+        oauth: {
+          clientId: c['clientId'] as string | undefined,
+          clientSecret: c['clientSecret'] as string | undefined,
+          username: c['username'] as string | undefined,
+          password: c['password'] as string | undefined,
+        },
+      }, group, environment, flags);
+    }
+    const chosen = this.pickDefault(defaultName);
+    if (chosen) this.currentName = chosen;
+
+    // Permission flags are NOT copied into process.env any more. Each instance keeps its own
+    // flags and the tool gate resolves them for the instance a call really targets (the
+    // `instance` argument or the one switch_instance selected), so a read-only instance stays
+    // read-only whichever instance the server started on. See utils/permissions.ts.
+  }
+
   private buildConfig(url: string, auth: 'oauth' | 'basic', c: any): ServiceNowConfig {
     return {
       instanceUrl: url,
       authMethod: auth,
       basic: { username: c.username, password: c.password },
       oauth: {
-        clientId: c.client_id ?? c.clientId,
-        clientSecret: c.client_secret ?? c.clientSecret,
+        clientId: c.client_id,
+        clientSecret: c.client_secret,
         username: c.username,
         password: c.password,
       },
