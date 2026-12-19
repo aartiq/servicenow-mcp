@@ -127,7 +127,7 @@ export function getCatalogToolDefinitions() {
     },
     {
       name: 'get_my_approvals',
-      description: 'List approvals pending for the currently configured user',
+      description: 'List approvals waiting on the signed-in user (the account the connection runs as), newest first',
       inputSchema: {
         type: 'object',
         properties: {
@@ -333,11 +333,17 @@ export async function executeCatalogToolCall(
       };
     }
     case 'get_my_approvals': {
-      const username = process.env.SERVICENOW_USERNAME || process.env.SERVICENOW_BASIC_USERNAME || '';
+      // gs.getUserID() is resolved by the instance to whoever the request runs as (basic, OAuth, a
+      // per-user token behind the gateway). A username from the environment is wrong for a stored
+      // instance or another instance, and when it was empty the tool listed everyone's approvals.
       const state = args.state || 'requested';
-      let query = `state=${qv(state)}`;
-      if (username) query += `^approver.user_name=${qv(username)}`;
-      const resp = await client.queryRecords({ table: 'sysapproval_approver', query, limit: 20, fields: 'sys_id,state,approver,sysapproval,comments,sys_updated_on' });
+      const query = `approver=javascript:gs.getUserID()^state=${qv(state)}^ORDERBYDESCsys_created_on`;
+      const resp = await client.queryRecords({
+        table: 'sysapproval_approver',
+        query,
+        limit: 20,
+        fields: 'sys_id,state,approver,sysapproval,source_table,sysapproval.number,sysapproval.short_description,due_date,comments,sys_created_on,sys_updated_on',
+      });
       return { count: resp.count, approvals: resp.records };
     }
     case 'list_approvals': {

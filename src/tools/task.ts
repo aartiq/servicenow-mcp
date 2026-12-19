@@ -34,7 +34,7 @@ export function getTaskToolDefinitions() {
     },
     {
       name: 'list_my_tasks',
-      description: 'List tasks assigned to the currently configured user',
+      description: 'List open tasks assigned to the signed-in user (the account the connection runs as)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -81,10 +81,8 @@ export async function executeTaskToolCall(
       return { ...result, summary: `Updated task ${args.sys_id}` };
     }
     case 'list_my_tasks': {
-      // Use the configured username from env vars
-      const username = process.env.SERVICENOW_USERNAME || process.env.SERVICENOW_BASIC_USERNAME || '';
-      let query = 'active=true^state!=3';
-      if (username) query += `^assigned_to.user_name=${qv(username)}`;
+      // The instance resolves gs.getUserID() to the account the request runs as, on every auth mode.
+      const query = 'active=true^state!=3^assigned_to=javascript:gs.getUserID()';
       const resp = await client.queryRecords({ table: 'task', query, limit: args.limit || 10, orderBy: '-sys_updated_on' });
       return { count: resp.count, tasks: resp.records };
     }

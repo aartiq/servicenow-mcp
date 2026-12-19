@@ -210,7 +210,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 |------|------|--------------|------------|
 | `get_task` |  | Get details of any task record by number or sys_id | `number_or_sysid`* |
 | `update_task` | Write | Update fields on a task record (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_my_tasks` |  | List tasks assigned to the currently configured user | `limit` |
+| `list_my_tasks` |  | List open tasks assigned to the signed-in user (the account the connection runs as) | `limit` |
 | `complete_task` | Write | Mark a task as complete (requires WRITE_ENABLED=true) | `sys_id`*, `close_notes`, `state` |
 
 ## Approval routing and quotes
@@ -300,7 +300,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `update_catalog_item` | Write | Update an existing catalog item (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
 | `order_catalog_item` | Write | Order a service catalog item (requires WRITE_ENABLED=true) | `sys_id`*, `quantity`, `variables` |
 | `create_approval_rule` | Write | Create an approval rule that automatically generates approval requests when a record matches given conditions (requires WRITE_ENABLED=true). | `name`*, `table`*, `approver_type`*, `approver`*, `condition`, `active`, `order` |
-| `get_my_approvals` |  | List approvals pending for the currently configured user | `state` |
+| `get_my_approvals` |  | List approvals waiting on the signed-in user (the account the connection runs as), newest first | `state` |
 | `list_approvals` |  | List approval requests with optional filters | `query`, `state`, `limit` |
 | `approve_request` | Write | Approve a pending approval request (requires WRITE_ENABLED=true) | `sys_id`*, `comments` |
 | `reject_request` | Write | Reject a pending approval request (requires WRITE_ENABLED=true) | `sys_id`*, `comments`* |
