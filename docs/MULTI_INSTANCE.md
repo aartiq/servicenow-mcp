@@ -22,7 +22,9 @@ Create `instances.json` in the project root (or any path — set `SN_INSTANCES_C
       "instance_url": "https://yourcompany-dev.service-now.com",
       "auth_method": "basic",
       "username": "admin",
-      "password": "your_dev_password"
+      "password": "your_dev_password",
+      "write_enabled": true,
+      "scripting_enabled": true
     },
     "staging": {
       "instance_url": "https://yourcompany-stg.service-now.com",
@@ -38,7 +40,8 @@ Create `instances.json` in the project root (or any path — set `SN_INSTANCES_C
       "client_id": "your_client_id",
       "client_secret": "your_client_secret",
       "username": "svc_prod",
-      "password": "svc_password"
+      "password": "svc_password",
+      "write_enabled": false
     },
     "customer_a": {
       "instance_url": "https://customera.service-now.com",
@@ -56,10 +59,26 @@ Point to the file:
 SN_INSTANCES_CONFIG=/path/to/instances.json
 ```
 
-**Add to `.gitignore`** — this file contains credentials:
+**Add to `.gitignore`**, because this file contains credentials:
 ```
 instances.json
 ```
+
+#### Permissions per instance
+
+Each instance can carry its own permission tiers: `write_enabled`, `scripting_enabled`,
+`cmdb_write_enabled`, `atf_enabled` and `now_assist_enabled` (the store written by `nowaikit setup`
+uses `writeEnabled`, `scriptingEnabled` and so on). A call is always checked against the instance it
+targets, whether that came from `switch_instance` or the `instance` argument:
+
+- An instance with `"write_enabled": false` is read-only, whatever instance the server started on
+  and whatever `WRITE_ENABLED` says.
+- The environment variables are a ceiling. `WRITE_ENABLED=false` turns writes off for every
+  instance. `WRITE_ENABLED=true` does not turn them on for an instance that says `false`.
+- An instance with no flags of its own follows the environment variables.
+
+`switch_instance` and `get_current_instance` report what the current instance allows, and the audit
+log records the instance each write actually went to.
 
 ---
 
@@ -179,7 +198,9 @@ AI uses: query_records { "table": "incident", "query": "priority=1^state!=6", "i
 
 - Add `instances.json` to `.gitignore` — never commit credentials
 - Use **OAuth** for production and customer instances — Basic Auth is for dev/PDI only
-- `WRITE_ENABLED` and `SCRIPTING_ENABLED` apply globally; set carefully when targeting prod
+- Permission tiers are checked per instance. Set `write_enabled: false` on production instances so that they stay read-only next to a writable dev instance (see [Permissions per instance](#permissions-per-instance))
+- Instance URLs must be `https://`
+- Instance names are matched without regard to case
 - Consider running separate NowAIKit processes per customer for strict isolation
 
 ---

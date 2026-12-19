@@ -12,7 +12,11 @@
     "Query a specific instance by passing instance=<name> to any tool,",
     "or use switch_instance to change the active instance for the session.",
     "Example (AI prompt): 'Get all P1 incidents from prod instance'",
-    "Example (AI prompt): 'Switch to customer_acme and list open changes'"
+    "Example (AI prompt): 'Switch to customer_acme and list open changes'",
+    "",
+    "Permission tiers are per instance: write_enabled, scripting_enabled, cmdb_write_enabled,",
+    "atf_enabled, now_assist_enabled. An instance without them follows the WRITE_ENABLED etc.",
+    "environment variables. The environment variables are a ceiling over every instance."
   ],
 
   "default_instance": "dev",
@@ -24,7 +28,9 @@
       "auth_method": "basic",
       "username": "admin",
       "password": "YOUR_DEV_PASSWORD",
-      "_comment": "Personal Developer Instance (PDI) or sandbox — safe to enable writes"
+      "write_enabled": true,
+      "scripting_enabled": true,
+      "_comment": "Personal Developer Instance (PDI) or sandbox: safe to enable writes"
     },
 
     "staging": {
@@ -44,7 +50,8 @@
       "client_secret": "YOUR_PROD_CLIENT_SECRET",
       "username": "svc_mcp_prod",
       "password": "YOUR_PROD_SVC_PASSWORD",
-      "_comment": "Production — use a dedicated read-only service account; only enable WRITE_ENABLED for deliberate changes"
+      "write_enabled": false,
+      "_comment": "Production: use a dedicated read-only service account. write_enabled false keeps it read-only even when WRITE_ENABLED=true is set for the dev instance"
     },
 
     "customer_acme": {

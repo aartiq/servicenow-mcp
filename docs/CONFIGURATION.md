@@ -52,11 +52,12 @@ Unlike the env aliases, an explicit flag always applies.
 | `SERVICENOW_OAUTH_CLIENT_ID` / `SERVICENOW_OAUTH_CLIENT_SECRET` | | OAuth app credentials. |
 | `SERVICENOW_OAUTH_USERNAME` / `SERVICENOW_OAUTH_PASSWORD` | | Service account for the OAuth password grant. |
 | `SERVICENOW_BEARER_TOKEN` | | A pre-obtained access token. Lets a process connect with only a token (used by gateways). |
-| `SN_INSTANCES_CONFIG` | | Path to an `instances.json` file. See [Multi-instance](MULTI_INSTANCE.md). |
-| `SN_INSTANCE_<NAME>_URL`, `_AUTH`, `_USERNAME`, `_PASSWORD`, `_CLIENT_ID`, `_CLIENT_SECRET` | | One group per instance. `_AUTH` is `basic` (default) or `oauth`. |
+| `SN_INSTANCES_CONFIG` | | Path to an `instances.json` file. See [Multi-instance](MULTI_INSTANCE.md). If the file exists but cannot be parsed, every call reports that: the server does not fall back to other instances. |
+| `SN_INSTANCE_<NAME>_URL`, `_AUTH`, `_USERNAME`, `_PASSWORD`, `_CLIENT_ID`, `_CLIENT_SECRET` | | One group per instance. `_AUTH` is `basic` (default) or `oauth`. Optional per-instance tiers: `_WRITE_ENABLED`, `_SCRIPTING_ENABLED`, `_CMDB_WRITE_ENABLED`, `_ATF_ENABLED`, `_NOW_ASSIST_ENABLED`. |
 | `SN_DEFAULT_INSTANCE` | | The instance to start on when several are configured (env groups or the config file). |
 | `NOWAIKIT_SN_MCP_TOKEN` | | Override the JWT bearer token the Action Fabric tools (`sn_mcp_*`, `sn_a2a_*`) send to ServiceNow's MCP and A2A endpoints. Normally not needed: `nowaikit auth login` with a JWT OAuth app covers it. |
 | `MT_INSTANCE_ALLOW` | `.service-now.com` | Comma-separated host suffixes the server may connect to. Add yours for custom domains. |
+| `NOWAIKIT_ALLOW_INSECURE_HTTP` | `false` | Instance URLs must be `https://`. `true` allows `http://` (a local mock server). Credentials then travel in clear text. |
 
 For per-user OAuth login from the CLI, use `nowaikit auth login`, see
 [OAuth setup](SERVICENOW_OAUTH_SETUP.md).
@@ -66,11 +67,17 @@ For per-user OAuth login from the CLI, use `nowaikit auth login`, see
 NowAIKit is read-only until you enable these. Each is a ceiling, see
 [Delegated auth](DELEGATED_AUTH.md) for how they combine with per-request flags.
 
+Tiers are checked for the instance a call targets. An instance that stores its own flags
+(`writeEnabled` and the others, saved by `nowaikit setup`) follows them, and the variable here is
+then a ceiling: `false` turns the tier off everywhere, `true` does not turn it on for an instance
+that stores `false`. An instance with no stored flags follows the variable. See
+[Multi-instance](MULTI_INSTANCE.md#permissions-per-instance).
+
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `WRITE_ENABLED` | `false` | Allow create/update/delete. |
-| `CMDB_WRITE_ENABLED` | `false` | Allow CMDB writes (needs `WRITE_ENABLED` too). |
-| `SCRIPTING_ENABLED` | `false` | Allow script changes (business rules, script includes, client scripts, UI policies and actions, ACLs, changesets) and server-side script execution. Needs `WRITE_ENABLED` too. Reading scripts never needs it. |
+| `WRITE_ENABLED` | `false` | Allow create/update/delete of ordinary records. |
+| `CMDB_WRITE_ENABLED` | `false` | Allow writes to `cmdb_*` tables, through any tool: CI and relationship tools, CMDB imports, the generic record tools and batches. Needs `WRITE_ENABLED` too. |
+| `SCRIPTING_ENABLED` | `false` | Allow server-side script execution (`execute_script`, `execute_background_script`, `run_fix_script`) and writes to records that hold code or access rules, through any tool: business rules, script includes, client scripts, UI policies and actions, scheduled script jobs, ACLs, portal widgets, changesets, and any script field on another table. Needs `WRITE_ENABLED` too. Reading scripts never needs it. |
 | `ATF_ENABLED` | `false` | Allow ATF test execution. |
 | `NOW_ASSIST_ENABLED` | `false` | Allow Now Assist (Otto) generative AI tools. |
 | `FLUENT_ENABLED` | `false` | Allow the local ServiceNow SDK (`now-sdk`) commands behind the `fluent_*` tools. |
@@ -79,10 +86,12 @@ NowAIKit is read-only until you enable these. Each is a ceiling, see
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `NOWAIKIT_TABLE_DENYLIST` | | Comma-separated tables that may never be written, e.g. `sys_user,sys_properties`. |
+| `NOWAIKIT_TABLE_DENYLIST` | | Comma-separated tables that may never be written, e.g. `sys_user,sys_properties`. Applies to every tool, to batch sub-requests and to imports. |
 | `NOWAIKIT_FIELD_DENYLIST` | | Comma-separated fields that may never be written, as `table.field` or a bare `field`. Credential fields are always blocked. |
 | `NOWAIKIT_WRITE_SCOPE_PREFIX` | | If set, only tables starting with one of these prefixes may be written, e.g. `x_acme_`. |
-| `NOWAIKIT_AUDIT_LOG` | `~/.config/nowaikit/audit.jsonl` | Where the append-only audit log of write calls goes. |
+| `NOWAIKIT_AUDIT_LOG` | `~/.config/nowaikit/audit.jsonl` | Where the append-only audit log goes. One entry per call to a write tool, with the instance it hit. Created with mode `0600`. |
+| `NOWAIKIT_AUDIT_MAX_MB` | `10` | Size at which the audit log rotates to `audit.jsonl.1`. |
+| `NOWAIKIT_AUDIT_KEEP` | `5` | How many rotated audit files to keep. |
 | `NOWAIKIT_AUDIT_DISABLED` | `false` | `true` turns the audit log off. |
 | `NOWAIKIT_SKIP_MANDATORY_CHECK` | `false` | `true` skips the pre-write check for fields that data policies make mandatory. |
 
@@ -113,7 +122,9 @@ the REST API at `/api`, health at `/health` (and `/api/health`).
 | `NOWAIKIT_RATE_MAX` / `NOWAIKIT_RATE_WINDOW_MS` | `120` / `60000` | Request rate limit per client IP (max requests per window). `0` turns it off. |
 | `NOWAIKIT_LOCAL_FILES` | on for stdio, off for HTTP | Lets `upload_attachment` read a local `file_path`. `true` forces it on, `false` off. |
 | `NOWAIKIT_UPLOAD_DIRS` | | Restrict `file_path` uploads to these folders (path-delimiter separated). |
-| `NOWAIKIT_UPLOAD_MAX_MB` | `50` | Size cap for `file_path` uploads. |
+| `NOWAIKIT_UPLOAD_MAX_MB` | `50` | Size cap for `file_path` uploads and `source_url` downloads. |
+| `NOWAIKIT_SOURCE_URL_TIMEOUT_MS` | `60000` | Deadline for a `source_url` download, redirects included. |
+| `NOWAIKIT_UPLOAD_ALLOW_PRIVATE` | `false` | `source_url` must be `https://` and resolve to a public address. `true` allows plain http and private, loopback and link-local addresses, for a server that is meant to fetch from an internal file server. |
 
 ## Reliability
 
@@ -121,7 +132,10 @@ the REST API at `/api`, health at `/health` (and `/api/health`).
 |----------|---------|-------------|
 | `MAX_RETRIES` | `3` | Retries for failed reads. `0` means no retries (honored literally). Non-idempotent writes are never auto-retried when the response was lost, so a create can't be silently duplicated. |
 | `RETRY_DELAY_MS` | `1000` | Base backoff between retries (exponential). |
-| `REQUEST_TIMEOUT_MS` | `30000` | Per-request timeout. |
+| `REQUEST_TIMEOUT_MS` | `30000` | Per-request timeout for reads, the OAuth token request and attachment metadata. Covers the response body too. |
+| `WRITE_TIMEOUT_MS` | `120000` | Timeout for writes and attachment transfers, which can run business rules and flows. |
+| `NOWAIKIT_MAX_RETRY_AFTER_MS` | `60000` | A 429 or 503 with `Retry-After` is retried after that pause. If the instance asks for longer than this, the call fails with `RATE_LIMITED` instead. |
+| `NOWAIKIT_MAX_OUTPUT_CHARS` | `100000` | Largest tool result, in characters. A longer result is trimmed row by row and says how many rows were left out and how to page (`fields`, `limit`, `offset`). `0` turns the cap off. |
 
 ## Proxy and custom certificates
 

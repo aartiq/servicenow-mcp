@@ -18,7 +18,7 @@ WRITE_ENABLED=true  # Required for running tests (write operations)
 | `run_atf_suite` | ATF_ENABLED | Execute a test suite |
 | `list_atf_tests` | Read | List test cases |
 | `get_atf_test` | Read | Get test details |
-| `run_atf_test` | ATF_ENABLED | Execute a single test |
+| `run_atf_test` | none | Not supported: the REST CI/CD API only runs suites. Returns what to use instead (`fluent_cicd` with action `test`, or `run_atf_suite`) |
 | `get_atf_suite_result` | Read | Get suite run results |
 | `list_atf_test_results` | Read | List test results |
 | `get_atf_failure_insight` | Read | **Latest**: Failure Insight analysis |

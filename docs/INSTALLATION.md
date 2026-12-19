@@ -221,8 +221,10 @@ curl -X POST "https://YOUR-INSTANCE.service-now.com/oauth_token.do" \
 
 ## Audit log and write guardrails
 
-Every write call (create, update, delete and the other mutating tools) is appended to a local JSONL audit
-log. Field names are kept in the clear and field values are hashed, so the log is safe to keep.
+Every call to a write tool is appended to a local JSONL audit log, whichever tool it was and however it
+was reached (directly, through `run_tool`, or as part of a batch). Refused and failed calls are logged
+too. Field names are kept in the clear and field values are hashed, so the log is safe to keep. The file
+is created with mode `0600` and rotates at 10 MB (`NOWAIKIT_AUDIT_MAX_MB`, `NOWAIKIT_AUDIT_KEEP`).
 
 ```env
 # Default: ~/.config/nowaikit/audit.jsonl
@@ -236,16 +238,22 @@ A record looks like this:
 {
   "ts": "2026-11-19T10:15:30.123Z",
   "instance": "prod",
+  "instance_host": "acme.service-now.com",
   "tool": "update_incident",
   "action": "update",
   "table": "incident",
   "sys_id": "9d385017c611228701d22104cc95c371",
+  "writes": [{ "method": "PATCH", "table": "incident", "sys_id": "9d385017c611228701d22104cc95c371", "status": 200 }],
   "field_names": ["priority", "assignment_group"],
   "payload_hash": "3f1c...",
-  "dry_run": false,
-  "result": "ok"
+  "result": "ok",
+  "duration_ms": 412
 }
 ```
+
+`instance` is the instance the call actually went to, not the one that happened to be current.
+`result` is `ok`, `error`, or `refused` when a permission tier or a guardrail stopped the call. The
+full field list is in [SECURITY.md](../SECURITY.md#audit-log).
 
 To ship it to a SIEM, point your log forwarder at the file.
 
@@ -496,6 +504,8 @@ The complete list is in the [configuration reference](CONFIGURATION.md). The sho
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `NOWAIKIT_AUDIT_LOG` | `~/.config/nowaikit/audit.jsonl` | JSONL file path |
+| `NOWAIKIT_AUDIT_MAX_MB` | `10` | Rotate at this size |
+| `NOWAIKIT_AUDIT_KEEP` | `5` | Rotated files to keep |
 | `NOWAIKIT_AUDIT_DISABLED` | `false` | `true` turns the audit log off |
 
 ---

@@ -15,12 +15,12 @@ Everything is read-only until you turn a tier on. The **Tier** column below show
 | Read | nothing, always on | |
 | Write | `WRITE_ENABLED=true` | `--allow-write` |
 | CMDB write | `WRITE_ENABLED=true` + `CMDB_WRITE_ENABLED=true` | `--allow-cmdb` |
-| Scripting | `WRITE_ENABLED=true` + `SCRIPTING_ENABLED=true` (script changes only, script reads are Tier 0) | `--allow-scripting` |
+| Scripting | `WRITE_ENABLED=true` + `SCRIPTING_ENABLED=true` (running scripts and changing them, script reads need no tier) | `--allow-scripting` |
 | Now Assist | `NOW_ASSIST_ENABLED=true` | `--allow-agentic` |
 | ATF | `ATF_ENABLED=true` | `--allow-atf` |
 | Fluent | `FLUENT_ENABLED=true` (local ServiceNow SDK commands) | `--allow-fluent` |
 
-Tiers are detected from each tool description, so a tool that checks its tier at run time (for example a tool with both read and write actions) may show blank here. Parameters marked `*` are required.
+The Tier column comes from the tier table the server enforces on every call. Whatever the tool, a write to a table that holds code or access rules needs the Scripting tier, and a write to a `cmdb_*` table needs the CMDB write tier. A few read tools write only for some actions and check that at run time. Parameters marked `*` are required.
 
 ## Groups
 
@@ -109,32 +109,32 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `query_records` |  | Query ServiceNow records with filtering, field selection, pagination, and sorting | `table`*, `query`, `fields`, `limit`, `orderBy` |
+| `query_records` |  | Read records from one ServiceNow table with an encoded query, chosen fields, sort order and a row limit (Table API). | `table`*, `query`, `fields`, `limit`, `offset`, `orderBy` |
 | `get_table_schema` |  | Get the structure and field information for a ServiceNow table | `table`* |
 | `get_mandatory_fields` |  | List the fields that ServiceNow Data Policies make mandatory on a table (and when they apply). | `table`* |
 | `get_record` |  | Retrieve complete details of a specific record by sys_id | `table`*, `sys_id`*, `fields` |
-| `create_record` | Write | Create a new record in any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `fields`*, `dry_run` |
-| `update_record` | Write | Update an existing record in any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `sys_id`*, `fields`*, `dry_run` |
-| `delete_record` | Write | Delete a record from any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `sys_id`*, `dry_run` |
+| `create_record` | Write (Scripting or CMDB write, by table) | Create a new record in any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `fields`*, `dry_run` |
+| `update_record` | Write (Scripting or CMDB write, by table) | Update an existing record in any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `sys_id`*, `fields`*, `dry_run` |
+| `delete_record` | Write (Scripting or CMDB write, by table) | Delete a record from any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `sys_id`*, `dry_run` |
 | `validate_query` |  | Lint-check a ServiceNow encoded query BEFORE running it: validates javascript: expressions against the safe function allowlist, length limits, and common mistakes (e.g. | `query`* |
 | `get_user` |  | Look up user details by email or username | `user_identifier`* |
 | `get_group` |  | Find assignment group details by name or sys_id | `group_identifier`* |
-| `search_cmdb_ci` |  | Search for configuration items (CIs) in the CMDB | `query`, `limit` |
+| `search_cmdb_ci` |  | Search configuration items in the base CMDB table (cmdb_ci) with an encoded query, for example sys_class_name=cmdb_ci_server^operational_status=1. | `query`, `limit` |
 | `get_cmdb_ci` |  | Get complete information about a specific configuration item | `ci_sys_id`*, `fields` |
 | `list_relationships` |  | Show parent and child relationships for a CI | `ci_sys_id`* |
 | `list_discovery_schedules` |  | List discovery schedules and their run status | `active_only` |
 | `list_mid_servers` |  | List MID servers and verify they are healthy | `active_only` |
-| `list_active_events` |  | Monitor critical infrastructure events | `query`, `limit` |
+| `list_active_events` |  | List Event Management events (em_event) with an optional encoded query, for example severity=1 for critical events. | `query`, `limit` |
 | `cmdb_health_dashboard` |  | Get CMDB data quality metrics (completeness of server and network CI data) | `async` |
 | `service_mapping_summary` |  | View service dependencies and related CIs for impact analysis | `service_sys_id`* |
-| `natural_language_search` |  | Search ServiceNow using plain English | `query`*, `limit` |
+| `natural_language_search` |  | Search records from a plain-language request such as "open p1 incidents about email", "changes for the payroll server in the last 7 days" or "knowledge articles on vpn". | `query`*, `limit` |
 | `natural_language_update` | Write | Update a record from a plain-English instruction such as "set priority to 2 on INC0010001" (requires WRITE_ENABLED=true) | `instruction`*, `table`*, `dry_run` |
 | `list_instances` |  | List all configured ServiceNow instances (multi-instance / multi-customer support) |  |
 | `switch_instance` |  | Switch the active ServiceNow instance for this session | `name`* |
 | `get_current_instance` |  | Get the currently active ServiceNow instance name and URL |  |
-| `create_ci_relationship` |  | [Write] Create a relationship between two CMDB Configuration Items | `parent`*, `child`*, `type`* |
+| `create_ci_relationship` | CMDB write | Create a relationship between two CMDB Configuration Items (cmdb_rel_ci). | `parent`*, `child`*, `type`* |
 | `cmdb_impact_analysis` |  | Analyze the impact of a Configuration Item change or outage: what depends on it (affected if it fails) and what it depends on | `ci_sys_id`*, `depth`, `direction`, `async` |
-| `run_discovery_scan` |  | [Write] Trigger a ServiceNow Discovery scan for network/infrastructure | `schedule_id`*, `mid_server`, `async` |
+| `run_discovery_scan` | Write | Start a Discovery run for an existing Discovery schedule by creating a discovery_status record, optionally on a named MID server. | `schedule_id`*, `mid_server`, `async` |
 
 ## Schema discovery
 
@@ -150,7 +150,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `bulk_create_records` | Write | Create many records in one table in a single call, tracking every created sys_id and returning a rollback_token. | `table`*, `records`*, `rollback_on_error`, `dry_run`, `async` |
+| `bulk_create_records` | Write (Scripting or CMDB write, by table) | Create many records in one table in a single call, tracking every created sys_id and returning a rollback_token. | `table`*, `records`*, `rollback_on_error`, `dry_run`, `async` |
 | `rollback_changes` | Write | Delete a set of previously-created records, e.g. | `changes`* |
 | `compare_instances` |  | Compare two configured ServiceNow instances: record counts for a table (with optional query) and/or a specific system property value. | `instance_a`*, `instance_b`*, `table`, `query`, `property`, `async` |
 
@@ -191,7 +191,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_change_requests` |  | List change requests with optional filtering by state or query | `query`, `state`, `limit` |
 | `submit_change_for_approval` | Write | Move a change request to "Requested" state for approval (requires WRITE_ENABLED=true) | `sys_id`* |
 | `close_change_request` | Write | Close a change request with close code and notes (requires WRITE_ENABLED=true) | `sys_id`*, `close_code`*, `close_notes`* |
-| `schedule_cab_meeting` |  | [Write] Schedule a Change Advisory Board (CAB) meeting | `change_id`*, `date`*, `duration_minutes`, `attendees` |
+| `schedule_cab_meeting` | Write | Record a CAB date on a change request: sets cab_date, marks CAB as required and adds a work note with the date, duration and attendee groups. | `change_id`*, `date`*, `duration_minutes`, `attendees` |
 
 ## Tasks and approvals
 
@@ -276,7 +276,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `create_knowledge_article` | Write | Create a new knowledge article (requires WRITE_ENABLED=true) | `short_description`*, `text`*, `knowledge_base_sys_id`*, `category` |
 | `update_knowledge_article` | Write | Update a knowledge article (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
 | `publish_knowledge_article` | Write | Publish a draft knowledge article (requires WRITE_ENABLED=true) | `sys_id`* |
-| `retire_knowledge_article` |  | [Write] Retire a knowledge article (mark as outdated) | `article_id`* |
+| `retire_knowledge_article` | Write | [Write] Retire a knowledge article (mark as outdated) | `article_id`* |
 
 ## Service catalog
 
@@ -297,8 +297,8 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `reject_request` | Write | Reject a pending approval request (requires WRITE_ENABLED=true) | `sys_id`*, `comments`* |
 | `get_sla_details` |  | Get SLA breach status for a specific task or incident | `task_sys_id`* |
 | `list_active_slas` |  | List active SLA records with optional filters | `query`, `limit` |
-| `create_catalog_variable` |  | [Write] Add a form variable to a service catalog item | `cat_item_id`*, `name`*, `question_text`*, `type`*, `order`, `mandatory` |
-| `create_catalog_ui_policy` |  | [Write] Create a UI policy for a catalog item form | `cat_item_id`*, `short_description`*, `conditions`, `reverse_if_false` |
+| `create_catalog_variable` | Write | Add a variable (question) to a catalog item (item_option_new) with a type, label, order and mandatory flag. | `cat_item_id`*, `name`*, `question_text`*, `type`*, `order`, `mandatory` |
+| `create_catalog_ui_policy` | Write | [Write] Create a UI policy for a catalog item form | `cat_item_id`*, `short_description`*, `conditions`, `reverse_if_false` |
 
 ## Catalog fulfillment
 
@@ -308,7 +308,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `get_request_item` |  | Get a requested item (RITM) with its variables, by number or sys_id | `number`, `sys_id` |
 | `update_request_item` | Write | Update the state/stage or fields of a requested item (sc_req_item). | `sys_id`*, `state`, `stage`, `fields` |
-| `list_catalog_tasks` |  | List catalog fulfillment tasks (SCTASK), optionally by request item, assignment group, or state | `request_item`, `assignment_group`, `active`, `limit` |
+| `list_catalog_tasks` |  | List catalog fulfillment tasks (sc_task, SCTASK numbers), filtered by parent request item, assignment group or active flag. | `request_item`, `assignment_group`, `active`, `limit` |
 | `complete_catalog_task` | Write | Close a catalog fulfillment task (sc_task) as complete. | `sys_id`*, `close_notes`, `state` |
 | `list_catalog_categories` |  | List catalog categories (sc_category), optionally filtered by catalog or title | `catalog`, `query`, `limit` |
 | `create_catalog_category` | Write | Create a catalog category (sc_category). | `title`*, `catalog`, `description`, `parent`, `fields` |
@@ -363,21 +363,21 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_reports` |  | List saved reports in the instance (latest release: /api/now/reporting) | `search`, `category`, `limit` |
 | `get_report` |  | Get the definition and metadata of a saved report | `sys_id_or_name`* |
-| `run_aggregate_query` |  | Run a grouped aggregate (COUNT, SUM, AVG) query on any table (latest release: /api/now/stats/{table}) | `table`*, `group_by`*, `aggregate`, `query`, `limit` |
-| `trend_query` |  | Get time-bucketed trend data for a table (useful for monthly/weekly trend charts) | `table`*, `date_field`*, `group_by`*, `query`, `periods` |
+| `run_aggregate_query` |  | Raw record counts per group from the Stats API (/api/now/stats/{table}), returned as JSON. | `table`*, `group_by`*, `aggregate`, `query`, `limit` |
+| `trend_query` |  | Monthly counts for the last N months (default 6), with each month split by a second field such as priority or state. | `table`*, `date_field`*, `group_by`*, `query`, `periods` |
 | `get_performance_analytics` |  | Read Performance Analytics scorecard/indicator data (requires PA plugin; GET /api/now/pa/scorecards). | `indicator_sys_id`, `widget_sys_id`, `from`, `to` |
-| `export_report_data` |  | Export raw table data as structured JSON for use in external reports | `table`*, `query`, `fields`, `limit`, `async` |
+| `export_report_data` |  | Export up to 1000 records from a table as JSON with the fields you choose, a count and an export timestamp, ready for an external report or spreadsheet. | `table`*, `query`, `fields`, `limit`, `async` |
 | `get_sys_log` |  | Retrieve system log entries for debugging or auditing. | `query`, `app_scope`, `limit` |
 | `list_scheduled_jobs` |  | List scheduled jobs and their run schedules | `active`, `query`, `limit` |
 | `get_scheduled_job` |  | Get full details of a scheduled job by sys_id or name | `sys_id_or_name`* |
-| `create_scheduled_job` | Write | Create a new scheduled script execution job (requires WRITE_ENABLED=true) | `name`*, `script`*, `run_type`*, `run_time`, `run_period`, `active` |
-| `update_scheduled_job` | Write | Update a scheduled job (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
-| `trigger_scheduled_job` | Write | Immediately execute a scheduled job on-demand (requires WRITE_ENABLED=true) | `sys_id`*, `async` |
+| `create_scheduled_job` | Scripting | Create a new scheduled script execution job. | `name`*, `script`*, `run_type`*, `run_time`, `run_period`, `active` |
+| `update_scheduled_job` | Write (Scripting to change the script) | Update a scheduled job (requires WRITE_ENABLED=true). | `sys_id`*, `fields`* |
+| `trigger_scheduled_job` | Scripting | Immediately execute a scheduled job on-demand (requires WRITE_ENABLED=true) | `sys_id`*, `async` |
 | `create_report` | Write | Create a new saved report on any table (requires WRITE_ENABLED=true) | `title`*, `table`*, `type`*, `field`, `query`, `aggregate`, `group_by`, `roles` |
 | `update_report` | Write | Update an existing saved report definition (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
 | `list_job_run_history` |  | List recent run history for scheduled jobs (success/failure log) | `job_sys_id`, `status`, `limit` |
-| `create_scheduled_report` |  | [Write] Schedule a report for recurring email delivery (sysauto_report) | `report_id`*, `frequency`*, `recipients`*, `day_of_week`, `day_of_month`, `format`, `name`, `run_time`, `active` |
-| `create_kpi` |  | [Write] Create a Key Performance Indicator from ServiceNow data | `name`*, `table`*, `field`, `aggregate`*, `conditions`, `unit` |
+| `create_scheduled_report` | Write | Email an existing report (sys_report) on a daily, weekly or monthly schedule as PDF, CSV, XLSX or PNG by creating a scheduled report job (sysauto_report). | `report_id`*, `frequency`*, `recipients`*, `day_of_week`, `day_of_month`, `format`, `name`, `run_time`, `active` |
+| `create_kpi` | Write | Create a Performance Analytics indicator (pa_indicators) from a table, an aggregate (COUNT, AVG, SUM, MIN or MAX), an optional field and an encoded query. | `name`*, `table`*, `field`, `aggregate`*, `conditions`, `unit` |
 | `generate_report` |  | Generate a branded PDF or PPTX report from capability analysis results. | `content`, `sections`, `format`*, `title`*, `capability` |
 
 ## Charts and visualization
@@ -386,9 +386,9 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `visualize_aggregate` |  | Build a real-time chart of ServiceNow records grouped by a field (e.g. | `table`*, `group_by`*, `query`, `chart_type`, `title`, `limit` |
-| `aggregate_report` |  | Server-side aggregate REPORT grouped by a field, in ONE query with no 1000-row truncation. | `table`*, `group_by`*, `query`, `avg_fields`, `sum_fields`, `min_fields`, `max_fields`, `title`, `limit` |
-| `visualize_trend` |  | Build a real-time trend line of ServiceNow record counts over time (e.g. | `table`*, `date_field`, `interval`, `query`, `title` |
+| `visualize_aggregate` |  | Count chart of records grouped by one field, for example incidents by priority or cases by state. | `table`*, `group_by`*, `query`, `chart_type`, `title`, `limit` |
+| `aggregate_report` |  | Grouped statistics in one server-side query (Stats API, no 1000-row cap): the record count per group plus averages, sums, minimums and maximums of numeric or duration fields. | `table`*, `group_by`*, `query`, `avg_fields`, `sum_fields`, `min_fields`, `max_fields`, `title`, `limit` |
+| `visualize_trend` |  | Trend line of record counts over time, bucketed by day, week or month on a date field, for example incidents opened per day. | `table`*, `date_field`, `interval`, `query`, `title` |
 
 ## Performance Analytics and data quality
 
@@ -406,7 +406,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `get_dashboard_migration_status` |  | Progress of the move from Core UI (legacy) Performance Analytics dashboards to Platform Analytics: legacy dashboards by migration readiness, Migration Center logs (par_coreui_migration_bridge_*), migrated dashboards a... | `limit` |
 | `list_homepages` |  | List homepage dashboards (CMS content pages used as homepages) | `query`, `limit` |
 | `list_pa_jobs` |  | List Performance Analytics data collection jobs and their schedules | `active`, `query`, `limit` |
-| `get_pa_job` |  | Get details of a Performance Analytics collection job | `sys_id`* |
+| `get_pa_job` |  | Get a Performance Analytics data collection job (sysauto_pa) with the indicators it collects (pa_job_indicators, up to 200). | `sys_id`* |
 | `create_dashboard` | Write | Create a new Performance Analytics dashboard (requires WRITE_ENABLED=true) | `name`*, `description`, `roles`, `active`, `owner` |
 | `update_dashboard` | Write | Update an existing PA dashboard (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
 | `create_pa_indicator` | Write | Create a Performance Analytics (PA) indicator / KPI on `pa_indicators` (requires WRITE_ENABLED=true). | `name`*, `description`, `facts_table`, `indicator_source`, `aggregate`, `field`, `conditions`, `unit`, `direction`, `active` |
@@ -426,7 +426,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `run_atf_suite` | ATF | Execute an ATF test suite (requires ATF_ENABLED=true) | `sys_id`*, `async` |
 | `list_atf_tests` |  | List ATF test cases, optionally filtered by suite | `suite_sys_id`, `active`, `limit` |
 | `get_atf_test` |  | Get details of a specific test case | `sys_id`* |
-| `run_atf_test` | ATF | Execute a single ATF test (requires ATF_ENABLED=true) | `sys_id`*, `async` |
+| `run_atf_test` |  | Not supported: this does not run a single ATF test and changes nothing. | `sys_id`* |
 | `get_atf_suite_result` |  | Get the results of a test suite run | `result_sys_id`* |
 | `list_atf_test_results` |  | List individual test results within a suite run | `suite_result_sys_id`, `limit` |
 | `get_atf_failure_insight` |  | Get ATF Failure Insight data, metadata changes between last successful and failed run (role changes, field value changes) | `result_sys_id`* |
@@ -437,27 +437,27 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `list_business_rules` | Scripting | List business rules (requires SCRIPTING_ENABLED=true) | `table`, `active`, `limit` |
-| `get_business_rule` | Scripting | Get full details and script body of a business rule (requires SCRIPTING_ENABLED=true) | `sys_id`* |
+| `list_business_rules` |  | List business rules | `table`, `active`, `limit` |
+| `get_business_rule` |  | Get full details and script body of a business rule | `sys_id`* |
 | `create_business_rule` | Scripting | Create a new business rule (requires SCRIPTING_ENABLED=true). | `name`*, `table`*, `when`*, `script`*, `condition`, `active`, `order` |
 | `update_business_rule` | Scripting | Update a business rule (requires SCRIPTING_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_script_includes` | Scripting | List script includes (requires SCRIPTING_ENABLED=true) | `query`, `active`, `limit` |
-| `get_script_include` | Scripting | Get full script body of a script include (requires SCRIPTING_ENABLED=true) | `sys_id_or_name`* |
+| `list_script_includes` |  | List script includes | `query`, `active`, `limit` |
+| `get_script_include` |  | Get full script body of a script include | `sys_id_or_name`* |
 | `create_script_include` | Scripting | Create a new script include (requires SCRIPTING_ENABLED=true) | `name`*, `script`*, `api_name`, `access`, `active`, `client_callable`, `scope` |
 | `update_script_include` | Scripting | Update a script include (requires SCRIPTING_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_client_scripts` | Scripting | List client scripts (requires SCRIPTING_ENABLED=true) | `table`, `type`, `active`, `limit` |
-| `get_client_script` | Scripting | Get full details and script body of a client script (requires SCRIPTING_ENABLED=true) | `sys_id`* |
-| `list_changesets` | Scripting | List update sets (changesets) (requires SCRIPTING_ENABLED=true) | `state`, `limit` |
-| `get_changeset` | Scripting | Get details of an update set (requires SCRIPTING_ENABLED=true) | `sys_id_or_name`* |
-| `commit_changeset` | Scripting | Commit an update set (requires SCRIPTING_ENABLED=true) | `sys_id`* |
+| `list_client_scripts` |  | List client scripts | `table`, `type`, `active`, `limit` |
+| `get_client_script` |  | Get full details and script body of a client script | `sys_id`* |
+| `list_changesets` |  | List update sets (sys_update_set) by state, with name, state, description and application. | `state`, `limit` |
+| `get_changeset` |  | Get one update set record (sys_update_set) by sys_id or exact name: state, description, application, release and dates. | `sys_id_or_name`* |
+| `commit_changeset` | Scripting | Mark an update set complete by setting its state to complete on sys_update_set, the same change complete_update_set makes. | `sys_id`* |
 | `publish_changeset` | Scripting | Publish/export an update set to XML for deployment (requires SCRIPTING_ENABLED=true) | `sys_id`* |
 | `create_client_script` | Scripting | Create a new client script (onLoad, onChange, onSubmit, onCellEdit) (requires SCRIPTING_ENABLED=true) | `name`*, `table`*, `type`*, `script`*, `field_name`, `active`, `global` |
 | `update_client_script` | Scripting | Update an existing client script (requires SCRIPTING_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_ui_policies` | Scripting | List UI Policies for a table (field visibility, mandatory, read-only rules) (requires SCRIPTING_ENABLED=true) | `table`, `active`, `limit` |
-| `get_ui_policy` | Scripting | Get full details and conditions of a UI Policy (requires SCRIPTING_ENABLED=true) | `sys_id`* |
+| `list_ui_policies` |  | List UI Policies for a table (field visibility, mandatory, read-only rules) | `table`, `active`, `limit` |
+| `get_ui_policy` |  | Get full details and conditions of a UI Policy | `sys_id`* |
 | `create_ui_policy` | Scripting | Create a new UI Policy to control field behavior dynamically (requires SCRIPTING_ENABLED=true) | `short_description`*, `table`*, `conditions`, `script`, `active`, `run_scripts` |
-| `list_ui_actions` | Scripting | List UI Actions (buttons, context menus, related links) for a table (requires SCRIPTING_ENABLED=true) | `table`, `type`, `active`, `limit` |
-| `get_ui_action` | Scripting | Get full details and script of a UI Action (requires SCRIPTING_ENABLED=true) | `sys_id`* |
+| `list_ui_actions` |  | List UI Actions (buttons, context menus, related links) for a table | `table`, `type`, `active`, `limit` |
+| `get_ui_action` |  | Get full details and script of a UI Action | `sys_id`* |
 | `create_ui_action` | Scripting | Create a new UI Action (button or link) on a form (requires SCRIPTING_ENABLED=true) | `name`*, `table`*, `action_name`*, `script`, `type`, `condition`, `active`, `form_button`, `list_button` |
 | `update_ui_action` | Scripting | Update an existing UI Action (requires SCRIPTING_ENABLED=true) | `sys_id`*, `fields`* |
 | `list_acls` |  | List Access Control rules (ACLs), who can read/write/create/delete records. | `table`, `operation`, `active`, `decision_type`, `limit` |
@@ -472,14 +472,14 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `get_current_update_set` |  | Get the currently active Update Set for the session |  |
-| `list_update_sets` |  | List Update Sets by state (in progress, complete, ignore) | `state`, `query`, `limit` |
-| `create_update_set` |  | Create a new Update Set and optionally switch to it. | `name`*, `description`, `release`, `switch_to` |
-| `switch_update_set` |  | Switch the active Update Set context to a specified Update Set. | `sys_id`* |
-| `complete_update_set` |  | Mark an Update Set as complete (ready for migration). | `sys_id`* |
-| `preview_update_set` |  | Preview all changes contained in an Update Set | `sys_id`*, `limit`, `async` |
-| `export_update_set` |  | Get the XML export payload for an Update Set (as used in migration). | `sys_id`*, `async` |
-| `ensure_active_update_set` |  | Ensure an active Update Set exists; create one automatically if none is in progress. | `default_name` |
+| `get_current_update_set` |  | Show the update set your changes are being captured in right now, read from your current update set user preference. |  |
+| `list_update_sets` |  | List update sets (sys_update_set) filtered by state (in progress, complete, ignore) and an optional encoded query. | `state`, `query`, `limit` |
+| `create_update_set` | Scripting | Create a new Update Set and optionally switch to it. | `name`*, `description`, `release`, `switch_to` |
+| `switch_update_set` | Scripting | Switch the active Update Set context to a specified Update Set. | `sys_id`* |
+| `complete_update_set` | Scripting | Mark an Update Set as complete (ready for migration). | `sys_id`* |
+| `preview_update_set` |  | List the changes inside an update set (sys_update_xml): each customer update's name, type, action and payload, plus the update set record and the change count. | `sys_id`*, `limit`, `async` |
+| `export_update_set` | Scripting | Get the XML export payload for an Update Set (as used in migration). | `sys_id`*, `async` |
+| `ensure_active_update_set` | Scripting | Ensure an active Update Set exists; create one automatically if none is in progress. | `default_name` |
 
 ## Local Sync (pull and push artifacts)
 
@@ -489,7 +489,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_supported_artifacts` |  | Local sync: list the artifact types (tables) that support pull/push to local files and which fields sync for each. |  |
 | `pull_artifact` |  | Local sync: fetch an artifact's editable fields (e.g. | `table`*, `sys_id`* |
-| `push_artifact` | Write | Local sync: write edited fields back to an artifact (requires WRITE_ENABLED=true). | `table`*, `sys_id`*, `fields`, `expected_updated_on` |
+| `push_artifact` | Write (Scripting for script artifacts) | Local sync: write edited fields back to an artifact (requires WRITE_ENABLED=true, and SCRIPTING_ENABLED=true for script artifacts such as business rules, script includes and widgets). | `table`*, `sys_id`*, `fields`, `expected_updated_on` |
 | `sync_status` |  | Local sync: compare an artifact's current instance content against your local/edited content field-by-field. | `table`*, `sys_id`*, `fields` |
 
 ## Deployment and artifacts
@@ -498,15 +498,15 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `find_artifact` |  | Search for platform artifacts by name, type, or scope (business rules, scripts, widgets, etc.) | `name`*, `type`, `scope`, `limit` |
+| `find_artifact` |  | Find platform configuration by name: business rules, script includes, client scripts, UI policies, UI actions, widgets, flows and system properties (name LIKE match, optional scope). | `name`*, `type`, `scope`, `limit` |
 | `validate_artifact` |  | Validate an artifact for best practices, security issues, and performance concerns | `table`*, `sys_id`* |
-| `clone_artifact` |  | Clone a platform artifact to a new name/scope. | `table`*, `sys_id`*, `new_name`*, `target_scope` |
+| `clone_artifact` | Scripting | Clone a platform artifact to a new name/scope. | `table`*, `sys_id`*, `new_name`*, `target_scope` |
 | `validate_deployment` |  | Pre-validate an update set or app before deployment, check for conflicts and missing dependencies | `update_set_sys_id`, `app_sys_id` |
-| `rollback_deployment` |  | Rollback a deployment by reverting an update set. | `update_set_sys_id`*, `reason` |
+| `rollback_deployment` |  | Not supported: this does not roll back or back out an update set and changes nothing. | `update_set_sys_id`*, `reason` |
 | `list_deployment_history` |  | List deployment history, committed update sets and app installs over time | `days`, `limit` |
-| `create_solution_package` |  | Create a solution package from selected update sets for distribution. | `name`*, `description`, `update_sets`* |
-| `execute_background_script` |  | Execute a background script on the instance (server-side JavaScript). | `script`*, `scope` |
-| `import_cmdb_data` |  | Import CI data into CMDB via import set. | `table`*, `data`*, `async` |
+| `create_solution_package` |  | Not supported: this does not create a package and changes nothing. | `name`*, `description`, `update_sets`* |
+| `execute_background_script` | Scripting | Run server-side JavaScript as a background script and return a compact result: action (executed or failed), output and how it ran. | `script`*, `scope` |
+| `import_cmdb_data` | CMDB write (Write for a table that is not a CMDB class) | Load configuration items into a CMDB class, one per item in data, up to 50 per call. | `table`*, `data`*, `data_source`, `use_ire`, `async` |
 | `analyze_data_quality` |  | Analyse data quality for a table, completeness, duplicates, stale records | `table`*, `required_fields`, `days_stale`, `async` |
 
 ## Scoped applications
@@ -526,22 +526,22 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `fluent_query` |  | GlideQuery-style fluent query builder. | `table`*, `where`, `orWhere`, `select`, `aggregate`, `aggregateField`, `groupBy`, `orderBy`, `limit`, `displayValue` |
-| `batch_request` |  | Execute multiple ServiceNow REST API operations in a single HTTP call. | `operations`*, `async` |
-| `execute_script` | Write | Execute a server-side script on the ServiceNow instance (Background Script). | `script`*, `scope` |
-| `fluent_sdk_query` |  | Run `now-sdk query <table>`: a read-only Table API query through the ServiceNow SDK CLI using its saved credentials (no browser). | `table`*, `query`, `fields`, `limit`, `offset`, `display_value`, `auth` |
+| `fluent_query` |  | Query a table with structured conditions instead of an encoded query string: where and orWhere arrays of [field, operator, value], select, orderBy, limit (max 200), and optional COUNT, AVG, SUM, MIN or MAX aggregates... | `table`*, `where`, `orWhere`, `select`, `aggregate`, `aggregateField`, `groupBy`, `orderBy`, `limit`, `displayValue` |
+| `batch_request` | Write, when the batch contains a write | Execute multiple ServiceNow REST API operations in a single HTTP call. | `operations`*, `async` |
+| `execute_script` | Scripting | Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can't express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). | `script`*, `scope` |
+| `fluent_sdk_query` |  | Query a table through the ServiceNow SDK CLI (`now-sdk query <table>`) using the SDK's saved credentials, not this server's connection. | `table`*, `query`, `fields`, `limit`, `offset`, `display_value`, `auth` |
 | `fluent_version` |  | Report the installed `@servicenow/sdk` (now-sdk) version and whether it meets the version NowAIKit tracks features against (currently 4.14.2). |  |
 | `fluent_explain` |  | Live ServiceNow SDK documentation from `now-sdk explain`: current Fluent API signatures, guides and examples (about 300 topics), not training-data guesses. | `topic`, `list`, `peek`, `range` |
-| `fluent_init` | Fluent | Create a new Fluent (now-sdk) application, apply a template to an existing one, or convert a legacy scoped app into Fluent source (from = app sys_id on the instance, or a local folder). | `name`, `package_name`, `scope`, `template`, `from`, `directory`, `install`, `auth` |
-| `fluent_build` | Fluent | Compile a Fluent (now-sdk) project into installable app files. | `directory`, `frozen_keys`, `source_map`, `error_on_conflict`, `async` |
+| `fluent_init` | Fluent + Write | Create a new Fluent (now-sdk) application, apply a template to an existing one, or convert a legacy scoped app into Fluent source (from = app sys_id on the instance, or a local folder). | `name`, `package_name`, `scope`, `template`, `from`, `directory`, `install`, `auth` |
+| `fluent_build` | Fluent + Write | Compile a Fluent (now-sdk) project into installable app files. | `directory`, `frozen_keys`, `source_map`, `error_on_conflict`, `async` |
 | `fluent_validate` | Fluent | Check that a Fluent (now-sdk) project compiles cleanly without installing it: runs `now-sdk build --frozenKeys --errorOnConflict`, so type errors, unknown properties, stale keys and sys_id conflicts all fail. | `directory` |
-| `fluent_install` | Fluent | Install or update a built Fluent app on the instance (`now-sdk install`). | `directory`, `info`, `reinstall`, `skip_flow_activation`, `demo_data`, `auth`, `async` |
-| `fluent_download` | Fluent | Download an application's metadata from the instance into a local folder (`now-sdk download`). | `target`*, `directory`, `incremental`, `async` |
-| `fluent_transform` | Fluent | Convert XML records from the instance (by table) or from local XML files into Fluent source code (`now-sdk transform`). | `tables`, `from`, `force`, `directory`, `auth`, `async` |
-| `fluent_dependencies` | Fluent | Download the dependencies declared in now.config.json plus TypeScript type definitions (Script Include types, glide.*.d.ts, ChoiceSets). | `directory`, `add`, `sys_ids`, `scope`, `type_defs_only`, `fluent_only`, `auth`, `async` |
+| `fluent_install` | Fluent + Write | Install or update a built Fluent app on the instance (`now-sdk install`). | `directory`, `info`, `reinstall`, `skip_flow_activation`, `demo_data`, `auth`, `async` |
+| `fluent_download` | Fluent + Write | Download an application's metadata from the instance into a local folder (`now-sdk download`). | `target`*, `directory`, `incremental`, `async` |
+| `fluent_transform` | Fluent + Write | Convert XML records from the instance (by table) or from local XML files into Fluent source code (`now-sdk transform`). | `tables`, `from`, `force`, `directory`, `auth`, `async` |
+| `fluent_dependencies` | Fluent + Write | Download the dependencies declared in now.config.json plus TypeScript type definitions (Script Include types, glide.*.d.ts, ChoiceSets). | `directory`, `add`, `sys_ids`, `scope`, `type_defs_only`, `fluent_only`, `auth`, `async` |
 | `fluent_pack` | Fluent | Zip a built Fluent app into an installable artifact (`now-sdk pack`). | `directory`, `skip_package_inventory`, `async` |
-| `fluent_exec` | Fluent | Run a server-side script on the instance through the SDK (`now-sdk exec`, 4.14+). | `script`*, `reason`*, `scope`, `record_for_rollback`, `server_logs`, `directory`, `auth`, `async` |
-| `fluent_cicd` | Fluent | Run ServiceNow CI/CD operations via the SDK (`now-sdk cicd`): install an app version from the app repository, publish an app to it, roll an app back, or run an ATF test or test suite (optionally on the ATF Cloud Runner). | `action`*, `appSysId`, `scope`, `appVersion`, `testSuiteName`, `testSuiteSysId`, `testName`, `testSysId`, `runInCloud`, `browserName`, `directory`, `auth`, `async` |
+| `fluent_exec` | Fluent + Scripting | Run server-side JavaScript through the ServiceNow SDK (`now-sdk exec`, 4.14+) so the run is recorded on a Script Execution History record with your reason, and record changes can be rolled back from there. | `script`*, `reason`*, `scope`, `record_for_rollback`, `server_logs`, `directory`, `auth`, `async` |
+| `fluent_cicd` | Fluent + Write | Run ServiceNow CI/CD operations via the SDK (`now-sdk cicd`): install an app version from the app repository, publish an app to it, roll an app back, or run an ATF test or test suite (optionally on the ATF Cloud Runner). | `action`*, `appSysId`, `scope`, `appVersion`, `testSuiteName`, `testSuiteSysId`, `testName`, `testSysId`, `runInCloud`, `browserName`, `directory`, `auth`, `async` |
 
 ## Flow Designer and subflows
 
@@ -549,7 +549,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `list_flows` |  | List Flow Designer flows with optional filter by name, category, or active status | `query`, `active`, `category`, `limit` |
+| `list_flows` |  | List Flow Designer flows with optional filter by name, category, or active status. | `query`, `active`, `category`, `limit`, `fields` |
 | `get_flow` |  | Get full details of a Flow Designer flow including its actions and trigger | `name_or_sysid`* |
 | `trigger_flow` | Scripting | Trigger a published Flow Designer flow or subflow in the background with optional inputs, via the server-side sn_fd.FlowAPI runner (requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true; ServiceNow has no REST endpoi... | `flow_sys_id`*, `inputs`, `async` |
 | `get_flow_execution` |  | Get the status and details of a specific flow execution | `execution_sysid`* |
@@ -559,11 +559,11 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_action_instances` |  | List Flow Designer action instances. | `flow_id`, `query`, `category`, `limit` |
 | `get_process_automation` |  | Get details of a Process Automation Designer playbook or process | `name_or_sysid`* |
 | `list_process_automations` |  | List Process Automation Designer playbooks and processes | `query`, `active`, `limit` |
-| `create_flow` |  | Create a new Flow Designer flow. | `name`*, `description`, `trigger_type`, `trigger_table`, `scope` |
-| `create_subflow` |  | Create a new reusable subflow. | `name`*, `description`, `inputs`, `scope` |
-| `create_flow_action` |  | Create a custom Flow Designer action. | `name`*, `description`, `inputs`, `outputs`, `script` |
+| `create_flow` | Write | Create an empty draft flow record in Flow Designer (name, description, scope). | `name`*, `description`, `trigger_type`, `trigger_table`, `scope` |
+| `create_subflow` | Write | Create an empty draft subflow record in Flow Designer (name, description, scope). | `name`*, `description`, `inputs`, `scope` |
+| `create_flow_action` | Scripting | Create a custom Flow Designer action. | `name`*, `description`, `inputs`, `outputs`, `script` |
 | `publish_flow` | Scripting | Publish a draft flow or subflow (compiles and activates it via sn_fd.FlowAPI.publish; needs SCRIPTING_ENABLED). | `flow_sys_id`*, `type` |
-| `update_flow` |  | Update a flow or subflow's METADATA only (activate/deactivate, name, description, run-as). | `flow_sys_id`*, `type`, `active`, `name`, `description`, `run_as` |
+| `update_flow` | Write | Update a flow or subflow's METADATA only (activate/deactivate, name, description, run-as). | `flow_sys_id`*, `type`, `active`, `name`, `description`, `run_as` |
 | `test_flow` | Scripting | Run a published flow or subflow synchronously (foreground) with sample inputs and return its context id and outputs (needs SCRIPTING_ENABLED). | `flow_sys_id`*, `test_inputs`, `async` |
 | `get_flow_error_log` |  | Get detailed error logs for failed flow executions | `flow_sys_id`*, `days`, `limit` |
 
@@ -587,7 +587,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `create_playbook` | Now Assist | Create (or update) a NowAIKit playbook definition with ordered steps that chain tool calls, stored as system property nowaikit.playbook.<name>; run it with execute_playbook (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `steps`* |
+| `create_playbook` | Now Assist + Write | Create (or update) a NowAIKit playbook definition with ordered steps that chain tool calls, stored as system property nowaikit.playbook.<name>; run it with execute_playbook (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `steps`* |
 | `execute_playbook` | Now Assist | Execute a playbook step by step, passing results forward through context (requires NOW_ASSIST_ENABLED). | `playbook`*, `context`, `dry_run`, `async` |
 | `list_playbooks` |  | List stored NowAIKit playbook definitions (system properties nowaikit.playbook.*) | `limit` |
 
@@ -637,8 +637,8 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `upload_attachment` | Write | Attach a file to a ServiceNow record (requires WRITE_ENABLED=true). | `table`*, `record_sys_id`*, `file_name`, `file_path`, `content_type`, `source_url`, `source_auth_header`, `content_base64` |
 | `list_email_templates` |  | List email notification templates used by notifications | `query`, `limit` |
 | `list_notification_subscriptions` |  | List user subscriptions to notifications (who has opted in/out) | `user_sys_id`, `notification_sys_id`, `limit` |
-| `send_emergency_broadcast` |  | [Write] Send emergency broadcast notification to users or groups | `subject`*, `body`*, `recipients`*, `channels` |
-| `schedule_notification` |  | [Write] Explain how to send a notification at a set time. | `notification_id`*, `schedule`*, `active` |
+| `send_emergency_broadcast` | Write | [Write] Send emergency broadcast notification to users or groups | `subject`*, `body`*, `recipients`*, `channels` |
+| `schedule_notification` |  | Not supported: this does not schedule a notification and changes nothing. | `notification_id`*, `schedule`*, `active` |
 
 ## System properties
 
@@ -647,14 +647,14 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `get_system_property` |  | Get a ServiceNow system property value and metadata by name | `name`* |
-| `set_system_property` |  | Create or update a ServiceNow system property value. | `name`*, `value`*, `description`, `type` |
-| `list_system_properties` |  | List system properties with optional filtering | `query`, `category`, `type`, `limit` |
-| `delete_system_property` |  | Delete a system property by name. | `name`* |
+| `set_system_property` | Write | Create or update a ServiceNow system property value. | `name`*, `value`*, `description`, `type` |
+| `list_system_properties` |  | List system properties (sys_properties) filtered by category, type or an encoded query. | `query`, `category`, `type`, `limit` |
+| `delete_system_property` | Write | Delete a system property by name. | `name`* |
 | `search_system_properties` |  | Search system properties by name, value, or description | `search`*, `limit` |
 | `bulk_get_properties` |  | Retrieve multiple system property values in a single call | `names`* |
-| `bulk_set_properties` |  | Create or update multiple system properties in a single operation. | `properties`* |
+| `bulk_set_properties` | Write | Create or update multiple system properties in a single operation. | `properties`* |
 | `export_properties` |  | Export system properties matching a query to a JSON object (useful for environment snapshots) | `category`, `query` |
-| `import_properties` |  | Import (create or update) system properties from a JSON object. | `properties`*, `dry_run` |
+| `import_properties` | Write | Import (create or update) system properties from a JSON object. | `properties`*, `dry_run` |
 | `validate_property` |  | Validate a property value against its declared type constraints without saving | `name`*, `value`* |
 | `list_property_categories` |  | List all unique property categories with their record counts |  |
 | `get_property_history` |  | Get audit history of changes to a system property | `name`*, `limit` |
@@ -671,7 +671,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `run_instance_scan` | Write | Start an Instance Scan through the CI/CD API: a saved suite scan (by suite or combo), a suite against scoped apps or update sets, a point scan of one record, or a full scan. | `scan_type`*, `suite`, `combo_sys_id`, `target_table`, `target_sys_id`, `app_scope_sys_ids`, `update_set_sys_ids`, `async` |
 | `get_ecc_queue` |  | Inspect the ECC queue (ecc_queue), MID server probes/sensors, by state, agent, or topic | `state`, `queue`, `agent`, `topic`, `limit` |
 | `resubmit_ecc_probe` | Write | Re-queue an ECC probe/sensor by setting its state back to ready (ecc_queue). | `sys_id`* |
-| `run_fix_script` | Scripting | Execute a fix script (sys_script_fix) by name or sys_id on the server. | `name`, `sys_id`, `async` |
+| `run_fix_script` | Scripting | Run a saved fix script (sys_script_fix), found by name or sys_id, by executing its script body on the server. | `name`, `sys_id`, `async` |
 
 ## CMDB reconciliation
 
@@ -680,7 +680,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `cmdb_find_duplicates` |  | Find duplicate CIs by matching on specified fields (in-memory grouping) | `ci_class`, `match_fields`, `limit`, `async` |
-| `cmdb_find_orphans` |  | Find CIs with no relationships in cmdb_rel_ci | `ci_class`, `limit`, `async` |
+| `cmdb_find_orphans` |  | Find CIs with no relationships: scans up to `limit` active CIs of a class and keeps those that are neither parent nor child in cmdb_rel_ci. | `ci_class`, `limit`, `async` |
 | `cmdb_find_stale` |  | Find CIs not updated within a given number of days that are still operational. | `ci_class`, `lifecycle_model`, `days_threshold`, `limit`, `async` |
 | `cmdb_reconcile` | CMDB write | Act on duplicate, stale, or orphan CIs, merge, retire, or remove (requires CMDB_WRITE_ENABLED). | `action`*, `targets`*, `dry_run`, `retire_using`, `async` |
 
@@ -701,7 +701,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `create_business_service` | Write | Create a business service (cmdb_ci_service). | `name`*, `owned_by`, `support_group`, `fields` |
+| `create_business_service` | CMDB write | Create a business service CI (cmdb_ci_service) with an optional owner, support group and extra fields. | `name`*, `owned_by`, `support_group`, `fields` |
 | `create_service_offering` | Write | Create a service offering under a business service (service_offering). | `name`*, `parent`, `support_group`, `fields` |
 | `list_service_offerings` |  | List service offerings (service_offering), optionally by parent business service | `parent`, `query`, `limit` |
 
@@ -711,12 +711,12 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `nlq_query` |  | Ask a natural language question and get structured ServiceNow data (ServiceNow NLQ API) | `question`*, `table`, `limit` |
-| `ai_search` |  | Semantic AI-powered search across KB, catalog, incidents (ServiceNow AI Search) | `query`*, `sources`, `search_app`, `limit` |
-| `categorize_incident` |  | Suggest category, assignment group, and priority for an incident by analysing similar resolved incidents (Table API). | `short_description`*, `description` |
-| `get_virtual_agent_topics` |  | List Virtual Agent topics available in the instance (sys_cs_topic) | `active`, `category`, `limit` |
-| `get_ms_copilot_topics` |  | List the Virtual Agent topics (sys_cs_topic) that back a Microsoft Copilot integration. | `limit` |
-| `get_pi_models` |  | List available Predictive Intelligence solutions (classification/similarity models) |  |
+| `nlq_query` | Now Assist | Answer a plain-English question about ServiceNow data. | `question`*, `table`, `limit` |
+| `ai_search` | Now Assist | Semantic search across knowledge articles, catalog items and incidents with ServiceNow AI Search, optionally limited to some sources or one AI Search application. | `query`*, `sources`, `search_app`, `limit` |
+| `categorize_incident` | Now Assist | Suggest category, assignment group, and priority for an incident by analysing similar resolved incidents (Table API). | `short_description`*, `description` |
+| `get_virtual_agent_topics` | Now Assist | List Virtual Agent topics available in the instance (sys_cs_topic) | `active`, `category`, `limit` |
+| `get_ms_copilot_topics` | Now Assist | List the Virtual Agent topics (sys_cs_topic) that back a Microsoft Copilot integration. | `limit` |
+| `get_pi_models` | Now Assist | List available Predictive Intelligence solutions (classification/similarity models) |  |
 
 ## Now Assist skills
 
@@ -724,10 +724,10 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `create_now_assist_skill` | Now Assist | Create a draft Now Assist skill: a OneExtend capability (type skill, holding the input/output schema and prompt template in its metadata) plus its sn_nowassist_skill_config registration. | `name`*, `description`*, `input_schema`*, `output_schema`*, `prompt_template`*, `model`, `skill_family`, `active` |
+| `create_now_assist_skill` | Now Assist + Write | Create a draft Now Assist skill: a OneExtend capability (type skill, holding the input/output schema and prompt template in its metadata) plus its sn_nowassist_skill_config registration. | `name`*, `description`*, `input_schema`*, `output_schema`*, `prompt_template`*, `model`, `skill_family`, `active` |
 | `list_now_assist_skills` | Now Assist | List Now Assist skill definitions (requires NOW_ASSIST_ENABLED) | `active`, `limit`, `query` |
 | `get_now_assist_skill` | Now Assist | Get a single Now Assist skill definition by sys_id (requires NOW_ASSIST_ENABLED) | `sys_id`* |
-| `test_now_assist_skill` | Now Assist | Invoke a Now Assist skill with test input to verify behavior (requires NOW_ASSIST_ENABLED) | `skill_sys_id`*, `test_input`*, `async` |
+| `test_now_assist_skill` | Now Assist + Scripting | Invoke a Now Assist skill with test input to verify behavior (requires NOW_ASSIST_ENABLED) | `skill_sys_id`*, `test_input`*, `async` |
 
 ## AI agents and agentic workflows
 
@@ -735,10 +735,10 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `create_ai_agent` | Now Assist | Create an AI agent definition with optional auto-generated ACLs (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `capabilities`*, `auto_generate_acls`, `role`, `instructions` |
-| `list_ai_agents` |  | List AI agent definitions (AI Agent Studio, sn_aia_agent) with their active flag from sn_aia_agent_config | `active`, `agent_type`, `limit` |
+| `create_ai_agent` | Now Assist + Write | Create an AI agent definition with optional auto-generated ACLs (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `capabilities`*, `auto_generate_acls`, `role`, `instructions` |
+| `list_ai_agents` |  | List AI agent definitions (AI Agent Studio, sn_aia_agent) with their active flag from sn_aia_agent_config. | `active`, `agent_type`, `limit` |
 | `get_ai_agent` |  | Get an AI agent definition with its config, tools, versions and execute ACLs | `sys_id`* |
-| `create_agentic_workflow` | Now Assist | Create an agentic workflow linked to an AI agent (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `agent_sys_id`*, `steps`*, `trigger_conditions`, `execution_mode` |
+| `create_agentic_workflow` | Now Assist + Write | Create an agentic workflow linked to an AI agent (requires NOW_ASSIST_ENABLED + WRITE_ENABLED) | `name`*, `description`*, `agent_sys_id`*, `steps`*, `trigger_conditions`, `execution_mode` |
 
 ## AI agent executions
 
@@ -746,8 +746,8 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `list_ai_agent_executions` |  | List recent Now Assist AI Agent execution plans (sn_aia_execution_plan) | `status`, `query`, `limit` |
-| `get_ai_agent_execution` |  | Get an AI Agent execution plan with its steps/tool calls (sn_aia_execution_plan + sn_aia_execution_task) | `sys_id`* |
+| `list_ai_agent_executions` |  | List recent AI agent runs (sn_aia_execution_plan), one row per run. | `status`, `query`, `limit` |
+| `get_ai_agent_execution` |  | Get one AI agent run (sn_aia_execution_plan) with its steps and tool calls (sn_aia_execution_task). | `sys_id`* |
 | `list_agent_use_cases` |  | List AI Agent Studio use cases (sn_aia_usecase) and their configuration | `query`, `limit` |
 
 ## AI Agent Studio
@@ -789,10 +789,10 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `sn_mcp_status` |  | Check whether this instance's own MCP servers (ServiceNow MCP Server Console, Action Fabric) are usable from here: endpoint health, OAuth/JWT readiness of the current connection, and each server's status and tool coun... |  |
+| `sn_mcp_status` |  | Check whether the instance's own ServiceNow MCP servers (MCP Server Console, Action Fabric) can be used from here: endpoint health, OAuth (JWT) readiness of the current connection, and each server's status and tool co... |  |
 | `sn_mcp_list_servers` |  | List the ServiceNow MCP servers defined on the instance (MCP Server Console registry, including out-of-box ITSM, ITOM, CMDB and SPM servers when installed), with status, endpoint URL and attached tools. | `status` |
 | `sn_mcp_list_tools` |  | List the tools a ServiceNow MCP server exposes (live tools/list over MCP, with input schemas and annotations). | `server`* |
-| `sn_mcp_call_tool` | Write | Call a tool on one of the instance's own MCP servers (Now Assist / Otto skills, subflows, actions, Knowledge Graph, scripted REST tools). | `server`*, `tool`*, `arguments` |
+| `sn_mcp_call_tool` |  | Call a tool on one of the instance's own MCP servers (Now Assist / Otto skills, subflows, actions, Knowledge Graph, scripted REST tools). | `server`*, `tool`*, `arguments` |
 | `sn_mcp_activate_server` | Write | Activate or deactivate a ServiceNow MCP server, and optionally attach tool definitions to it by name (admin setup helper for MCP Server Console). | `server`*, `status`, `add_tools` |
 | `sn_a2a_list_agents` |  | List ServiceNow AI agents (Otto / AI Agent Studio) and whether each is exposed to external callers over A2A, with its agent card URL. | `exposed_only`, `search`, `limit` |
 | `sn_a2a_get_agent_card` |  | Fetch the A2A agent card of a ServiceNow AI agent (skills, capabilities, supported protocol versions). | `agent`* |
@@ -816,9 +816,9 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `ml_predict_change_risk` |  | Predict the risk level of a change request using historical ML analysis | `change_sys_id`, `type`, `category` |
 | `ml_detect_anomalies` |  | Run anomaly detection on operational metrics (alert volume, incident trends, etc.) | `table`*, `field`*, `days`, `threshold` |
 | `ml_forecast_incidents` |  | Forecast incident volume for the next N days based on historical trends | `days_ahead`, `category`, `priority`, `async` |
-| `ml_train_incident_classifier` |  | Trigger training of the incident classification ML solution. | `solution_name`, `dry_run`, `async` |
-| `ml_train_change_risk` |  | Trigger training of the change risk prediction ML model. | `solution_name`, `dry_run`, `async` |
-| `ml_train_anomaly_detector` |  | Trigger training of an anomaly detection model for a specific table/field. | `table`*, `field`*, `async` |
+| `ml_train_incident_classifier` | Write | Start training of the Predictive Intelligence classification solution on incident, or the solution you name. | `solution_name`, `dry_run`, `async` |
+| `ml_train_change_risk` | Write | Start training of the Predictive Intelligence classification solution on change_request, or the solution you name. | `solution_name`, `dry_run`, `async` |
+| `ml_train_anomaly_detector` |  | Not supported: this does not train an anomaly detector and changes nothing. | `table`*, `field`*, `async` |
 | `ml_evaluate_model` |  | Get accuracy, training status, and metrics for a trained ML solution | `model_sys_id`* |
 | `ml_model_training_history` |  | Get training run history and accuracy trends for an ML solution over time | `model_sys_id`*, `days` |
 | `ml_virtual_agent_nlu` |  | Analyse Virtual Agent NLU performance, conversation completion rates and fallback metrics | `topic_sys_id`, `days` |
@@ -832,10 +832,10 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `create_va_topic` |  | Create a new Virtual Agent conversation topic. | `name`*, `description`, `category`, `active`, `fulfillment_type` |
-| `update_va_topic` |  | Update a Virtual Agent topic properties. | `sys_id`*, `fields`* |
+| `create_va_topic` | Write | Create a Virtual Agent topic record (sys_cs_topic) with a name, description, category and active flag. | `name`*, `description`, `category`, `active`, `fulfillment_type` |
+| `update_va_topic` | Write | Update a Virtual Agent topic properties. | `sys_id`*, `fields`* |
 | `get_va_topic` |  | Get Virtual Agent topic details including intent and trigger phrases | `sys_id`* |
-| `list_va_topics_full` |  | List all Virtual Agent topics with category and status details | `active`, `category`, `query`, `limit` |
+| `list_va_topics_full` |  | List Virtual Agent topics (sys_cs_topic) with category, active flag, description and fulfillment type, filtered by active state, category title or an encoded query. | `active`, `category`, `query`, `limit` |
 | `get_va_conversation` |  | Get conversation history for a Virtual Agent session | `conversation_id`*, `limit` |
 | `list_va_conversations` |  | List recent Virtual Agent conversations | `topic_sys_id`, `user_sys_id`, `limit` |
 | `list_va_categories` |  | List Virtual Agent topic categories | `limit` |
@@ -849,7 +849,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_csm_case_tasks` |  | List the tasks on a CSM case (sn_customerservice_task). | `case`*, `active`, `limit` |
 | `advance_hr_case` | Write | Advance an HR case to its next state/stage (sn_hr_core_case). | `case`*, `state`, `work_notes` |
 | `search_hr_knowledge` |  | Search HR-scoped knowledge articles (kb_knowledge in HR knowledge bases). | `query`*, `kb`, `limit` |
-| `mcp_health_check` |  | Health check: confirm the instance is reachable and the configured credentials resolve to a valid user. |  |
+| `mcp_health_check` |  | Check that this NowAIKit server can reach the configured ServiceNow instance and that its credentials sign in as a valid user. |  |
 | `summarize_record` |  | Summarize a record (incident/case/etc.) using the Now Assist summarization skill when available, otherwise return the assembled record + activity for the caller to summarize. | `table`*, `record`* |
 | `get_case_sentiment` |  | Assess customer sentiment on a CSM case via the Now Assist sentiment skill when available, else return the case + customer comments for sentiment analysis. | `case`*, `table` |
 | `generate_case_activity_response` |  | Draft an agent reply for a CSM case activity stream via the Now Assist activity-response skill when available, else return the case context to draft from. | `case`*, `table`, `instruction` |
@@ -874,8 +874,8 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_hr_tasks` |  | List HR tasks associated with an HR case | `hr_case_sysid`*, `state` |
 | `create_hr_task` | Write | Create a task within an HR case (requires WRITE_ENABLED=true) | `hr_case_sysid`*, `short_description`*, `assigned_to`, `due_date` |
 | `get_hr_case_activity` |  | Get the full activity log and journal entries for an HR case | `hr_case_sysid`* |
-| `create_onboarding_case` |  | Create an employee onboarding case with all standard tasks. | `employee_sys_id`*, `start_date`*, `department`, `manager`, `location`, `job_title`, `hr_service` |
-| `create_offboarding_case` |  | Create an employee offboarding case with exit tasks. | `employee_sys_id`*, `last_day`*, `reason`, `hr_service`, `manager` |
+| `create_onboarding_case` | Write | Create an employee onboarding case with all standard tasks. | `employee_sys_id`*, `start_date`*, `department`, `manager`, `location`, `job_title`, `hr_service` |
+| `create_offboarding_case` | Write | Create an employee offboarding case with exit tasks. | `employee_sys_id`*, `last_day`*, `reason`, `hr_service`, `manager` |
 | `get_hr_lifecycle_events` |  | Get HR lifecycle events for an employee (promotions, transfers, leaves) | `employee_sys_id`*, `event_type`, `limit` |
 | `list_hr_document_templates` |  | List available HR document templates (offer letters, contracts, policies) | `category`, `active`, `limit` |
 
@@ -891,11 +891,11 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_csm_cases` |  | List CSM cases with optional filters (account, contact, state, priority) | `account`, `contact`, `state`, `priority`, `limit`, `query` |
 | `close_csm_case` | Write | Close a CSM case with resolution details (requires WRITE_ENABLED=true) | `sys_id`*, `resolution_code`, `resolution_notes`* |
 | `get_csm_account` |  | Get details of a customer account including contacts and open cases count | `name_or_sysid`* |
-| `list_csm_accounts` |  | List customer accounts with optional search filter | `query`, `active`, `limit` |
+| `list_csm_accounts` |  | List Customer Service Management customer accounts (customer_account), optionally filtered by text in the name. | `query`, `active`, `limit` |
 | `get_csm_contact` |  | Get details of a customer contact (name, account, phone, email) | `name_or_sysid`* |
 | `list_csm_contacts` |  | List contacts for an account or search across all contacts | `account_sysid`, `query`, `limit` |
 | `get_csm_case_sla` |  | Get SLA details and remaining time for a CSM case | `case_sysid`* |
-| `list_csm_products` |  | List products and services available in the CSM catalog | `query`, `limit` |
+| `list_csm_products` |  | List products and services available in the CSM catalog. | `query`, `limit`, `fields` |
 
 ## Security Operations and GRC
 
@@ -906,9 +906,9 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `create_security_incident` | Write | Create a Security Operations incident (requires WRITE_ENABLED=true) | `short_description`*, `category`*, `subcategory`, `severity`, `description`, `affected_cis`, `assignment_group` |
 | `get_security_incident` |  | Get full details of a security incident by number or sys_id | `number_or_sysid`* |
 | `update_security_incident` | Write | Update a security incident record (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_security_incidents` |  | List security incidents with filters (severity, state, category) | `state`, `severity`, `category`, `limit`, `query` |
-| `list_vulnerabilities` |  | List vulnerable items (sn_vul_vulnerable_item, VIT...: one vulnerability on one CI) from Vulnerability Response, with CVE, KEV flag, risk rating, CI, group and remediation target date. | `state`, `severity`, `ci_sysid`, `cve`, `kev`, `active`, `source`, `limit`, `query` |
-| `get_vulnerability` |  | Get a vulnerability record by reference: VIT... | `number_or_sysid`* |
+| `list_security_incidents` |  | List Security Incident Response incidents (sn_si_incident) filtered by state, severity, category or an encoded query, with display values. | `state`, `severity`, `category`, `limit`, `query` |
+| `list_vulnerabilities` |  | List vulnerable items (sn_vul_vulnerable_item, VIT...: one vulnerability on one CI) from Vulnerability Response, with CVE, KEV flag, risk rating, CI, group and remediation target date. | `state`, `severity`, `ci_sysid`, `cve`, `kev`, `active`, `source`, `search`, `limit`, `query` |
+| `get_vulnerability` |  | Get a vulnerability record. | `number_or_sysid`* |
 | `update_vulnerability` | Write | Update a vulnerable item (VIT) or remediation task (VUL) (requires WRITE_ENABLED=true). | `sys_id`*, `fields`, `defer_until`, `reason`, `compensating_controls` |
 | `create_change_from_remediation_task` | Write | Create a change for a Vulnerability Response remediation task (VUL...) the same way the "Create Change" action does (sn_vul.ChangeMgmt actionCreateChange): the change, its link to the task, the vulnerable item links a... | `remediation_task`*, `short_description`, `change_type`, `assignment_group`, `assigned_to`, `justification`, `implementation_plan`, `end_date`, `add_cis` |
 | `list_grc_risks` |  | List GRC (Governance, Risk, Compliance) risk entries | `state`, `category`, `limit` |
@@ -916,10 +916,10 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `list_grc_controls` |  | List GRC controls with optional filter by risk or policy | `risk_sysid`, `state`, `limit` |
 | `get_threat_intelligence` |  | Query threat intelligence data, IOCs, threat actors, and campaigns | `query`*, `type`, `limit` |
 | `list_security_playbooks` |  | List available security response playbooks | `active`, `category`, `limit` |
-| `run_security_playbook` |  | Check how a security response playbook would run on an incident. | `playbook_sys_id`*, `incident_sys_id`*, `parameters`, `async` |
+| `run_security_playbook` |  | Not supported: this does not start a security playbook and changes nothing. | `playbook_sys_id`*, `incident_sys_id`*, `parameters` |
 | `get_security_dashboard` |  | Security posture: active security incidents by severity, active vulnerable items by risk rating, KEV items open, and incidents resolved in the period | `days` |
-| `scan_vulnerabilities` |  | Trigger a vulnerability scan for specified CIs or groups. | `ci_sys_ids`, `group`, `scan_type`, `async` |
-| `create_grc_risk` |  | Create a new GRC risk entry. | `name`*, `category`*, `description`, `impact`, `likelihood`, `owner` |
+| `scan_vulnerabilities` |  | Not supported: this does not start a vulnerability scan and changes nothing. | `ci_sys_ids`, `group`, `scan_type` |
+| `create_grc_risk` | Write | Create a new GRC risk entry. | `name`*, `category`*, `description`, `impact`, `likelihood`, `owner` |
 | `list_compliance_policies` |  | List GRC compliance policies and their current status | `state`, `limit` |
 | `get_compliance_assessment` |  | Get compliance assessment results for a policy or control | `policy_sys_id`, `control_sys_id` |
 | `list_audit_results` |  | List audit results and findings | `state`, `severity`, `limit` |
@@ -943,13 +943,13 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_assets` |  | List IT assets with optional filtering by state, class, or assigned user | `asset_class`, `state`, `assigned_to`, `location`, `query`, `limit` |
 | `get_asset` |  | Get full details of an IT asset including financial and lifecycle data | `sys_id`* |
-| `create_asset` |  | Create a new IT asset record. | `display_name`*, `asset_tag`, `model_category`, `model`, `serial_number`, `assigned_to`, `location`, `cost`, `cost_center`, `purchase_date` |
-| `update_asset` |  | Update an IT asset record. | `sys_id`*, `fields`* |
-| `retire_asset` |  | Retire an IT asset (mark as disposed/retired). | `sys_id`*, `disposal_reason`, `disposal_date` |
+| `create_asset` | Write | Create a new IT asset record. | `display_name`*, `asset_tag`, `model_category`, `model`, `serial_number`, `assigned_to`, `location`, `cost`, `cost_center`, `purchase_date` |
+| `update_asset` | Write | Update fields on an IT asset record (alm_asset) by sys_id. | `sys_id`*, `fields`* |
+| `retire_asset` | Write | Retire an IT asset (mark as disposed/retired). | `sys_id`*, `disposal_reason`, `disposal_date` |
 | `list_software_licenses` |  | List software license records with compliance status | `query`, `limit` |
 | `get_license_compliance` |  | Get license compliance summary, purchased vs. | `license_sys_id` |
 | `list_asset_contracts` |  | List asset maintenance and support contracts | `asset_sys_id`, `active`, `limit` |
-| `track_asset_lifecycle` |  | Track asset lifecycle events and stage transitions | `asset_id`*, `new_stage`*, `notes` |
+| `track_asset_lifecycle` | Write | Move an asset (alm_asset) to a new lifecycle stage by setting its install status and substatus: in_stock, in_use, in_maintenance, retired, disposed, missing or in_transit, with optional work notes. | `asset_id`*, `new_stage`*, `notes` |
 | `get_license_optimization` |  | Analyze software license usage and recommend optimizations | `software_name`, `threshold_pct` |
 
 ## Agile development
@@ -982,7 +982,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_portfolios` |  | List Strategic Portfolio Management portfolios (pm_portfolio). | `query`, `limit`, `fields` |
 | `get_portfolio` |  | Get a portfolio (pm_portfolio) by sys_id, with the projects linked to it. | `sys_id`* |
-| `list_programs` |  | List SPM programs (pm_program). | `query`, `limit`, `fields` |
+| `list_programs` |  | List Strategic Portfolio Management programs (pm_program), the groups of related projects, with an optional encoded query. | `query`, `limit`, `fields` |
 | `list_demands` |  | List SPM demands (dmn_demand), the intake pipeline that feeds projects. | `query`, `limit`, `fields` |
 | `create_demand` | Write | Create an SPM demand (dmn_demand). | `short_description`*, `description`, `fields` |
 | `list_goals` |  | List SPM goals (sn_gf_goal), the strategic goals portfolios and programs align to. | `query`, `limit`, `fields` |
@@ -998,8 +998,8 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `get_devops_pipeline` |  | Get details of a specific DevOps pipeline | `sys_id`* |
 | `list_deployments` |  | List recent application deployments tracked in ServiceNow | `pipeline_sys_id`, `environment`, `state`, `limit` |
 | `get_deployment` |  | Get details and status of a specific deployment | `sys_id`* |
-| `create_devops_change` |  | Create a change request linked to a DevOps deployment for change governance. | `short_description`*, `pipeline`, `environment`*, `artifact`, `type`, `assigned_to`, `assignment_group` |
-| `track_deployment` |  | Record a deployment event in ServiceNow (a DevOps task execution, linked to the pipeline deploy step and environment when they exist) for audit and velocity tracking. | `pipeline`, `environment`*, `artifact_name`*, `artifact_version`, `status`*, `notes`, `execution_url` |
+| `create_devops_change` | Write | Create a change request linked to a DevOps deployment for change governance. | `short_description`*, `pipeline`, `environment`*, `artifact`, `type`, `assigned_to`, `assignment_group` |
+| `track_deployment` | Write | Record a deployment event in ServiceNow (a DevOps task execution, linked to the pipeline deploy step and environment when they exist) for audit and velocity tracking. | `pipeline`, `environment`*, `artifact_name`*, `artifact_version`, `status`*, `notes`, `execution_url` |
 | `get_devops_insights` |  | Get deployment frequency, failure rate, and lead time metrics for a pipeline | `pipeline_sys_id`, `days` |
 
 ## Service Portal and UI Builder
@@ -1016,13 +1016,13 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | `get_portal_page` |  | Get details of a specific Service Portal page including its layout | `sys_id`* |
 | `list_portal_widgets` |  | List Service Portal widgets with optional search by name or category | `query`, `limit` |
 | `get_portal_widget` |  | Get full source code (HTML, CSS, client/server scripts) of a Service Portal widget | `id_or_sysid`* |
-| `create_portal_widget` | Write | Create a new Service Portal widget with template, CSS, and scripts (requires WRITE_ENABLED=true) | `name`*, `id`*, `template`, `css`, `client_script`, `server_script`, `option_schema`, `demo_data` |
-| `update_portal_widget` | Write | Update an existing Service Portal widget's source code (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
+| `create_portal_widget` | Scripting | Create a new Service Portal widget with template, CSS, and scripts. | `name`*, `id`*, `template`, `css`, `client_script`, `server_script`, `option_schema`, `demo_data` |
+| `update_portal_widget` | Scripting | Update an existing Service Portal widget's source code. | `sys_id`*, `fields`* |
 | `list_widget_instances` |  | List instances of a specific widget placed on portal pages | `widget_sys_id`*, `limit` |
 | `list_ux_apps` |  | List Next Experience (UI Builder) applications | `query`, `limit` |
 | `get_ux_app` |  | Get configuration details of a Next Experience application | `sys_id_or_name`* |
 | `list_ux_pages` |  | List pages within a Next Experience (UI Builder) application | `app_sys_id`*, `query`, `limit` |
-| `list_portal_themes` |  | List Service Portal themes (color palettes, CSS variables) | `limit` |
+| `list_portal_themes` |  | List Service Portal themes by name. | `limit` |
 | `get_portal_theme` |  | Get full details of a Service Portal theme including CSS variables | `sys_id`* |
 
 ## Workspaces and UX
@@ -1033,20 +1033,20 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_uib_pages` |  | List UI Builder pages (app routes with their screen collections) and their route configurations | `limit`, `app` |
 | `get_uib_page` |  | Get details of a specific UI Builder page (screen collection) including its routes and screen variants | `sys_id`* |
-| `create_uib_page` |  | Create a new UI Builder page: a screen collection (sys_ux_screen_type) plus, when app is given, its route (sys_ux_app_route). | `title`*, `path`*, `app`, `layout` |
-| `update_uib_page` |  | Update an existing UI Builder page (title and/or route path). | `sys_id`*, `title`, `path`, `layout` |
-| `delete_uib_page` |  | Delete a UI Builder page (screen collection) with its routes and screen variants. | `sys_id`* |
+| `create_uib_page` | Write | Create a new UI Builder page: a screen collection (sys_ux_screen_type) plus, when app is given, its route (sys_ux_app_route). | `title`*, `path`*, `app`, `layout` |
+| `update_uib_page` | Write | Rename a UI Builder page or change its route path: updates the screen collection (sys_ux_screen_type) and every route that points to it (sys_ux_app_route). | `sys_id`*, `title`, `path`, `layout` |
+| `delete_uib_page` | Write | Delete a UI Builder page (screen collection) with its routes and screen variants. | `sys_id`* |
 | `list_uib_components` |  | List available UI Builder components (macroponents) in the instance | `limit`, `scope` |
-| `create_uib_component` |  | Create a custom UI Builder component (macroponent). | `name`*, `label`*, `description`, `category` |
-| `update_uib_component` |  | Update a UI Builder component. | `sys_id`*, `label`, `description` |
+| `create_uib_component` | Scripting | Create a custom UI Builder component record (sys_ux_macroponent) with a name, category and description. | `name`*, `label`*, `description`, `category` |
+| `update_uib_component` | Scripting | Update a UI Builder component record (sys_ux_macroponent) by sys_id. | `sys_id`*, `label`, `description` |
 | `list_uib_data_brokers` |  | List UI Builder data brokers (data sources for pages) | `page_sys_id`, `limit` |
-| `create_uib_data_broker` |  | Create a UI Builder transform data broker (server script) that returns records from a table. | `name`*, `table`*, `query`, `page`, `fields` |
+| `create_uib_data_broker` | Scripting | Create a UI Builder transform data broker (server script) that returns records from a table. | `name`*, `table`*, `query`, `page`, `fields` |
 | `list_workspaces` |  | List all configurable agent workspaces | `active`, `limit` |
 | `get_workspace` |  | Get details of a configurable agent workspace including tabs and lists | `sys_id`* |
-| `create_workspace` |  | Create a new configurable workspace config (sys_aw_master_config) with a default list for its primary table. | `name`*, `description`, `table`*, `icon`, `url`, `navigation_type`, `columns` |
-| `configure_workspace_list` |  | Add or update a list view in an agent workspace. | `workspace_sys_id`*, `table`*, `title`*, `query`, `columns`, `category`, `order` |
-| `create_ux_app_route` |  | Register a new route (URL path) in a UX app. | `app_sys_id`*, `path`*, `page_sys_id`*, `title` |
-| `create_ux_experience` |  | Create a new UX Experience (app shell) configuration. | `name`*, `app_sys_id`*, `landing_page`, `path` |
+| `create_workspace` | Write | Create a new configurable workspace config (sys_aw_master_config) with a default list for its primary table. | `name`*, `description`, `table`*, `icon`, `url`, `navigation_type`, `columns` |
+| `configure_workspace_list` | Write | Create a list in a configurable workspace (sys_aw_list) with a table, title, encoded query condition, columns and order, under a list category that is created if the workspace has none. | `workspace_sys_id`*, `table`*, `title`*, `query`, `columns`, `category`, `order` |
+| `create_ux_app_route` | Write | Add a route (sys_ux_app_route) to a UX app config that points a URL path at a UI Builder page (screen collection). | `app_sys_id`*, `path`*, `page_sys_id`*, `title` |
+| `create_ux_experience` | Write | Create a UX experience (app shell): a UX app config (sys_ux_app_config) plus a page registry entry (sys_ux_page_registry) with a URL path and landing route, linked to a parent UX application. | `name`*, `app_sys_id`*, `landing_page`, `path` |
 
 ## Mobile
 
@@ -1056,13 +1056,13 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 |------|------|--------------|------------|
 | `list_mobile_app_configs` |  | List ServiceNow mobile app configurations | `active`, `limit` |
 | `get_mobile_app_config` |  | Get details of a specific mobile app configuration | `sys_id`* |
-| `create_mobile_app_config` |  | Create a new mobile app configuration. | `name`*, `description`, `branding_color`, `navigation`, `type` |
+| `create_mobile_app_config` | Write | Create a new mobile app configuration. | `name`*, `description`, `branding_color`, `navigation`, `type` |
 | `list_mobile_applets` |  | List mobile applets (mini-apps within the mobile experience) | `app_config`, `limit` |
-| `create_mobile_applet` |  | Create a mobile applet in a mobile app. | `name`*, `table`*, `icon`, `app_config`, `query`, `description` |
-| `list_mobile_layouts` |  | List mobile layout configurations | `limit` |
-| `create_mobile_layout` |  | Create a mobile layout for a specific view. | `name`*, `table`*, `type`, `template`, `description` |
-| `configure_offline_sync` |  | Configure which records of a table are available offline in mobile: sets the data item offline query condition, and optionally marks a screen available offline and enables offline on an app config. | `table`*, `query`, `max_records`, `data_item`, `screen`, `app_config` |
-| `send_push_notification` |  | Send a push notification to ServiceNow mobile app users (Now Mobile / Mobile Agent) the way ServiceNow does it: an event fires a push-only notification whose push message carries the text. | `user`, `group`, `users`, `groups`, `title`*, `body`*, `action_url`, `table`, `record_sys_id`, `push_app`, `setup_only` |
+| `create_mobile_applet` | Write | Create a mobile list screen (sys_sg_list_screen) backed by a new data item (sys_sg_data_item) for a table and optional encoded query, with an icon. | `name`*, `table`*, `icon`, `app_config`, `query`, `description` |
+| `list_mobile_layouts` |  | List mobile card layouts (sys_sg_view_config) with their table, card template, description and active flag. | `limit` |
+| `create_mobile_layout` | Write | Create a mobile card layout (sys_sg_view_config) for a table, using a card template (sys_sg_view_template, default the first active one). | `name`*, `table`*, `type`, `template`, `description` |
+| `configure_offline_sync` | Write | Configure which records of a table are available offline in mobile: sets the data item offline query condition, and optionally marks a screen available offline and enables offline on an app config. | `table`*, `query`, `max_records`, `data_item`, `screen`, `app_config` |
+| `send_push_notification` | Write | Send a push notification to ServiceNow mobile app users (Now Mobile / Mobile Agent) the way ServiceNow does it: an event fires a push-only notification whose push message carries the text. | `user`, `group`, `users`, `groups`, `title`*, `body`*, `action_url`, `table`, `record_sys_id`, `push_app`, `setup_only` |
 | `get_mobile_analytics` |  | Get mobile app usage analytics, sessions, active users, popular applets | `days` |
 
 ## Surveys and assessments
@@ -1092,12 +1092,12 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `get_ai_model_providers` |  | Which LLM provider each Otto (Now Assist) skill and AI agent capability uses: the default, active OneExtend definition per capability (sys_one_extend_definition_config), grouped by provider (Now LLM, Azure OpenAI, AWS... | `skill`, `provider`, `agents_only`, `summary_only`, `limit` |
-| `get_ai_runtime_metrics` |  | AI runtime health over a time window: AI agent executions by agent and state with average duration, LLM tokens and p95 latencies (sn_aia_execution_plan), agent tool calls and failures (sn_aia_tools_execution), slowest... | `days`, `agent`, `limit` |
-| `list_ai_inventory_cis` |  | AI and MCP configuration items in the CMDB: AI functions (cmdb_ci_function_ai), MCP servers (cmdb_ci_function_mcp, with mcp_url), AI applications (cmdb_ci_appl_ai_application) and AI model deployments (cmdb_ci_ai_mode... | `ci_type`, `mode`, `name`, `limit` |
-| `get_agent_access_matrix` |  | Who can run each AI agent: its execute ACLs (type gen_ai_agent, falling back to the "*" wildcard rule), the roles on them (flagging roles that do not exist), whether the agent is active and exposed over A2A, its run-a... | `name`, `active_only`, `gaps_only`, `limit` |
-| `list_agent_teams` |  | AI Agent Studio teams (sn_aia_team) with their member agents and memory scope (sn_aia_team_member), and how often each team ran (sn_aia_execution_plan). | `name`, `limit` |
+| `get_ai_runtime_metrics` |  | Totals and latencies for AI usage across a time window, for health dashboards and reviews. | `days`, `agent`, `limit` |
+| `list_ai_inventory_cis` |  | CMDB view of AI assets. | `ci_type`, `mode`, `name`, `limit` |
+| `get_agent_access_matrix` |  | Access review for AI agents. | `name`, `active_only`, `gaps_only`, `limit` |
+| `list_agent_teams` |  | Multi-agent teams. Use list_ai_agents for single agents. | `name`, `limit` |
 | `list_agent_strategies` |  | AI agent reasoning strategies (sn_aia_strategy: ReAct, hierarchical, voice and others) with the number of agents that use each one, and agents by type (internal, voice, external). |  |
-| `list_external_agent_runs` |  | A2A and external agent traffic (sn_aia_external_agent_exec_history): inbound and outbound messages and tasks with protocol, method, state and the record they relate to, plus totals by direction and state. | `direction`, `days`, `include_payload`, `limit` |
+| `list_external_agent_runs` |  | Message-level log of agent-to-agent (A2A) and external agent traffic. | `direction`, `days`, `include_payload`, `limit` |
 
 ## jobs
 
@@ -1116,7 +1116,7 @@ Tiers are detected from each tool description, so a tool that checks its tier at
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `ask_otto` | Write | Send a plain-language request to Otto and return the answer. | `message`*, `route`, `agent`, `context_id`, `task_id`, `conversation_id`, `wait_seconds` |
-| `ai_kill_switch` | Write | AI Control Tower containment for one AI agent, agentic workflow or Now Assist skill. | `action`*, `target_type`, `target`*, `reason`, `confirm` |
+| `ai_kill_switch` | Write, except action "status" | AI Control Tower containment for one AI agent, agentic workflow or Now Assist skill. | `action`*, `target_type`, `target`*, `reason`, `confirm` |
 | `test_agent_access` |  | Answer "can this user use this AI agent, agentic workflow or Now Assist skill?" with the reasons. | `user`*, `target_type`, `target`* |
 | `list_ai_policies` |  | List the guardrails that apply to Otto: sensitive-topic filters and their groups and attachments (sys_gen_ai_filter, sys_gen_ai_filter_group, sys_gen_ai_filter_config), Guardian providers and custom transformers, and... | `active_only`, `limit` |
 

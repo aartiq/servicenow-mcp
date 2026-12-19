@@ -271,7 +271,6 @@ Unless you specifically need write operations:
 ```bash
 WRITE_ENABLED=false
 SCRIPTING_ENABLED=false
-ALLOW_ANY_TABLE=false
 ```
 
 This limits NowAIKit to read operations only, reducing security risk.
