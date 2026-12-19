@@ -40,8 +40,9 @@ nowaikit doctor
 ```
 
 `nowaikit doctor` checks Node, your NowAIKit version, that the instance is reachable (and tells you if a
-developer instance is hibernating), your login and roles, the ServiceNow release, the permission tiers,
-the AI clients you have configured and the ServiceNow SDK. Every problem comes with the fix. Add
+developer instance is hibernating), your login and roles, the ServiceNow release and any known ServiceNow security advisory for your
+build (such as CVE-2026-138442), the permission tiers of the instance, the proxy and certificate
+settings, the AI clients you have configured and the ServiceNow SDK. Every problem comes with the fix. Add
 `--instance <name>` to check one instance or `--json` for scripts.
 
 The wizard walks you through:
@@ -398,6 +399,30 @@ and prints the fix for each failure.
 - Or add `--allow-write` to the server's `args`
 - **Warning**: only use writes in dev/test environments, not production
 
+With several instances, the flag is checked for the instance the call targets. An instance saved as
+read-only stays read-only even with `WRITE_ENABLED=true` in the client config. Turn writes on for
+that instance in `nowaikit setup`, or see [Multi-instance](MULTI_INSTANCE.md#permissions-per-instance).
+
+### Issue 5b: "SCRIPTING_NOT_ENABLED" or "CMDB_WRITE_NOT_ENABLED"
+
+**Cause**: Since 5.2, running or changing code and writing CMDB data each have their own tier, on top
+of `WRITE_ENABLED`. That includes `execute_script`, `create_scheduled_job`, the portal widget tools
+and any write to a script table or a `cmdb_*` table through the generic record tools or a batch.
+
+**Solution**: add `SCRIPTING_ENABLED=true` (or `--allow-scripting`) or `CMDB_WRITE_ENABLED=true` (or
+`--allow-cmdb`) next to `WRITE_ENABLED=true`. The error names the flag it needs.
+
+### Issue 5c: "fetch failed" behind a corporate network, or an http:// instance is skipped
+
+**Cause**: Your network forces traffic through a proxy, or the instance URL starts with `http://`.
+
+**Solution**:
+- Set `HTTPS_PROXY` (and `NO_PROXY` for hosts that bypass it) in the `env` block of your MCP client
+  config. Add `NODE_EXTRA_CA_CERTS` if a TLS-inspecting proxy signs the certificates. `nowaikit
+  doctor` shows whether the proxy is in use. See [Proxy and custom certificates](CONFIGURATION.md#proxy-and-custom-certificates).
+- Change an `http://` instance URL to `https://`. NowAIKit refuses plain http because credentials go
+  out with every request. Only for a local mock server, set `NOWAIKIT_ALLOW_INSECURE_HTTP=true`.
+
 ### Issue 6: "Request timeout" or Slow Responses
 
 **Cause**: Network latency or complex queries
@@ -458,8 +483,8 @@ The complete list is in the [configuration reference](CONFIGURATION.md). The sho
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `WRITE_ENABLED` | `false` | Create/update/delete operations |
-| `CMDB_WRITE_ENABLED` | `false` | CMDB CI write (requires WRITE_ENABLED) |
-| `SCRIPTING_ENABLED` | `false` | Changes to business rules, script includes and other scripts (requires WRITE_ENABLED). Reads never need it |
+| `CMDB_WRITE_ENABLED` | `false` | Any write to a `cmdb_*` table, through any tool (requires WRITE_ENABLED) |
+| `SCRIPTING_ENABLED` | `false` | Running server-side code (`execute_script`, scheduled script jobs, fix scripts) and changing records that hold code or access rules: business rules, script includes, client scripts, UI actions and policies, ACLs, portal widgets (requires WRITE_ENABLED). Reads never need it |
 | `NOW_ASSIST_ENABLED` | `false` | Now Assist / Generative AI tools |
 | `ATF_ENABLED` | `false` | ATF test execution |
 | `FLUENT_ENABLED` | `false` | Local ServiceNow SDK commands behind the `fluent_*` tools |

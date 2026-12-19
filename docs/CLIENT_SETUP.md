@@ -126,7 +126,10 @@ With a client ID and no username, run `nowaikit auth login` to sign in as yourse
 account using the password grant, add `SERVICENOW_OAUTH_USERNAME` and `SERVICENOW_OAUTH_PASSWORD`.
 
 Claude Desktop renders the interactive forms (`open_catalog_form`, `open_record_form`,
-`open_approvals`) inline. Set `NOWAIKIT_MCP_APPS=false` if you don't want them.
+`open_approvals`) inline. Set `NOWAIKIT_MCP_APPS=false` if you don't want them. The forms follow MCP
+Apps 2.2.0: hosts that support it can show them in other display modes, the catalog form keeps what
+you typed if the host reloads it (password fields are never kept), and a host can open My approvals
+from its own UI.
 
 Example files (in the GitHub repository): [`clients/claude-desktop/`](../clients/claude-desktop/)
 

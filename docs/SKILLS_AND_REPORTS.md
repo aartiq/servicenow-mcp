@@ -2,6 +2,20 @@
 
 NowAIKit can run a capability end to end from the command line, no MCP client needed. It fetches the ServiceNow data for you, hands it to an AI model, and writes the result to the terminal, a Markdown file, or a branded PDF/PPTX. This is "direct mode" (also called Apex skills): you bring your own model, NowAIKit does the ServiceNow work around it.
 
+## Skills in your AI client
+
+The 11 NowAIKit agent skills (incident triage, CMDB health audit, change risk review, ACL audit,
+upgrade readiness and the rest, listed in [skills/README.md](../skills/README.md)) are served by the
+MCP server itself through the MCP Skills extension, on protocol 2026-07-28. In Claude Code 2.1.331 or
+later, and in Claude connectors that load skills, they show up as `/nowaikit:<skill>` with nothing to
+install. MCP skills must be on for your Claude plan or organization. Clients without skills support
+ignore the extension.
+
+- `NOWAIKIT_MCP_SKILLS=false` stops serving them (for example if you copy them in by hand).
+- `NOWAIKIT_SKILLS_DIR` serves the skill folders in another directory instead.
+
+The rest of this page covers the Apex skills, which run from the CLI and produce reports.
+
 ## Run a skill
 
 ```bash

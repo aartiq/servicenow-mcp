@@ -19,6 +19,38 @@
 
 ---
 
+## What's new in 5.2
+
+- **Record history.** `get_record_history` shows who changed which field on a record, when, and from what to what, with work notes and comments. Look a record up by sys_id or number and filter by field, user or date.
+- **ServiceNow SDK 4.15.0.** New `fluent_move` claims existing global records (business rules, script includes, ACLs and other metadata) into a global Fluent app with `now-sdk move`. It asks for confirmation first and runs as a background job. 4.15.0 is now the recommended SDK. Older versions keep working, with a warning.
+- **Release awareness.** `get_release_info` and `nowaikit doctor` treat Brazil as the current family, list the Brazil Patch 3 behaviour changes with a live count of what they touch on your instance, and check your build against the fixed builds for CVE-2026-138442 (KB3241765). The fixed list comes from secondary sources, so the result says "listed as fixed" or tells you to check the KB.
+- **Skills served over MCP.** The 11 NowAIKit skills (incident triage, change risk review, ACL audit, upgrade readiness and the rest) come with the server through the MCP Skills extension. Claude Code and Claude connectors that support it show them as `/nowaikit:<skill>` with no extra install. Clients without skills support ignore it. Set `NOWAIKIT_MCP_SKILLS=false` to turn it off, or `NOWAIKIT_SKILLS_DIR` to serve your own folder.
+- **Interactive forms, refreshed.** The forms follow MCP Apps 2.2.0: they declare their display modes, the catalog form keeps what you typed if the host reloads it (never password fields), and hosts can open My approvals from their own UI.
+- **Newer models** in the desktop app and setup pickers: `gpt-6.3-astra` and `gemini-helium`. Defaults are unchanged.
+- **Security hardening.** Every tool call now goes through one gate that checks the permission tier of the instance it targets, applies the write guardrails to every write path (batches and imports included) and writes one audit entry per write call. Running or changing code needs `SCRIPTING_ENABLED`, CMDB writes need `CMDB_WRITE_ENABLED`, destructive tools ask before they run, tool output is capped, corporate proxies work, `http://` instances are refused by default and `source_url` downloads must come from a public https address. Tools that ServiceNow has no API for now say "Not supported" instead of reporting success. Details in [SECURITY.md](SECURITY.md).
+
+Some of this changes behaviour you may rely on. Read [Upgrading from 5.1](#upgrading-from-51) before you update.
+
+Read the full write-up: [NowAIKit 5.2](https://nowaikit.com/blog/nowaikit-5-2).
+
+---
+
+## Upgrading from 5.1
+
+Most setups need no change. Check these five things:
+
+1. **Scripting tools need `SCRIPTING_ENABLED=true`.** That covers `execute_script`, `execute_background_script`, `run_fix_script`, `create_scheduled_job`, `create_portal_widget` and `update_portal_widget`, the business rule, script include, client script, UI action, UI policy and ACL tools, and any write to a table that holds code (also through `create_record`, `update_record` or `batch_request`). Add `"SCRIPTING_ENABLED": "true"` next to `WRITE_ENABLED`, or use `--allow-scripting`. Reading scripts never needs it.
+2. **CMDB writes need `CMDB_WRITE_ENABLED=true`.** Any write to a `cmdb_*` table, `create_ci_relationship`, `create_business_service`, `cmdb_reconcile` and `import_cmdb_data` included. Add `"CMDB_WRITE_ENABLED": "true"` next to `WRITE_ENABLED`, or use `--allow-cmdb`.
+3. **`http://` instance URLs are refused.** Change the URL to `https://`. Only for a local mock server, set `NOWAIKIT_ALLOW_INSECURE_HTTP=true`. Credentials then travel in clear text.
+4. **Permissions follow the instance you target.** With several instances, an instance saved as read-only (`writeEnabled: false` in the setup store, `write_enabled: false` in `SN_INSTANCES_CONFIG`) stays read-only even when `WRITE_ENABLED=true` is set in your client config. The environment flags are now a ceiling. If writes stopped working on one instance, run `nowaikit setup` and turn writes on for that instance, or change its flag in the config file. See [Multi-instance](docs/MULTI_INSTANCE.md#permissions-per-instance).
+5. **Behind a corporate proxy, set it once.** NowAIKit now honours `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`. Put them in the `env` block of your MCP client config, with `NODE_EXTRA_CA_CERTS` if a TLS-inspecting proxy signs the certificates. `nowaikit doctor` shows whether the proxy was applied. See [Proxy and custom certificates](docs/CONFIGURATION.md#proxy-and-custom-certificates).
+
+You'll also notice more confirmation prompts (closing, rejecting, removing, revoking, deactivating, `run_tool` and any batch with a write), each naming the instance it will hit. `upload_attachment` with `source_url` only fetches public `https://` addresses unless you set `NOWAIKIT_UPLOAD_ALLOW_PRIVATE=true`. Long results are trimmed at `NOWAIKIT_MAX_OUTPUT_CHARS` (default 100,000 characters) and tell you how to page. Seven tools that ServiceNow has no API for (`scan_vulnerabilities`, `ml_train_anomaly_detector`, `schedule_notification`, `rollback_deployment`, `create_solution_package`, `run_atf_test` and `run_security_playbook`) now return `status: "not_supported"` with what to use instead, and change nothing.
+
+After updating, run `nowaikit doctor`. It shows the permissions of the instance, the proxy in use and whether your build is affected by a known advisory.
+
+---
+
 ## What's new in 5.1
 
 - **Zero-day and KEV response.** `get_threat_status` follows one named threat across CVEs, vulnerable items, services, remediation tasks, changes, exceptions and security incidents. `get_kev_compliance` checks KEV items against their CISA due dates, and `create_change_from_remediation_task` uses Vulnerability Response's own Create Change.
@@ -37,10 +69,7 @@ Read the full write-up: [NowAIKit 5.1](https://nowaikit.com/blog/nowaikit-5-1).
 - **Interactive forms in the chat.** In Claude, ChatGPT and VS Code, `open_catalog_form` renders a real catalog item form (variables, variable sets, reference lookups, catalog UI policies), `open_record_form` opens any table's form with its layout and dependent choices, and `open_approvals` lets you approve or reject in place. Set `NOWAIKIT_MCP_APPS=false` to turn the forms off.
 - **ServiceNow Action Fabric.** Work with the instance's own MCP servers (MCP Server Console and the out-of-box ITSM, ITOM, CMDB and SPM servers) through `sn_mcp_status`, `sn_mcp_list_servers`, `sn_mcp_list_tools`, `sn_mcp_call_tool` and `sn_mcp_activate_server`, and talk to ServiceNow AI agents over A2A with `sn_a2a_list_agents`, `sn_a2a_get_agent_card`, `sn_a2a_send_message`, `sn_a2a_get_task` and `sn_a2a_expose_agent`. These need an OAuth sign-in with JWT tokens. `nowaikit setup` now creates the OAuth app that way, so one sign-in covers REST, MCP and A2A. A2A works in the instance's default asynchronous mode too: NowAIKit registers a callback address that never resolves, so no data leaves the instance, and polls for the answer.
 - **AI Agent Studio, AI Control Tower and Knowledge Graph tools.** Agent tools, triggers, versions, memory, execution traces, evaluations and external agents, plus AI inventory, governance, usage and Otto status.
-- **Skills served over MCP.** The 11 NowAIKit skills (incident triage, change risk review, ACL audit, upgrade readiness and the rest) come with the server through the MCP Skills extension, so Claude Code and Claude connectors that support it show them as `/nowaikit:<skill>` with no extra install. Clients without skills support ignore it. Set `NOWAIKIT_MCP_SKILLS=false` to turn it off.
-- **Record history.** `get_record_history` shows who changed which field on a record, when, and from what to what, with work notes and comments.
-- **ServiceNow SDK 4.15.0 coverage.** The `fluent_*` tools match the current SDK CLI: `fluent_install`, `fluent_download`, `fluent_transform`, `fluent_dependencies`, `fluent_pack`, `fluent_exec`, and `fluent_move`, which claims existing global records into a global app. 4.15.0 is the recommended version. Older SDKs keep working, with a warning.
-- **`nowaikit doctor`** checks Node, your version, instance reachability (including hibernating PDIs), login, roles, release, known ServiceNow security advisories for your build, permissions, configured AI clients and the SDK, and tells you how to fix each problem. **`nowaikit serve`** runs the HTTP server and **`nowaikit mcp`** runs stdio.
+- **`nowaikit doctor`** checks Node, your version, instance reachability (including hibernating PDIs), login, roles, release, permissions, configured AI clients and the SDK, and tells you how to fix each problem. **`nowaikit serve`** runs the HTTP server and **`nowaikit mcp`** runs stdio.
 - **Older config names now work.** The `SN_*` names, `SN_PERSONA`, `HTTP_PORT` and the `--allow-*` launch flags from older docs are all honoured now, and every documented v4 setting keeps working.
 - **Better HTTP and lean mode.** HTTP mode serves many clients at once, and in lean mode `search_tools` adds what it finds to your tool list.
 - **Fixes across about 40 tools** that pointed at the wrong tables (AI agents, subflows, ATF results, workspaces, mobile, Now Assist skills, PA jobs, Virtual Agent, DevOps and more).

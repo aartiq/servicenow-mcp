@@ -9,6 +9,19 @@ WRITE_ENABLED=true
 SCRIPTING_ENABLED=true
 ```
 
+Reading scripts needs no flag. Since 5.2 the scripting tier covers everything that runs or changes
+code, whichever tool sends it:
+
+- `execute_script`, `execute_background_script`, `run_fix_script` and `create_scheduled_job`
+- the business rule, script include, client script, UI action, UI policy and ACL tools
+- `create_portal_widget` and `update_portal_widget`
+- writes to any table that holds code or access rules, and any write that sets a script field,
+  through `create_record`, `update_record`, `batch_request`, imports or `push_artifact`
+
+The check is made for the instance a call targets, so a production instance saved without scripting
+stays without it. A call that needs the tier fails with `SCRIPTING_NOT_ENABLED`. Execution tools ask
+for confirmation before they run, in clients that support it.
+
 ## Tool Overview
 
 | Domain | Tools | Table |

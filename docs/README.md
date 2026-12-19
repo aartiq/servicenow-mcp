@@ -30,4 +30,9 @@ Start here. Full guides and the product home are at [nowaikit.com](https://nowai
 - [Script execution helper](SCRIPT-EXEC-HELPER.md) , how server-side script execution works.
 - [Copilot attachment flow](COPILOT-ATTACHMENT-FLOW.md) , attachment handling for Microsoft Copilot.
 
+Upgrading from 5.1? Read [Upgrading from 5.1](../README.md#upgrading-from-51) first: scripting and
+CMDB writes have their own flags now, `http://` instances are refused and permissions follow the
+instance you target. What NowAIKit does to protect an instance, and its known limits, are in
+[SECURITY.md](../SECURITY.md).
+
 Changes across versions are in the [changelog](../CHANGELOG.md).
