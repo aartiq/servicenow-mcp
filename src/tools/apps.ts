@@ -15,7 +15,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import {
-  APPROVALS_URI, APP_ONLY_TOOL_META, CATALOG_FORM_URI, RECORD_FORM_URI, viewToolMeta,
+  APPROVALS_URI, APP_ONLY_TOOL_META, CATALOG_FORM_URI, OPEN_FROM_HOST_ENTRYPOINTS, RECORD_FORM_URI, viewToolMeta,
 } from '../apps/index.js';
 import {
   attachMultiRowChildren, catalogScriptList, catalogVariableFromRow, catalogVariableIdMap, flattenFields, groupChoices,
@@ -92,7 +92,8 @@ export function getAppsToolDefinitions() {
         },
         required: [],
       },
-      _meta: viewToolMeta(APPROVALS_URI, 'Loading your approvals...', 'Approvals ready'),
+      // No required arguments, so a host can open "My approvals" from its own UI (it calls with {}).
+      _meta: viewToolMeta(APPROVALS_URI, 'Loading your approvals...', 'Approvals ready', OPEN_FROM_HOST_ENTRYPOINTS),
     },
   ];
 }

@@ -83,6 +83,28 @@ export const BRIDGE_JS = String.raw`
     NK.notify('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: h });
   }
 
+  NK.DISPLAY_MODES = ['inline', 'fullscreen'];
+  NK.hostCapabilities = {};
+  NK.viewState = null;
+
+  /**
+   * Save this view's state with the host (ext-apps 2.2.0 ui/set-view-state), so a half-filled form
+   * survives being hidden and shown again. Only when the host supports it and allows writes, and only
+   * when the state fits its size limit. Debounced; never throws. null clears the saved state.
+   */
+  var saveTimer = null;
+  NK.saveViewState = function (state) {
+    var cap = NK.hostCapabilities && NK.hostCapabilities.viewState;
+    if (!cap || cap.readOnly) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        if (state !== null && cap.maxBytes && new TextEncoder().encode(JSON.stringify(state)).length > cap.maxBytes) return;
+        NK.request('ui/set-view-state', { state: state }).catch(function () {});
+      } catch (e) { /* optional */ }
+    }, state === null ? 0 : 400);
+  };
+
   /** Start the handshake; onResult receives the tool's structured result. */
   NK.start = function (appName, onResult) {
     var delivered = false;
@@ -97,9 +119,15 @@ export const BRIDGE_JS = String.raw`
     NK.request('ui/initialize', {
       protocolVersion: '2026-01-26',
       appInfo: { name: appName, version: '1.0.0' },
-      appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+      // Deprecated in ext-apps 2.2.0: the UI resource's _meta.ui.availableDisplayModes is the source now.
+      // The spec asks views to keep sending the same list here until the field is removed, for hosts
+      // that do not read the resource's.
+      appCapabilities: { availableDisplayModes: NK.DISPLAY_MODES },
     }).then(function (r) {
       NK.hostContext = (r && r.hostContext) || {};
+      NK.hostCapabilities = (r && r.hostCapabilities) || {};
+      // ext-apps 2.2.0: the state this view saved with ui/set-view-state, sent only here.
+      NK.viewState = NK.hostContext.viewState || null;
       applyContext(NK.hostContext);
       NK.notify('ui/notifications/initialized', {});
     }).catch(function (err) { console.warn('MCP Apps handshake failed', err); });

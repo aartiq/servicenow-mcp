@@ -452,13 +452,31 @@ const CATALOG_JS = String.raw`
     (d.notes || []).forEach(function (n) { root.appendChild(el('div', { className: 'banner', text: n })); });
 
     var st = NK.createForm(d.fields || [], d.policies || []);
+    // Restore what the user had typed before the host hid this view (ext-apps 2.2.0 view state).
+    // Password fields are never saved, so never restored.
+    var saved = NK.viewState;
+    if (saved && saved.item === item.sys_id && saved.values) {
+      for (var n in saved.values) {
+        if (st.fields[n] && st.fields[n].kind !== 'password') {
+          st.values[n] = String(saved.values[n]);
+          if (saved.display && saved.display[n] != null) st.display[n] = String(saved.display[n]);
+        }
+      }
+    }
     var form = el('form', { novalidate: true });
     NK.renderFields(form, d.fields || [], st);
     var qty = null;
     if (item.show_quantity) {
-      qty = el('input', { type: 'number', min: '1', value: '1', id: 'nk_qty' });
+      qty = el('input', { type: 'number', min: '1', value: String((saved && saved.item === item.sys_id && saved.quantity) || 1), id: 'nk_qty' });
       form.appendChild(el('div', { className: 'field' }, el('label', { 'for': 'nk_qty', text: 'Quantity' }), qty));
     }
+    function saveState() {
+      var values = {}, display = {};
+      for (var k in st.values) if (st.fields[k] && st.fields[k].kind !== 'password') { values[k] = st.values[k]; if (st.display[k]) display[k] = st.display[k]; }
+      NK.saveViewState({ item: item.sys_id, values: values, display: display, quantity: qty ? Number(qty.value) || 1 : 1 });
+    }
+    st.onChange(saveState);
+    if (qty) qty.addEventListener('input', saveState);
     var status = el('div');
     var submit = el('button', { type: 'submit', className: 'primary' }, 'Submit request');
     var actions = el('div', { className: 'actions' }, submit);
@@ -476,6 +494,7 @@ const CATALOG_JS = String.raw`
       NK.callTool('app_submit_catalog_form', { item_sys_id: item.sys_id, variables: NK.collect(st), quantity: qty ? Number(qty.value) || 1 : 1 })
         .then(function (r) {
           form.style.display = 'none';
+          NK.saveViewState(null);
           var num = r.request_number || r.number || '';
           var done = el('div', { className: 'banner ok' }, 'Submitted' + (num ? ': ' + num : '') + '.');
           root.appendChild(done);

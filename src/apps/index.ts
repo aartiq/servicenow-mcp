@@ -31,7 +31,15 @@ const APP_RESOURCES: AppResource[] = [
 ];
 
 /** The views make no network calls of their own (everything goes through tools/call), so no CSP domains are declared. */
-const RESOURCE_UI_META = { ui: { prefersBorder: true } };
+const RESOURCE_UI_META = {
+  ui: {
+    prefersBorder: true,
+    // ext-apps 2.2.0: display modes belong on the UI resource. The views also still send the deprecated
+    // appCapabilities.availableDisplayModes (same list) for hosts that do not read this.
+    availableDisplayModes: ['inline', 'fullscreen'],
+    preferredDisplayMode: 'inline',
+  },
+};
 
 export function getAppResources() {
   return APP_RESOURCES.map(({ uri, name, description }) => ({ uri, name, description, mimeType: APP_MIME_TYPE, _meta: RESOURCE_UI_META }));
@@ -47,10 +55,16 @@ export function readAppResource(uri: string) {
   return { contents: [{ uri: res.uri, mimeType: APP_MIME_TYPE, text: res.html, _meta: RESOURCE_UI_META }] };
 }
 
+/**
+ * ext-apps 2.2.0 entrypoints: ways a user can open a tool's view from the host's own UI. The host calls
+ * the tool with `{}`, so only tools that need no arguments get them.
+ */
+export const OPEN_FROM_HOST_ENTRYPOINTS = [{ type: 'global' }, { type: 'thread' }];
+
 /** `_meta` for a model-visible tool that renders a view (standard keys plus ChatGPT's aliases and status text). */
-export function viewToolMeta(resourceUri: string, invoking: string, invoked: string): Record<string, unknown> {
+export function viewToolMeta(resourceUri: string, invoking: string, invoked: string, entrypoints?: Array<{ type: string }>): Record<string, unknown> {
   return {
-    ui: { resourceUri },
+    ui: entrypoints ? { resourceUri, entrypoints } : { resourceUri },
     'openai/outputTemplate': resourceUri,
     'openai/toolInvocation/invoking': invoking,
     'openai/toolInvocation/invoked': invoked,

@@ -71,6 +71,30 @@ describe('MCP Apps resources and tools', () => {
   });
 });
 
+describe('ext-apps 2.2.0 metadata', () => {
+  it('declares display modes on the UI resource, in the list and on read', () => {
+    for (const r of getAppResources()) expect((r._meta as any).ui).toMatchObject({ prefersBorder: true, availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' });
+    expect((readAppResource(CATALOG_FORM_URI)!.contents[0]._meta as any).ui.availableDisplayModes).toEqual(['inline', 'fullscreen']);
+  });
+  it('offers host entrypoints only on open_approvals, which needs no arguments', () => {
+    const byName = Object.fromEntries(getAppsToolDefinitions().map((t) => [t.name, t]));
+    expect((byName.open_approvals._meta as any).ui.entrypoints).toEqual([{ type: 'global' }, { type: 'thread' }]);
+    expect(byName.open_approvals.inputSchema.required).toEqual([]);
+    expect((byName.open_catalog_form._meta as any).ui.entrypoints).toBeUndefined();
+    expect((byName.open_record_form._meta as any).ui.entrypoints).toBeUndefined();
+  });
+  it('keeps sending the deprecated appCapabilities field for older hosts, and saves view state only when the host allows it', () => {
+    expect(CATALOG_FORM_HTML).toContain('appCapabilities: { availableDisplayModes: NK.DISPLAY_MODES }');
+    expect(CATALOG_FORM_HTML).toContain("NK.request('ui/set-view-state', { state: state })");
+    expect(CATALOG_FORM_HTML).toMatch(/if \(!cap \|\| cap\.readOnly\) return;/);
+    expect(CATALOG_FORM_HTML).toContain('NK.viewState = NK.hostContext.viewState || null');
+    // The catalog form restores saved values for the same item, never password fields, and clears state after submit.
+    expect(CATALOG_FORM_HTML).toContain('saved.item === item.sys_id');
+    expect(CATALOG_FORM_HTML).toContain("kind !== 'password'");
+    expect(CATALOG_FORM_HTML).toContain('NK.saveViewState(null)');
+  });
+});
+
 describe('view HTML', () => {
   const scripts = (html: string) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 
