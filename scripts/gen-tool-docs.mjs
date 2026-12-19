@@ -103,7 +103,26 @@ async function moduleMap() {
   return owner;
 }
 
+// The tier column comes from the server's own tier table (the one the tool gate enforces), so the
+// docs cannot drift from what a call really needs.
+const { tiersFor } = await import(pathToFileURL(join(distTools, 'tiers.js')).href).catch(() => ({ tiersFor: undefined }));
+const TIER_LABEL = { write: 'Write', cmdb: 'CMDB write', scripting: 'Scripting', agentic: 'Now Assist', atf: 'ATF', fluent: 'Fluent' };
+/** Tools whose tier depends on the call. */
+const TIER_BY_CALL = {
+  batch_request: 'Write, when the batch contains a write',
+  import_cmdb_data: 'CMDB write (Write for a table that is not a CMDB class)',
+  ai_kill_switch: 'Write, except action "status"',
+  create_record: 'Write (Scripting or CMDB write, by table)',
+  update_record: 'Write (Scripting or CMDB write, by table)',
+  delete_record: 'Write (Scripting or CMDB write, by table)',
+  bulk_create_records: 'Write (Scripting or CMDB write, by table)',
+  push_artifact: 'Write (Scripting for script artifacts)',
+  update_scheduled_job: 'Write (Scripting to change the script)',
+};
+
 function tier(name, description) {
+  if (TIER_BY_CALL[name]) return TIER_BY_CALL[name];
+  if (tiersFor) return tiersFor(name, {}).filter((t) => t !== 'read').map((t) => TIER_LABEL[t] || t).join(' + ');
   const d = description || '';
   if (/FLUENT_ENABLED/.test(d)) return 'Fluent';
   if (/ATF_ENABLED/.test(d)) return 'ATF';
@@ -169,12 +188,12 @@ out.push('|------|-----------------|-------------|');
 out.push('| Read | nothing, always on | |');
 out.push('| Write | `WRITE_ENABLED=true` | `--allow-write` |');
 out.push('| CMDB write | `WRITE_ENABLED=true` + `CMDB_WRITE_ENABLED=true` | `--allow-cmdb` |');
-out.push('| Scripting | `WRITE_ENABLED=true` + `SCRIPTING_ENABLED=true` (script changes only, script reads are Tier 0) | `--allow-scripting` |');
+out.push('| Scripting | `WRITE_ENABLED=true` + `SCRIPTING_ENABLED=true` (running scripts and changing them, script reads need no tier) | `--allow-scripting` |');
 out.push('| Now Assist | `NOW_ASSIST_ENABLED=true` | `--allow-agentic` |');
 out.push('| ATF | `ATF_ENABLED=true` | `--allow-atf` |');
 out.push('| Fluent | `FLUENT_ENABLED=true` (local ServiceNow SDK commands) | `--allow-fluent` |');
 out.push('');
-out.push('Tiers are detected from each tool description, so a tool that checks its tier at run time (for example a tool with both read and write actions) may show blank here. Parameters marked `*` are required.');
+out.push('The Tier column comes from the tier table the server enforces on every call. Whatever the tool, a write to a table that holds code or access rules needs the Scripting tier, and a write to a `cmdb_*` table needs the CMDB write tier. A few read tools write only for some actions and check that at run time. Parameters marked `*` are required.');
 out.push('');
 out.push('## Groups');
 out.push('');

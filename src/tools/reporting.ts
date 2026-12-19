@@ -132,7 +132,7 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'create_scheduled_job',
-      description: 'Create a new scheduled script execution job (requires WRITE_ENABLED=true)',
+      description: 'Create a new scheduled script execution job. The job runs server-side code, so this requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -157,7 +157,7 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'update_scheduled_job',
-      description: 'Update a scheduled job (requires WRITE_ENABLED=true)',
+      description: 'Update a scheduled job (requires WRITE_ENABLED=true). Changing its script also requires SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

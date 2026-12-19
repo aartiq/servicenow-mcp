@@ -153,7 +153,7 @@ describe('whole catalog under the gate', () => {
         wrong.push(`${tool.name}: not in the tier table but refused with ${none.join('/')}`);
       }
       const writeOnly = results.get(tool.name)!.write.map((r) => r.code);
-      if (tiers.includes('scripting') && !tiers.includes('agentic') && !writeOnly.every((c) => c === 'SCRIPTING_NOT_ENABLED')) wrong.push(`${tool.name}: scripting tier but got ${writeOnly.join('/')} on WRITE_ENABLED alone`);
+      if (tiers.includes('scripting') && !tiers.includes('agentic') && !tiers.includes('fluent') && !writeOnly.every((c) => c === 'SCRIPTING_NOT_ENABLED')) wrong.push(`${tool.name}: scripting tier but got ${writeOnly.join('/')} on WRITE_ENABLED alone`);
       if (tiers.includes('cmdb') && !writeOnly.every((c) => c === 'CMDB_WRITE_NOT_ENABLED')) wrong.push(`${tool.name}: cmdb tier but got ${writeOnly.join('/')} on WRITE_ENABLED alone`);
     }
     expect(wrong).toEqual([]);
@@ -171,6 +171,25 @@ describe('whole catalog under the gate', () => {
       const sentWrites = results.get(tool.name)!.all.flatMap((r) => r.writes).filter((w) => !isReadPost(w) && w.path !== '/api/x_test/exec');
       if (ann.readOnlyHint && sentWrites.length) wrong.push(`${tool.name}: annotated read-only but sent ${sentWrites.map((w) => `${w.method} ${w.path}`).join(', ')}`);
       if (!!ann.destructiveHint !== isDestructiveTool(tool.name)) wrong.push(`${tool.name}: destructive list and annotation disagree`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('a description never names a flag the tier table does not require', () => {
+    // Tools whose tier depends on the call (by table, by action, or by what a batch contains).
+    const BY_CALL = new Set(['create_record', 'update_record', 'delete_record', 'batch_request', 'import_cmdb_data', 'push_artifact', 'update_scheduled_job', 'sn_mcp_call_tool', 'ml_train_incident_classifier', 'ml_train_change_risk']);
+    const FLAG: Record<string, RegExp> = { write: /(?<!CMDB_)WRITE_ENABLED=true/, cmdb: /CMDB_WRITE_ENABLED=true/, scripting: /SCRIPTING_ENABLED=true/, agentic: /NOW_ASSIST_ENABLED=true/, atf: /ATF_ENABLED=true/, fluent: /FLUENT_ENABLED=true/ };
+    const wrong: string[] = [];
+    for (const tool of tools) {
+      if (BY_CALL.has(tool.name)) continue;
+      const tiers = tiersFor(tool.name, {});
+      const implied = new Set<string>(tiers);
+      if (tiers.includes('cmdb') || tiers.includes('scripting')) implied.add('write');
+      // "Not supported" descriptions point at other tools and name the flags those need.
+      if (/^Not supported:/.test(tool.description || '')) continue;
+      for (const [tier, re] of Object.entries(FLAG)) {
+        if (re.test(tool.description || '') && !implied.has(tier)) wrong.push(`${tool.name}: description names the ${tier} flag, tier table says ${tiers.join('+')}`);
+      }
     }
     expect(wrong).toEqual([]);
   });

@@ -1587,7 +1587,7 @@ export class ServiceNowClient {
     if (opts.query) validateQuery(opts.query);
     // Field lists go into their own URL parameters, but a stray "^" or "&" has no business there.
     for (const list of [opts.groupBy ? opts.groupBy.split(',') : [], opts.avgFields, opts.sumFields, opts.minFields, opts.maxFields]) {
-      for (const f of list ?? []) validateFieldPath(String(f).trim(), 'field');
+      for (const f of list ?? []) if (String(f).trim()) validateFieldPath(String(f).trim(), 'field');
     }
     await this.authenticate();
     const params = new URLSearchParams();
@@ -1613,7 +1613,8 @@ export class ServiceNowClient {
   async runAggregateQuery(table: string, groupBy: string, _aggregate: string = 'COUNT', query?: string): Promise<any> {
     validateTableName(table);
     if (query) validateQuery(query);
-    for (const f of String(groupBy ?? '').split(',')) validateFieldPath(f.trim(), 'group_by');
+    // An empty group_by is a plain count. Anything else must be a list of field names.
+    for (const f of String(groupBy ?? '').split(',')) if (f.trim()) validateFieldPath(f.trim(), 'group_by');
     await this.authenticate();
     const params = new URLSearchParams();
     params.set('sysparm_group_by', groupBy);

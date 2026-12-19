@@ -14,7 +14,7 @@ export function getScriptToolDefinitions() {
   return [
     {
       name: 'list_business_rules',
-      description: 'List business rules (requires SCRIPTING_ENABLED=true)',
+      description: 'List business rules',
       inputSchema: {
         type: 'object',
         properties: {
@@ -27,7 +27,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_business_rule',
-      description: 'Get full details and script body of a business rule (requires SCRIPTING_ENABLED=true)',
+      description: 'Get full details and script body of a business rule',
       inputSchema: {
         type: 'object',
         properties: {
@@ -67,7 +67,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'list_script_includes',
-      description: 'List script includes (requires SCRIPTING_ENABLED=true)',
+      description: 'List script includes',
       inputSchema: {
         type: 'object',
         properties: {
@@ -80,7 +80,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_script_include',
-      description: 'Get full script body of a script include (requires SCRIPTING_ENABLED=true)',
+      description: 'Get full script body of a script include',
       inputSchema: {
         type: 'object',
         properties: {
@@ -120,7 +120,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'list_client_scripts',
-      description: 'List client scripts (requires SCRIPTING_ENABLED=true)',
+      description: 'List client scripts',
       inputSchema: {
         type: 'object',
         properties: {
@@ -134,7 +134,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_client_script',
-      description: 'Get full details and script body of a client script (requires SCRIPTING_ENABLED=true)',
+      description: 'Get full details and script body of a client script',
       inputSchema: {
         type: 'object',
         properties: {
@@ -221,7 +221,7 @@ export function getScriptToolDefinitions() {
     // ── UI Policies ──────────────────────────────────────────────────────────
     {
       name: 'list_ui_policies',
-      description: 'List UI Policies for a table (field visibility, mandatory, read-only rules) (requires SCRIPTING_ENABLED=true)',
+      description: 'List UI Policies for a table (field visibility, mandatory, read-only rules)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -234,7 +234,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_ui_policy',
-      description: 'Get full details and conditions of a UI Policy (requires SCRIPTING_ENABLED=true)',
+      description: 'Get full details and conditions of a UI Policy',
       inputSchema: {
         type: 'object',
         properties: {
@@ -262,7 +262,7 @@ export function getScriptToolDefinitions() {
     // ── UI Actions ───────────────────────────────────────────────────────────
     {
       name: 'list_ui_actions',
-      description: 'List UI Actions (buttons, context menus, related links) for a table (requires SCRIPTING_ENABLED=true)',
+      description: 'List UI Actions (buttons, context menus, related links) for a table',
       inputSchema: {
         type: 'object',
         properties: {
@@ -276,7 +276,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'get_ui_action',
-      description: 'Get full details and script of a UI Action (requires SCRIPTING_ENABLED=true)',
+      description: 'Get full details and script of a UI Action',
       inputSchema: {
         type: 'object',
         properties: {

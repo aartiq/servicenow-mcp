@@ -147,7 +147,8 @@ export async function executeDeploymentToolCall(
 
     case 'rollback_deployment': {
       if (!args.update_set_sys_id) throw new ServiceNowError('update_set_sys_id is required', 'INVALID_REQUEST');
-      const us = await client.getRecord('sys_update_set', args.update_set_sys_id, 'sys_id,name,state,application');
+      // Best effort: the answer is the same whether or not the update set can be read.
+      const us: any = await client.getRecord('sys_update_set', args.update_set_sys_id, 'sys_id,name,state,application').catch(() => ({}));
       // Backing out an update set is a UI action on the instance. There is no REST API for it, and
       // doing it with a generated script would skip the conflict preview the UI shows first.
       return notSupported(

@@ -94,12 +94,13 @@ const AGENTIC_WRITE_TOOLS = [
   'create_now_assist_skill', 'create_ai_agent', 'create_agentic_workflow', 'create_playbook',
 ];
 
-/** Local ServiceNow SDK CLI: FLUENT_ENABLED=true. */
-const FLUENT_TOOLS = [
-  'fluent_init', 'fluent_build', 'fluent_validate', 'fluent_install', 'fluent_download', 'fluent_transform',
-  'fluent_dependencies', 'fluent_pack', 'fluent_exec', 'fluent_cicd',
-];
+/** Local ServiceNow SDK CLI, read-only commands: FLUENT_ENABLED=true. */
+const FLUENT_TOOLS = ['fluent_validate', 'fluent_pack'];
 
+/** SDK commands that change the local project or the instance: FLUENT_ENABLED=true and WRITE_ENABLED=true. */
+const FLUENT_WRITE_TOOLS = [
+  'fluent_init', 'fluent_build', 'fluent_install', 'fluent_download', 'fluent_transform', 'fluent_dependencies', 'fluent_cicd',
+];
 
 type TierRule = Tier[] | ((args: Record<string, unknown>) => Tier[]);
 
@@ -111,6 +112,9 @@ for (const n of ATF_TOOLS) TOOL_TIERS.set(n, ['atf']);
 for (const n of AGENTIC_TOOLS) TOOL_TIERS.set(n, ['agentic']);
 for (const n of AGENTIC_WRITE_TOOLS) TOOL_TIERS.set(n, ['agentic', 'write']);
 for (const n of FLUENT_TOOLS) TOOL_TIERS.set(n, ['fluent']);
+for (const n of FLUENT_WRITE_TOOLS) TOOL_TIERS.set(n, ['fluent', 'write']);
+// Runs a script on the instance through the SDK.
+TOOL_TIERS.set('fluent_exec', ['fluent', 'scripting']);
 
 // Tools whose tier depends on what the call asks for.
 TOOL_TIERS.set('test_now_assist_skill', ['agentic', 'scripting']);
@@ -130,7 +134,7 @@ export function tiersFor(name: string, args: Record<string, unknown> = {}): Tier
 }
 
 /** Tools whose fixed tier implies a write to the instance. */
-const STATIC_WRITERS = new Set<string>([...WRITE_TOOLS, ...SCRIPTING_TOOLS, ...CMDB_TOOLS, ...AGENTIC_WRITE_TOOLS, 'test_now_assist_skill', 'import_cmdb_data']);
+const STATIC_WRITERS = new Set<string>([...WRITE_TOOLS, ...SCRIPTING_TOOLS, ...CMDB_TOOLS, ...AGENTIC_WRITE_TOOLS, ...FLUENT_WRITE_TOOLS, 'fluent_exec', 'test_now_assist_skill', 'import_cmdb_data']);
 
 /** True when the tool is in the tier table at all (static or argument-dependent). */
 export function hasDeclaredTier(name: string): boolean {

@@ -94,7 +94,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'create_record',
-      description: 'Create a new record in any ServiceNow table (requires WRITE_ENABLED=true). Pass dry_run=true to preview the resolved payload without writing.',
+      description: 'Create a new record in any ServiceNow table (requires WRITE_ENABLED=true). Tables that hold code or access rules (business rules, script includes, ACLs, scheduled script jobs and similar) also need SCRIPTING_ENABLED=true, and cmdb_* tables also need CMDB_WRITE_ENABLED=true. Pass dry_run=true to preview the resolved payload without writing.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -107,7 +107,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'update_record',
-      description: 'Update an existing record in any ServiceNow table (requires WRITE_ENABLED=true). Pass dry_run=true to preview a before→after field diff without writing.',
+      description: 'Update an existing record in any ServiceNow table (requires WRITE_ENABLED=true). Tables that hold code or access rules (business rules, script includes, ACLs, scheduled script jobs and similar) also need SCRIPTING_ENABLED=true, and cmdb_* tables also need CMDB_WRITE_ENABLED=true. Pass dry_run=true to preview a before→after field diff without writing.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -121,7 +121,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'delete_record',
-      description: 'Delete a record from any ServiceNow table (requires WRITE_ENABLED=true). Pass dry_run=true to preview the record that would be deleted without deleting it.',
+      description: 'Delete a record from any ServiceNow table (requires WRITE_ENABLED=true). Tables that hold code or access rules (business rules, script includes, ACLs, scheduled script jobs and similar) also need SCRIPTING_ENABLED=true, and cmdb_* tables also need CMDB_WRITE_ENABLED=true. Pass dry_run=true to preview the record that would be deleted without deleting it.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -298,7 +298,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'create_ci_relationship',
-      description: '[Write] Create a relationship between two CMDB Configuration Items',
+      description: 'Create a relationship between two CMDB Configuration Items (cmdb_rel_ci). Requires WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

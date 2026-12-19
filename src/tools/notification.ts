@@ -502,11 +502,12 @@ export async function executeNotificationToolCall(
       // sysevent_email_action has no schedule column (the old implementation wrote a non-existent
       // "schedule" field and silently re-activated the notification). Notifications are sent when their
       // event fires or their record condition matches, so there is nothing to schedule on the rule itself.
-      const rule = await client.getRecord('sysevent_email_action', args.notification_id, 'name,event_name,collection,generation_type,active');
-      const trigger = (rule as any).event_name ? `the event "${(rule as any).event_name}" fires` : `a ${(rule as any).collection} record matches its condition`;
+      // Best effort: the answer is the same whether or not the rule can be read.
+      const rule: any = await client.getRecord('sysevent_email_action', args.notification_id, 'name,event_name,collection,generation_type,active').catch(() => ({}));
+      const trigger = rule.event_name ? `the event "${rule.event_name}" fires` : `a ${rule.collection || 'matching'} record matches its condition`;
       return notSupported(
         'schedule_notification',
-        `ServiceNow notifications cannot be scheduled. "${(rule as any).name}" is sent when ${trigger}`,
+        `ServiceNow notifications cannot be scheduled. ${rule.name ? `"${rule.name}"` : 'A notification'} is sent when ${trigger}`,
         [
           'create_scheduled_job with a script that queues the notification event for the record (gs.eventQueue) at the time you want.',
           'create_scheduled_report for recurring report emails.',

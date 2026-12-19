@@ -192,7 +192,10 @@ export function getFluentToolDefinitions() {
       description:
         'Execute multiple ServiceNow REST API operations in a single HTTP call. ' +
         'Reduces round-trips by 50-70%. Each operation specifies method, URL path, and optional body. ' +
-        'Max 50 operations per batch.',
+        'Max 50 operations per batch. A batch of GET operations is a read. Any other method needs WRITE_ENABLED=true, ' +
+        'and each operation is checked on its own exactly as the matching tool would be: script tables need SCRIPTING_ENABLED=true, ' +
+        'cmdb_* tables need CMDB_WRITE_ENABLED=true, and the table and field guardrails apply. A batch that contains a write is confirmed first ' +
+        'in clients that support it, and is recorded in the audit log.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -218,7 +221,7 @@ export function getFluentToolDefinitions() {
     },
     {
       name: 'execute_script',
-      description: 'Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can\'t express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). Write output with gs.print() or gs.info(). It runs through the configured script endpoint or a one-time scheduled job, and there is no rollback. Use fluent_exec when the run should be recorded in Script Execution History with rollback, run_fix_script for a saved fix script, and execute_background_script for a compact action and output result. Requires WRITE_ENABLED=true.',
+      description: 'Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can\'t express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). Write output with gs.print() or gs.info(). It runs through the configured script endpoint or a one-time scheduled job, and there is no rollback. Use fluent_exec when the run should be recorded in Script Execution History with rollback, run_fix_script for a saved fix script, and execute_background_script for a compact action and output result. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -635,7 +638,7 @@ export async function executeFluentToolCall(
     }
 
     case 'execute_script': {
-      requireWrite();
+      requireScripting();
       const script = args.script;
       if (!script) throw new ServiceNowError('script is required', 'INVALID_REQUEST');
 

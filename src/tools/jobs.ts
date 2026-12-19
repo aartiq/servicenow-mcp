@@ -18,15 +18,14 @@ import { getScanProgress, isFinalScanStatus, scanOutcome } from '../servicenow/i
  */
 export const LONG_RUNNING_TOOLS: ReadonlySet<string> = new Set([
   // Testing
-  'run_atf_suite', 'run_atf_test', 'test_flow', 'test_now_assist_skill', 'run_control_test',
+  'run_atf_suite', 'test_flow', 'test_now_assist_skill', 'run_control_test',
   // ITOM / CMDB
   'run_discovery_scan', 'cmdb_reconcile', 'cmdb_impact_analysis', 'cmdb_health_dashboard',
   'cmdb_find_duplicates', 'cmdb_find_orphans', 'cmdb_find_stale', 'import_cmdb_data',
   // Data movement
   'bulk_create_records', 'run_transform_map', 'batch_request', 'export_report_data',
   // Jobs, flows, scripts
-  'trigger_scheduled_job', 'trigger_flow', 'run_fix_script', 'execute_playbook', 'run_security_playbook',
-  'scan_vulnerabilities',
+  'trigger_scheduled_job', 'trigger_flow', 'run_fix_script', 'execute_playbook',
   // Instance-wide analysis
   'compare_instances', 'export_update_set', 'preview_update_set', 'check_table_completeness',
   'analyze_data_quality', 'get_instance_scan_findings', 'get_instance_scan_summary', 'run_instance_scan',

@@ -120,7 +120,7 @@ export function getPortalToolDefinitions() {
     },
     {
       name: 'create_portal_widget',
-      description: 'Create a new Service Portal widget with template, CSS, and scripts (requires WRITE_ENABLED=true)',
+      description: 'Create a new Service Portal widget with template, CSS, and scripts. A widget carries server and client code, so this requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -138,7 +138,7 @@ export function getPortalToolDefinitions() {
     },
     {
       name: 'update_portal_widget',
-      description: 'Update an existing Service Portal widget\'s source code (requires WRITE_ENABLED=true)',
+      description: 'Update an existing Service Portal widget\'s source code. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

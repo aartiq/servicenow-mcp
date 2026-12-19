@@ -168,6 +168,18 @@ describe('path and parameter injection in the client', () => {
     expect(urls[0]).toContain('ORDERBYDESCsys_created_on');
   });
 
+  it('a count with no group_by still goes to the Stats API', async () => {
+    // Validation must not turn "no grouping" into an error that the caller then swallows.
+    const r: any = await executeTool(client(), 'get_table_record_count', { table: 'incident' });
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toMatch(/^\/api\/now\/stats\/incident\?/);
+    // The fallback (a one-row query, with a note that the count is approximate) must not have been used.
+    expect(r.table).toBe('incident');
+    expect(r.note).toBeUndefined();
+    await executeTool(client(), 'run_aggregate_query', { table: 'incident', group_by: 'priority,state' });
+    expect(urls[1]).toContain('sysparm_group_by=priority,state');
+  });
+
   it('attachments need a table name and a record sys_id', async () => {
     expect(await code(executeTool(client(), 'upload_attachment', { table: 'incident', record_sys_id: 'x&table_name=sys_user', file_name: 'a.txt', content_type: 'text/plain', content_base64: 'eA==' }))).toBe('VALIDATION_ERROR');
     expect(await code(executeTool(client(), 'upload_attachment', { table: 'incident&x=1', record_sys_id: SID, file_name: 'a.txt', content_type: 'text/plain', content_base64: 'eA==' }))).toBe('VALIDATION_ERROR');
