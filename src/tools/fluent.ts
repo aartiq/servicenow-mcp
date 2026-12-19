@@ -194,7 +194,7 @@ export function getFluentToolDefinitions() {
         'Reduces round-trips by 50-70%. Each operation specifies method, URL path, and optional body. ' +
         'Max 50 operations per batch. A batch of GET operations is a read. Any other method needs WRITE_ENABLED=true, ' +
         'and each operation is checked on its own exactly as the matching tool would be: script tables need SCRIPTING_ENABLED=true, ' +
-        'cmdb_* tables need CMDB_WRITE_ENABLED=true, and the table and field guardrails apply. A batch that contains a write is confirmed first ' +
+        'cmdb_* tables need CMDB_WRITE_ENABLED=true, the table and field guardrails apply, and a write to any path that is not a record, import, attachment, CMDB or catalog API needs SCRIPTING_ENABLED=true. A batch that contains a write is confirmed first ' +
         'in clients that support it, and is recorded in the audit log.',
       inputSchema: {
         type: 'object',

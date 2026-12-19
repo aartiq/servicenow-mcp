@@ -16,6 +16,15 @@ import { requireCmdbWrite, requireScripting, requireWrite } from './permissions.
 import { isCmdbTable, isScriptTable, isValidTableName, scriptFieldIn } from './table-tiers.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+/** APIs whose writes are checked per table (or are catalog orders). Other paths in a batch need the scripting tier. */
+const BATCH_DATA_APIS = [
+  /^\/api\/now\/(?:v\d+\/)?(?:table|import|attachment|cmdb|identifyreconcile)(?:\/|$)/i,
+  /^\/api\/sn_sc\/(?:v\d+\/)?servicecatalog\//i,
+  /^\/api\/now\/aisa\/search\/?$/i,
+];
+
+/** POST endpoints that only read: the request body is a search, nothing on the instance changes. */
+const READ_ONLY_POSTS = [/^\/api\/now\/aisa\/search\/?$/i];
 
 function asFields(body: unknown): Record<string, unknown> | undefined {
   let b = body;
@@ -59,6 +68,7 @@ function checkOne(req: WireRequest, writes: ObservedWrite[], internal: boolean):
   const method = req.method.toUpperCase();
   if (READ_METHODS.has(method)) return undefined;
   const path = req.path;
+  if (method === 'POST' && READ_ONLY_POSTS.some((re) => re.test(path))) return undefined;
   const record: ObservedWrite = { method, path };
   const block = (err: unknown): never => {
     record.blocked = err instanceof ServiceNowError ? err.code : 'BLOCKED';
@@ -141,6 +151,12 @@ function checkBatch(body: unknown, writes: ObservedWrite[], internal: boolean): 
       throw new ServiceNowError('A batch request cannot contain another batch request.', 'VALIDATION_ERROR');
     }
     requireWrite();
+    // A batch can name any API path. The record APIs below are judged table by table in checkOne.
+    // Anything else (scripted REST APIs, the script execution helper, CI/CD, GraphQL) can run or
+    // deploy code, or write tables this gate cannot see, so in a batch it needs the scripting tier.
+    if (!BATCH_DATA_APIS.some((re) => re.test(target.path))) {
+      requireScripting(`A batch write to ${target.path.slice(0, 80)} is not a record API call this server can check table by table, so it needs the scripting tier.`);
+    }
     checkOne({ method, path: target.path, search: target.search, body: subBody }, writes, internal);
   }
 }

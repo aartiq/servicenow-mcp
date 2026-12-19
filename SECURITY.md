@@ -78,7 +78,9 @@ The gate enforces the tier in two places:
      operations and others listed in `src/utils/table-tiers.ts`) need the scripting tier. So does
      any write that sets a script field on another table.
    - `cmdb_*` tables need the CMDB tier.
-   - Each sub-request of a batch is checked on its own. A batch may not contain another batch.
+   - Each sub-request of a batch is checked on its own. A batch may not contain another batch, and a
+     batch write to anything other than the record, import, attachment, CMDB and catalog APIs (a
+     scripted REST API, the CI/CD API, GraphQL) needs the scripting tier.
 
 An error from the gate names the exact flag to set.
 

@@ -368,6 +368,14 @@ describe('H4: every write tool leaves an audit entry naming the instance it hit'
     expect(JSON.stringify(log)).not.toContain('gs.info');
   });
 
+  it('does not log reads, including a search that happens to be a POST', async () => {
+    process.env.NOW_ASSIST_ENABLED = 'true';
+    await executeTool(instanceManager.getClient('dev'), 'ai_search', { query: 'vpn' }).catch(() => undefined);
+    await executeTool(instanceManager.getClient('dev'), 'get_incident', { number_or_sysid: SID }).catch(() => undefined);
+    expect(sent.some((s) => s.method === 'POST' && s.path === '/api/now/aisa/search')).toBe(true);
+    expect(readAudit()).toEqual([]);
+  });
+
   it('names the instance a call targeted through the instance argument, not the current one', async () => {
     expect(instanceManager.getCurrentName()).toBe('dev');
     configure({ ...TWO, prod: { ...TWO.prod, write_enabled: true } });
@@ -441,6 +449,28 @@ describe('H5: batch_request is annotated destructive and its inner calls pass th
     expect(await code(executeTool(bare(), 'batch_request', op('POST', '/api/now/identifyreconcile', { items: [{ className: 'cmdb_ci_server', values: { name: 'x' } }] })))).toBe('CMDB_WRITE_NOT_ENABLED');
     expect(await code(executeTool(bare(), 'batch_request', op('POST', '/api/now/table/incident', { short_description: 'x', script: 'gs.info(1)' })))).toBe('SCRIPTING_NOT_ENABLED');
     expect(sent).toHaveLength(0);
+  });
+
+  it('a batch cannot reach the script helper or the CI/CD API without the scripting tier', async () => {
+    process.env.WRITE_ENABLED = 'true';
+    process.env.SCRIPT_EXEC_ENDPOINT = '/api/x_acme/exec';
+    try {
+      const one = (url: string) => ({ operations: [{ id: 'w', method: 'POST', url, body: { script: 'gs.info(1)' } }] });
+      expect(await code(executeTool(bare(), 'batch_request', one('/api/x_acme/exec')))).toBe('SCRIPTING_NOT_ENABLED');
+      expect(await code(executeTool(bare(), 'batch_request', one('/api/sn_cicd/app_repo/install?scope=x_acme_app')))).toBe('SCRIPTING_NOT_ENABLED');
+      expect(await code(executeTool(bare(), 'batch_request', one('/api/now/graphql')))).toBe('SCRIPTING_NOT_ENABLED');
+      expect(await code(executeTool(bare(), 'batch_request', one('/api/x_other/anything')))).toBe('SCRIPTING_NOT_ENABLED');
+      expect(sent).toHaveLength(0);
+      // Record APIs and catalog orders stay on the write tier.
+      await executeTool(bare(), 'batch_request', { operations: [{ id: 'o', method: 'POST', url: `/api/sn_sc/servicecatalog/items/${SID}/order_now`, body: { sysparm_quantity: 1 } }] });
+      expect(sent).toHaveLength(1);
+      sent = [];
+      process.env.SCRIPTING_ENABLED = 'true';
+      await executeTool(bare(), 'batch_request', one('/api/sn_cicd/app_repo/install?scope=x_acme_app'));
+      expect(sent).toHaveLength(1);
+    } finally {
+      delete process.env.SCRIPT_EXEC_ENDPOINT;
+    }
   });
 
   it('refuses disguised paths and nested batches', async () => {
