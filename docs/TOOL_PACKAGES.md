@@ -37,13 +37,13 @@ picks the package for you.
 
 | Package | `SN_PERSONA` | Target role | Tools |
 |---------|--------------|-------------|------:|
-| `full` | `full` | All roles (default) | 581 |
+| `full` | `full` | All roles (default) | 583 |
 | `service_desk` | `itsm` | IT help desk agent | 27 |
 | `change_coordinator` | `change` | Change manager | 21 |
 | `knowledge_author` | `knowledge` | KB content creator | 14 |
 | `catalog_builder` | `catalog` | Catalog administrator | 17 |
 | `system_administrator` | `admin` | System administrator | 96 |
-| `platform_developer` | `developer` | Platform developer | 78 |
+| `platform_developer` | `developer` | Platform developer | 79 |
 | `itom_engineer` | `itom` | ITOM and CMDB engineer | 28 |
 | `agile_manager` | `agile` | Agile team lead | 14 |
 | `ai_developer` | `ai` | Otto (Now Assist) and AI agent developer | 69 |
@@ -77,7 +77,7 @@ npx -y nowaikit --persona itsm
 ## Package definitions
 
 ### full
-All 581 tools. Default when `MCP_TOOL_PACKAGE` is not set.
+All 583 tools. Default when `MCP_TOOL_PACKAGE` is not set.
 
 ### service_desk
 Tools for IT help desk agents handling incidents, requests, and approvals.

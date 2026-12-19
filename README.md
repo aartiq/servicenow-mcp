@@ -134,13 +134,13 @@ Set `SN_PERSONA` (or `--persona`) to a short name, or `MCP_TOOL_PACKAGE` to the 
 
 | `SN_PERSONA` | `MCP_TOOL_PACKAGE` | Tools |
 |--------------|--------------------|------:|
-| `full` | `full` (default) | 581 |
+| `full` | `full` (default) | 583 |
 | `itsm` | `service_desk` | 27 |
 | `change` | `change_coordinator` | 21 |
 | `knowledge` | `knowledge_author` | 14 |
 | `catalog` | `catalog_builder` | 17 |
 | `admin` | `system_administrator` | 96 |
-| `developer` | `platform_developer` | 78 |
+| `developer` | `platform_developer` | 79 |
 | `itom` | `itom_engineer` | 28 |
 | `agile` | `agile_manager` | 14 |
 | `ai` | `ai_developer` | 69 |
