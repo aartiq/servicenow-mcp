@@ -106,6 +106,7 @@ import { getOttoToolDefinitions, executeOttoToolCall } from './otto.js';
 import { getAiPlatformToolDefinitions, executeAiPlatformToolCall } from './ai-platform.js';
 // Release info, Process Mining, ATF coverage, table operation trace, integration auth, CSDM health, MCP exposure
 import { getPlatformInsightsToolDefinitions, executePlatformInsightsToolCall } from './platform-insights.js';
+import { getRecordHistoryToolDefinitions, executeRecordHistoryToolCall } from './record-history.js';
 // Named threats and CISA KEV compliance (Vulnerability Response)
 import { getVrInsightsToolDefinitions, executeVrInsightsToolCall } from './vr-insights.js';
 import { getDocsToolDefinitions, executeDocsToolCall } from './docs.js';
@@ -378,6 +379,7 @@ const ALL_TOOLS = [
   ...getOttoToolDefinitions(),
   ...getAiPlatformToolDefinitions(),
   ...getPlatformInsightsToolDefinitions(),
+  ...getRecordHistoryToolDefinitions(),
   ...getVrInsightsToolDefinitions(),
   ...getDocsToolDefinitions(),
   ...getNowAssistSkillsToolDefinitions(),
@@ -500,6 +502,11 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   teams: ['team', 'agent'],
   metrics: ['metrics', 'runtime'],
   cve: ['vulnerability', 'threat', 'cve'],
+  changed: ['history', 'audit'],
+  who: ['history'],
+  audit: ['audit', 'history'],
+  history: ['history'],
+  changes: ['history', 'change'],
   kev: ['kev', 'vulnerability'],
   vuln: ['vulnerability'],
   zero: ['threat', 'vulnerability'],
@@ -786,6 +793,7 @@ async function dispatchTool(
     () => executeOttoToolCall(client, name, args),
     () => executeAiPlatformToolCall(client, name, args),
     () => executePlatformInsightsToolCall(client, name, args),
+    () => executeRecordHistoryToolCall(client, name, args),
     () => executeVrInsightsToolCall(client, name, args),
     () => executeDocsToolCall(name, args),
     () => executeNowAssistSkillsToolCall(client, name, args),

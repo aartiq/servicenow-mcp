@@ -23,6 +23,7 @@ const manifest = JSON.parse(readFileSync(join(root, 'dist', 'tools-manifest.json
 /** Display order and titles. Modules not listed here are appended alphabetically. */
 const MODULES = [
   ['core', 'Core records, CMDB and instance'],
+  ['record-history', 'Record history (audit)'],
   ['discovery', 'Schema discovery'],
   ['governance', 'Governance and health'],
   ['incident', 'Incident management'],
