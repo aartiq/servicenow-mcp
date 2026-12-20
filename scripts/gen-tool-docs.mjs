@@ -68,6 +68,8 @@ const MODULES = [
   ['agent-studio', 'AI Agent Studio'],
   ['ai-governance', 'AI Control Tower, Knowledge Graph and Otto status'],
   ['action-fabric', 'ServiceNow Action Fabric (instance MCP servers and A2A agents)'],
+  ['sn-mcp-servers', 'ServiceNow domain MCP servers (ITSM, CMDB, ITOM, SPM)'],
+  ['ai-gateway', 'ServiceNow AI Gateway'],
   ['ml', 'Machine learning and Predictive Intelligence'],
   ['va', 'Virtual Agent'],
   ['sn-parity', 'ServiceNow MCP parity (summaries, sentiment, HR, CSM)'],

@@ -123,6 +123,35 @@ sign in again. Basic auth can't reach these endpoints.
 
 **A2A mode.** A2A works in both of the instance's modes: in synchronous mode the agent answers directly; in asynchronous mode (the default) NowAIKit registers a callback address that never resolves, so no data leaves the instance, and polls for the answer. Set NOWAIKIT_A2A_CALLBACK_URL to use your own callback endpoint instead.
 
+### ServiceNow's domain MCP servers
+
+ServiceNow ships MCP servers for its own products as store apps, for example the ITSM MCP Server
+(`sn_itsm_mcp_server`) and the CMDB MCP Server (`sn_cmdb_mcp_server`). NowAIKit finds them and tells you
+whether an AI client can use each one.
+
+| Tool | What it does |
+|------|--------------|
+| `sn_mcp_domain_servers` | Each domain server on the instance, with checks: app installed, server active, tools attached, release, JWT sign-in, endpoint health. Every failed check comes with the fix |
+| `sn_mcp_route_request` | Picks the domain server for a request (incidents and changes go to ITSM, configuration items to CMDB), checks it's ready and suggests the server tools to call with `sn_mcp_call_tool`. If it isn't ready, it names the NowAIKit tools that do the same job |
+
+The MCP Server Console needs Zurich Patch 9, Australia Patch 2 or a later family. A common finding is a
+domain app that's installed but whose server record is still a draft with no tools attached: activate it
+and attach the tools in MCP Server Console, or with `sn_mcp_activate_server`.
+
+### AI Gateway
+
+AI Gateway (Super Intelligence Control Tower, app scope `sn_awh_config`) sits between AI agents and the
+MCP servers they call. It authenticates each client, checks every call against your policies and logs it.
+
+| Tool | What it does |
+|------|--------------|
+| `ai_gateway_status` | Whether AI Gateway is installed, its settings (policy enforcement, Data Sensitivity Check, tool auto-activation, client access control), the MCP servers in the AI inventory, registered clients, policies and allowed connections |
+| `ai_gateway_activity` | Gateway request counts per day and the instance's outbound MCP client calls by server and status, with recent errors |
+
+Both are read-only. Most AI Gateway tables need the `sn_ai_governance.ai_steward` role. Without it the
+tools still show the settings and inventory, and say which sections need the role. Model providers for
+Now Assist skills are covered separately by `get_ai_model_providers`.
+
 ## Configuration example
 
 ```env

@@ -101,6 +101,8 @@ import { getFluentToolDefinitions, executeFluentToolCall } from './fluent.js';
 import { getAppsToolDefinitions, getAppOnlyToolDefinitions, executeAppsToolCall } from './apps.js';
 // ServiceNow Action Fabric (instance MCP servers + A2A agents)
 import { getActionFabricToolDefinitions, executeActionFabricToolCall } from './action-fabric.js';
+import { getSnMcpServersToolDefinitions, executeSnMcpServersToolCall } from './sn-mcp-servers.js';
+import { getAiGatewayToolDefinitions, executeAiGatewayToolCall } from './ai-gateway.js';
 // Otto AI Agent Studio parity + AI Control Tower / Knowledge Graph / Otto status
 import { getAgentStudioToolDefinitions, executeAgentStudioToolCall } from './agent-studio.js';
 import { getAiGovernanceToolDefinitions, executeAiGovernanceToolCall } from './ai-governance.js';
@@ -381,6 +383,8 @@ const ALL_TOOLS = withDescriptions([
   ...getFluentToolDefinitions(),
   ...getAppsToolDefinitions(),
   ...getActionFabricToolDefinitions(),
+  ...getSnMcpServersToolDefinitions(),
+  ...getAiGatewayToolDefinitions(),
   ...getAgentStudioToolDefinitions(),
   ...getAiGovernanceToolDefinitions(),
   ...getOttoToolDefinitions(),
@@ -815,6 +819,8 @@ async function dispatchTool(
     () => executeFluentToolCall(client, name, args),
     () => executeAppsToolCall(client, name, args),
     () => executeActionFabricToolCall(client, name, args),
+    () => executeSnMcpServersToolCall(client, name, args),
+    () => executeAiGatewayToolCall(client, name, args),
     () => executeAgentStudioToolCall(client, name, args),
     () => executeAiGovernanceToolCall(client, name, args),
     () => executeOttoToolCall(client, name, args),

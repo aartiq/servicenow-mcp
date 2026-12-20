@@ -17,6 +17,11 @@ working. Read [docs/RELEASE-5.3.md](docs/RELEASE-5.3.md) for the two changes wor
 before you update.
 
 ### Added
+- **ServiceNow's domain MCP servers and AI Gateway.** `sn_mcp_domain_servers` finds the ITSM, CMDB,
+  ITOM and SPM MCP server apps on an instance and checks each one is usable, with a fix for every gap.
+  `sn_mcp_route_request` sends a request to the right ServiceNow server and tool. `ai_gateway_status`
+  and `ai_gateway_activity` show AI Gateway settings, governed servers, policies and traffic. See
+  [docs/NOW_ASSIST.md](docs/NOW_ASSIST.md).
 - **Field service and price books.** Eight `fsm_*` tools for dispatchers and FSM admins: work at risk
   of breaching, technician capacity, visit prep with asset history, parts, mobile sync diagnostics, and
   safe dispatch and status changes. Five `cpq_*` tools preview a price list change with every
