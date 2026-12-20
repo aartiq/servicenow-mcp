@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "index_digest",
+  "description": "Deterministic serialization and digest of complete stored indices. Fixed byte fixtures and hashes were produced independently with Node.js, without the SDK.",
+  "tests": [
+    {
+      "id": "minimal",
+      "description": "Exact canonical bytes and hash for minimal.",
+      "rule": "protocol.md#craft-index-digest",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "index": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+          "updated_at": "2026-09-21T13:07:00.000Z",
+          "revisions": {
+            "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+              "published_at": "2026-09-21T13:07:00.000Z",
+              "by": "github.com/alice"
+            }
+          }
+        },
+        "expected_serialization": {
+          "source": "fixtures/index-digest/minimal.json"
+        },
+        "expected_digest": "sha256:95bfdcf0c55ed27c181071b54a402c052cacbbdb350359ce893d4a36481e4423"
+      },
+      "valid": true
+    },
+    {
+      "id": "unicode-controls",
+      "description": "Exact canonical bytes and hash for unicode-controls.",
+      "rule": "protocol.md#craft-index-digest",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "index": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+          "updated_at": "2026-09-21T13:07:00.000Z",
+          "revisions": {
+            "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+              "published_at": "2026-09-21T13:07:00.000Z",
+              "by": "github.com/alice"
+            }
+          },
+          "deprecated": {
+            "at": "2026-09-21T13:07:00.000Z",
+            "by": "github.com/alice",
+            "reason": "é😀/\"\\\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f  é"
+          }
+        },
+        "expected_serialization": {
+          "source": "fixtures/index-digest/unicode_controls.json"
+        },
+        "expected_digest": "sha256:6d35bfd2a436d826a8c5be2e0d2052586afc97c7242b70fb468b4952486cb0ea"
+      },
+      "valid": true
+    },
+    {
+      "id": "array-order",
+      "description": "Canonical serialization keeps the order of preferred successors.",
+      "rule": "protocol.md#craft-index-digest",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "index": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+          "updated_at": "2026-09-21T13:07:00.000Z",
+          "revisions": {
+            "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+              "published_at": "2026-09-21T13:07:00.000Z",
+              "by": "github.com/alice"
+            }
+          },
+          "deprecated": {
+            "at": "2026-09-21T13:07:00.000Z",
+            "by": "github.com/alice",
+            "reason": "Superseded",
+            "replaced_by": [
+              "csp+https://github.com/alice/work#craft_48m7ma64yc8zsag09zsd2xr2gf",
+              "csp+https://github.com/alice/work#craft_00s77qkj1g8dx8ypx0ppnzgstv"
+            ]
+          }
+        },
+        "expected_serialization": {
+          "source": "fixtures/index-digest/array_order.json"
+        },
+        "expected_digest": "sha256:fd0fdf3efecf73e5a88f3efb3adaad4a711a4c026ea97c27f950a5cb219d1770"
+      },
+      "valid": true
+    },
+    {
+      "id": "wrong-digest",
+      "description": "A mismatched digest is rejected.",
+      "rule": "protocol.md#craft-index-digest",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "index": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+          "updated_at": "2026-09-21T13:07:00.000Z",
+          "revisions": {
+            "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+              "published_at": "2026-09-21T13:07:00.000Z",
+              "by": "github.com/alice"
+            }
+          },
+          "deprecated": {
+            "at": "2026-09-21T13:07:00.000Z",
+            "by": "github.com/alice",
+            "reason": "é😀/\"\\\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f  é"
+          }
+        },
+        "expected_serialization": {
+          "source": "fixtures/index-digest/unicode_controls.json"
+        },
+        "expected_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "valid": false
+    }
+  ]
+}

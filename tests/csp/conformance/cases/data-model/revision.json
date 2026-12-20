@@ -1,0 +1,411 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "revision",
+  "description": "Complete Craft revision verification using exact bytes and explicit executable metadata.",
+  "tests": [
+    {
+      "id": "craft-document-manifest",
+      "description": "A document-only revision binds the complete Craft document without an asset inventory.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": true
+    },
+    {
+      "id": "legacy-files-manifest",
+      "description": "An otherwise complete revision using the former files manifest is rejected.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/legacy_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:c76f86dc9d00fb17941ef5c5e64332db06a55c27765dc060d4321026c6a77f5a"
+      },
+      "valid": false
+    },
+    {
+      "id": "selected-digest",
+      "description": "A valid revision with a different selected digest is rejected.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "valid": false
+    },
+    {
+      "id": "manifest-whitespace-old-digest",
+      "description": "Whitespace changes manifest identity.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/manifest_whitespace.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "manifest-whitespace-new-digest",
+      "description": "The same whitespace variant passes with its own digest.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/manifest_whitespace.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:4bf7a95d47a5973b9e7d287b4dcef0e6a11aa65a2f0cf0242c160a537b38cc5d"
+      },
+      "valid": true
+    },
+    {
+      "id": "missing-file",
+      "description": "A partial revision does not establish completeness.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-file",
+      "description": "All included files must be listed.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "references/unlisted.txt",
+            "bytes": {
+              "source": "fixtures/revisions/extra_file.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "file-hash",
+      "description": "Same-size altered content fails the hash check.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/revisions/file-hash.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "file-size",
+      "description": "Content exceeding its declared length is rejected.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/revisions/file-size.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "executable-state",
+      "description": "Executable state must match the manifest.",
+      "rule": "data-model.md#digest-and-verification",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": true
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "path-traversal",
+      "description": "Manifest paths must be safe, normalized, and unambiguous.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/path_traversal.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "../outside",
+            "bytes": {
+              "source": "fixtures/revisions/extra_file.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:ac01be552d08b61d6c017d228221b35c859ba3cbedcad116738b757615249fbf"
+      },
+      "valid": false
+    },
+    {
+      "id": "path-normalization",
+      "description": "Manifest paths must be safe, normalized, and unambiguous.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/path_normalization.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "references/e\u0301",
+            "bytes": {
+              "source": "fixtures/revisions/extra_file.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:c3c2b89a159f56448a5152f5b25ba1429706494ee15893141d8236106d500009"
+      },
+      "valid": false
+    },
+    {
+      "id": "path-casefold",
+      "description": "Manifest paths must be safe, normalized, and unambiguous.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/path_casefold.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft.md",
+            "bytes": {
+              "source": "fixtures/revisions/extra_file.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:5bfbe17fd89a00c697c845156c2f1c9fddc855a9cc82004646de3bc7ccc14c31"
+      },
+      "valid": false
+    },
+    {
+      "id": "path-ancestor",
+      "description": "Manifest paths must be safe, normalized, and unambiguous.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/path_ancestor.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md/child",
+            "bytes": {
+              "source": "fixtures/revisions/extra_file.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:e46df63144b02ee47e26525464e7d97f930bcaf635e9576802e1388178036983"
+      },
+      "valid": false
+    },
+    {
+      "id": "duplicate-frontmatter",
+      "description": "Integrity-valid documents reject duplicate frontmatter keys.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/revisions/content-name.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/revisions/content_name.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:e037955fb1921bc547c05ebb8f76acccfc73a585e397f294c3398b50075e705d"
+      },
+      "valid": false
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+* -text
+**/* -text
+# This fixture tests a manifest digest change caused by a trailing blank line.
+revisions/manifest_whitespace.json whitespace=-blank-at-eof

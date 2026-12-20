@@ -1,0 +1,1041 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "schema",
+  "description": "Structural validation of protocol objects and shared definitions.",
+  "tests": [
+    {
+      "id": "stdio",
+      "description": "Backend registration uses an explicit nonempty command.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "uri_prefixes": [
+            "csp+demo://"
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-template",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp/{location}"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-query-template",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp?store={location}"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-http-localhost",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://localhost:8080/csp/{location}"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-http-ipv4-loopback",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.12.34.56:8080/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-http-ipv6-loopback",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://[::1]:8080/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-backend-endpoint-https",
+      "description": "Backend-wide endpoints follow the same transport policy and forbid placeholders.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "https://rpc.example/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-backend-endpoint-loopback",
+      "description": "Backend-wide endpoints follow the same transport policy and forbid placeholders.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "http://127.0.0.1:8080/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-ipv6",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://[2001:db8::1]:8443/csp/{location}"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-escaped-path",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp/%7Bname%7D?store={location}&mode=a/b?c"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-escaped-placeholder",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/%7Blocation%7D"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-https-no-path",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-http-loopback-boundary",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.255.255.255/csp"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "http-registration-http-remote",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://rpc.example/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-private",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://10.0.0.1/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-localhost-suffix",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://localhost.evil/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-loopback-suffix",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.0.0.1.evil/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-invalid-loopback",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.999.0.1/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-relative",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-double-placeholder",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-other-placeholder",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{host}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-authority-placeholder",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://{location}/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-unclosed-placeholder",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-whitespace",
+      "description": "HTTP registrations require secure endpoints and bounded literal substitution.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp\n"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-backend-endpoint-remote-http",
+      "description": "Backend-wide endpoints follow the same transport policy and forbid placeholders.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "http://rpc.example/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-backend-endpoint-placeholder",
+      "description": "Backend-wide endpoints follow the same transport policy and forbid placeholders.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "https://rpc.example/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-backslash",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example\\evil/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-invalid-percent",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp/%GG/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-truncated-percent",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/csp/%2/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-invalid-port",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example:bad/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-missing-host",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https:///csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-userinfo",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://user:password@rpc.example/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-encoded-host",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://%72pc.example/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-invalid-ipv6",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://[1:2:3]/csp/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-invalid-character",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/<csp>/{location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-short-loopback",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.1/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-integer-loopback",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://2130706433/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-octal-loopback",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://127.00.0.1/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-encoded-localhost",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://%6cocalhost/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-loopback-userinfo",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://localhost@rpc.example/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-loopback-backslash",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://localhost\\@rpc.example/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-loopback-ipv6-suffix",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://[::1].evil/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-http-loopback-ipv6-mapped",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "http://[::ffff:127.0.0.1]/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-port-placeholder",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example:{location}/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-userinfo-placeholder",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://{location}@rpc.example/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-registration-https-placeholder-query-duplicate",
+      "description": "HTTP registration endpoints preserve secure authorities and valid URI syntax.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}?store={location}"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-backend-endpoint-backslash",
+      "description": "Backend-wide endpoints enforce the same URI syntax as templates.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "https://rpc.example\\evil/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-backend-endpoint-invalid-port",
+      "description": "Backend-wide endpoints enforce the same URI syntax as templates.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "https://rpc.example:bad/csp"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "http-backend-endpoint-invalid-percent",
+      "description": "Backend-wide endpoints enforce the same URI syntax as templates.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "http",
+          "uri_prefixes": [
+            "csp+https://"
+          ],
+          "endpoint_template": "https://rpc.example/{location}",
+          "backend_endpoint": "https://rpc.example/%GG"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "empty-command",
+      "description": "Backend registration uses an explicit nonempty command.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [],
+          "uri_prefixes": [
+            "csp+demo://"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "unknown-registration-member",
+      "description": "Backend registration uses an explicit nonempty command.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "extra": true,
+          "uri_prefixes": [
+            "csp+demo://"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "registration-uri-prefix-trailing-lf",
+      "description": "A terminal LF is outside the complete lexical value.",
+      "rule": "schemas/README.md",
+      "input": {
+        "schema": "backend_registration.schema.json#/$defs/Base/properties/uri_prefixes/items",
+        "data": "csp+file:///srv/crafts/\n"
+      },
+      "valid": false
+    },
+    {
+      "id": "missing-uri-prefixes",
+      "description": "Backend registration requires explicit URI prefixes at path boundaries.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "empty-uri-prefixes",
+      "description": "Backend registration requires explicit URI prefixes at path boundaries.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "uri_prefixes": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "exact-store-instead-of-prefix",
+      "description": "Backend registration requires explicit URI prefixes at path boundaries.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "uri_prefixes": [
+            "csp+https://github.com/alice/store"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "obsolete-registration-scheme",
+      "description": "Backend registration requires explicit URI prefixes at path boundaries.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "uri_prefixes": [
+            "csp+https://github.com/"
+          ],
+          "scheme": "csp+https"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "obsolete-registration-scope",
+      "description": "Backend registration requires explicit URI prefixes at path boundaries.",
+      "rule": "protocol.md#backend-registration",
+      "input": {
+        "schema": "backend_registration.schema.json",
+        "data": {
+          "transport": "stdio",
+          "command": [
+            "demo-backend"
+          ],
+          "uri_prefixes": [
+            "csp+https://github.com/"
+          ],
+          "scope": [
+            "csp+https://github.com/"
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-all-members",
+      "description": "A discovery document advertises both limits as integers.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 268435456, "max_batch_items": 64}
+      },
+      "valid": true
+    },
+    {
+      "id": "discovery-limits-minimum",
+      "description": "One is the smallest limit allowed by the discovery schema.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 1, "max_batch_items": 1}
+      },
+      "valid": true
+    },
+    {
+      "id": "discovery-limits-missing-message-bytes",
+      "description": "Every limit member is required.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_batch_items": 64}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-missing-batch-items",
+      "description": "Every limit member is required.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 268435456}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-uri-list-member",
+      "description": "URI-list limits are parameter maxItems, not a discovery limit member.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 268435456, "max_batch_items": 64, "max_uri_list_items": 1000}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-zero",
+      "description": "A limit is at least 1.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 268435456, "max_batch_items": 0}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-fractional",
+      "description": "A limit is an integer.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 1048576.5, "max_batch_items": 64}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-string",
+      "description": "A limit is a JSON number, not a string.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": "268435456", "max_batch_items": 64}
+      },
+      "valid": false
+    },
+    {
+      "id": "discovery-limits-unknown-member",
+      "description": "An unrecognized limit is rejected.",
+      "rule": "protocol.md#rpc-discover",
+      "input": {
+        "schema": "common.schema.json#/$defs/DiscoveryLimits",
+        "data": {"max_message_bytes": 268435456, "max_batch_items": 64, "max_files": 512}
+      },
+      "valid": false
+    }
+  ]
+}

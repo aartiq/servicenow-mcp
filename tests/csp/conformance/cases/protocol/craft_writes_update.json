@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "retry_update",
+  "description": "An identical update retried with its original index digest returns the committed index. A different stale update fails with PreconditionFailed and both revisions remain intact.",
+  "tests": [
+    {
+      "id": "retry-update",
+      "description": "An identical update retried with its original index digest returns the committed index. A different stale update fails with PreconditionFailed and both revisions remain intact.",
+      "rule": "protocol.md#crafts-update",
+      "input": {
+        "bytes": {
+          "source": "fixtures/reference-revision/CRAFT.md"
+        },
+        "revised_body": "Use bounded retries with backoff.\n"
+      },
+      "valid": true
+    }
+  ]
+}

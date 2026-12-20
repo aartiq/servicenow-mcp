@@ -1,0 +1,311 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "revision",
+  "description": "Native Craft entrypoint, supporting-file, and integrity rules.",
+  "tests": [
+    {
+      "id": "document-only",
+      "description": "Document only.",
+      "rule": "data-model.md#revision-layout",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/reference-revision/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": true
+    },
+    {
+      "id": "supporting-asset",
+      "description": "Supporting asset.",
+      "rule": "data-model.md#revision-layout",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "skills/helper.skill",
+            "bytes": {
+              "source": "fixtures/native-revision/helper.skill"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/supporting_asset.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:ac434af9ab5304d6339d1b38549eb6667c324656a4e8329664ec979a7be94303"
+      },
+      "valid": true
+    },
+    {
+      "id": "loose-root-file",
+      "description": "Loose root file.",
+      "rule": "data-model.md#revision-layout",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "helper.skill",
+            "bytes": {
+              "source": "fixtures/native-revision/helper.skill"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/loose_root_file.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:0e61d326cc86b69d33c0d458a7d89b1655802cc41a0951749d41021bdd291fce"
+      },
+      "valid": false
+    },
+    {
+      "id": "executable-entrypoint",
+      "description": "Executable entrypoint.",
+      "rule": "data-model.md#markdown",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/CRAFT.md"
+            },
+            "executable": true
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/executable_entrypoint.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2c95db809cd18dd38182a24d665b25ff5b5dd53cbb62b32f699fc50abc7ac777"
+      },
+      "valid": false
+    },
+    {
+      "id": "missing-frontmatter",
+      "description": "Missing frontmatter.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/missing-frontmatter.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/missing_frontmatter.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:548dde4f62b70963815c76109387b4873a81f726f83666b29911f32115ce4124"
+      },
+      "valid": false
+    },
+    {
+      "id": "undeclared-preference",
+      "description": "Undeclared preference.",
+      "rule": "data-model.md#preferences",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/undeclared-preference.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/undeclared_preference.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:31ef7147e78766487960e0c9646974334608ac50a2c215dffd13d3485109f295"
+      },
+      "valid": false
+    },
+    {
+      "id": "closing-delimiter-at-eof",
+      "description": "Closing delimiter requires a line ending even with an empty body.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/closing-delimiter-at-eof.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/closing_delimiter_at_eof.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:799c74f48834743214d8eb1851a3fe95aaaaca7e9e150bc9a8b954b3af8e322f"
+      },
+      "valid": false
+    },
+    {
+      "id": "supporting-evidence",
+      "description": "Multiple evidence references include a listed bundled file and a URL.",
+      "rule": "data-model.md#evidence-references",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/supporting-evidence.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "skills/helper.skill",
+            "bytes": {
+              "source": "fixtures/native-revision/helper.skill"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/supporting_evidence.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:5d86705be2fc8d1e501d15e08909dc91d20caa1f0ef6720d0bc803d0e11511b4"
+      },
+      "valid": true
+    },
+    {
+      "id": "missing-evidence",
+      "description": "Craft evidence file reference 'skills/helper.skill' with no supporting files.",
+      "rule": "data-model.md#evidence-references",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/missing-evidence.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/missing_evidence.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:9838b956fab24ec280908105d9dbde2926545e07981ea5023f23edc4c55d4216"
+      },
+      "valid": false
+    },
+    {
+      "id": "traversal-evidence",
+      "description": "Craft evidence file reference 'skills/../helper.skill' with a listed attachment.",
+      "rule": "data-model.md#evidence-references",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/traversal-evidence.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "skills/helper.skill",
+            "bytes": {
+              "source": "fixtures/native-revision/helper.skill"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/traversal_evidence.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:2fac7d333d1c7fe5057cf644eabf4443a96007de4bf6dd452ae9513071416c7e"
+      },
+      "valid": false
+    },
+    {
+      "id": "root-evidence",
+      "description": "Craft evidence file reference 'CRAFT.md' with no supporting files.",
+      "rule": "data-model.md#evidence-references",
+      "input": {
+        "files": [
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/native-revision/root-evidence.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/native-revision/root_evidence.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:71d29bacc03b745a301d3bf5c91fe7d015c7de986aeef81d5dc373de0e363a40"
+      },
+      "valid": false
+    }
+  ]
+}

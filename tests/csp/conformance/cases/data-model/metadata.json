@@ -1,0 +1,140 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "metadata",
+  "description": "Craft metadata semantics, including rules beyond JSON Schema.",
+  "tests": [
+    {
+      "id": "reference",
+      "description": "Required metadata fields form a valid Craft.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/reference.yml"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "unknown-field",
+      "description": "Unknown top-level metadata fields are accepted.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/unknown_field.yml"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "bad-name",
+      "description": "Craft names follow the portable grammar.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/bad_name.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "duplicate-kind",
+      "description": "Kinds are unique.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/duplicate_kind.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "empty-context",
+      "description": "A present applicability context list has at least one entry.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/empty_context.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "no-context",
+      "description": "Applicability contexts are optional.",
+      "rule": "data-model.md#applicability-and-exclusion-contexts",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/no_context.yml"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "unknown-kind",
+      "description": "Unqualified unknown kinds are rejected.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/unknown_kind.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "extension-kind",
+      "description": "Qualified extension kinds are preserved.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/extension_kind.yml"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "explicit-null",
+      "description": "An optional field cannot substitute null for its type.",
+      "rule": "data-model.md#craft-metadata",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/explicit_null.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "calendar-date",
+      "description": "Timestamps require a real date and millisecond UTC precision.",
+      "rule": "data-model.md#lexical-rules",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/calendar_date.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "timestamp-precision",
+      "description": "Timestamps require a real date and millisecond UTC precision.",
+      "rule": "data-model.md#lexical-rules",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/timestamp_precision.yml"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "effort-window-reversed",
+      "description": "Measurement windows cannot end before their start.",
+      "rule": "data-model.md#effort",
+      "input": {
+        "bytes": {
+          "source": "fixtures/metadata/effort_window_reversed.yml"
+        }
+      },
+      "valid": false
+    }
+  ]
+}

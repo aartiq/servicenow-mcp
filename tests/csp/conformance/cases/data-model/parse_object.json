@@ -1,0 +1,203 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "parse_object",
+  "description": "Parsing only, before resource-specific validation. YAML cases use the Craft frontmatter parser rules.",
+  "tests": [
+    {
+      "id": "json-object",
+      "description": "A JSON object can be parsed.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_object.json"
+        },
+        "limit": 65536
+      },
+      "valid": true
+    },
+    {
+      "id": "json-whitespace",
+      "description": "Insignificant whitespace is permitted.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_whitespace.json"
+        },
+        "limit": 65536
+      },
+      "valid": true
+    },
+    {
+      "id": "json-duplicate",
+      "description": "Duplicate member names are rejected before values are lost.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_duplicate.json"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "json-nested-duplicate",
+      "description": "Nested duplicate member names are also rejected.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_nested_duplicate.json"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "json-bom",
+      "description": "A UTF-8 byte order mark is rejected.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "hex": "ef bb bf 7b 7d"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "json-encoding",
+      "description": "Invalid UTF-8 is rejected.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "hex": "7b 22 61 22 3a 22 ff 22 7d"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "json-number",
+      "description": "NaN is not a JSON number.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_number.json"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "json-root",
+      "description": "Metadata requires an object root.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/json_root.json"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "yaml-object",
+      "description": "A plain YAML mapping can be parsed.",
+      "rule": "data-model.md#yaml-frontmatter",
+      "input": {
+        "encoding": "yaml",
+        "bytes": {
+          "source": "fixtures/parsing/yaml_object.yml"
+        },
+        "limit": 65536
+      },
+      "valid": true
+    },
+    {
+      "id": "yaml-duplicate",
+      "description": "Duplicate YAML keys are rejected.",
+      "rule": "data-model.md#yaml-frontmatter",
+      "input": {
+        "encoding": "yaml",
+        "bytes": {
+          "source": "fixtures/parsing/yaml_duplicate.yml"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "yaml-anchor",
+      "description": "YAML anchors are rejected even without an alias.",
+      "rule": "data-model.md#yaml-frontmatter",
+      "input": {
+        "encoding": "yaml",
+        "bytes": {
+          "source": "fixtures/parsing/yaml_anchor.yml"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "yaml-alias",
+      "description": "YAML aliases are rejected.",
+      "rule": "data-model.md#yaml-frontmatter",
+      "input": {
+        "encoding": "yaml",
+        "bytes": {
+          "source": "fixtures/parsing/yaml_alias.yml"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "yaml-tag",
+      "description": "Custom YAML tags are rejected.",
+      "rule": "data-model.md#yaml-frontmatter",
+      "input": {
+        "encoding": "yaml",
+        "bytes": {
+          "source": "fixtures/parsing/yaml_tag.yml"
+        },
+        "limit": 65536
+      },
+      "valid": false
+    },
+    {
+      "id": "size-boundary",
+      "description": "A document exactly at its byte limit is permitted.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/empty_object.json"
+        },
+        "limit": 2
+      },
+      "valid": true
+    },
+    {
+      "id": "size-overflow",
+      "description": "The byte limit is checked before parsing.",
+      "rule": "data-model.md#manifests-and-paths",
+      "input": {
+        "encoding": "json",
+        "bytes": {
+          "source": "fixtures/parsing/empty_object.json"
+        },
+        "limit": 1
+      },
+      "valid": false
+    }
+  ]
+}

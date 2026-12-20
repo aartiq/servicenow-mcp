@@ -1,0 +1,888 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "metadata_history",
+  "description": "Revisions preserve ancestry while selecting their own supporting evidence.",
+  "tests": [
+    {
+      "id": "append-new-observation",
+      "description": "Append new observation.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            },
+            {
+              "summary": "Expected no duplicates after adding idempotency; observed no duplicates.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "replace-with-new-validation",
+      "description": "The next revision records its successful validation in place of the earlier failure.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges after adding idempotency; observed no duplicate charges.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "remove-previous-observation",
+      "description": "Remove previous observation.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "remove-all-evidence",
+      "description": "Remove all evidence.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "redact-existing-summary",
+      "description": "Redact existing summary.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Sanitized observation.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "reorder-existing-observations",
+      "description": "Selected observations can be reordered independently of their recording timestamps.",
+      "rule": "data-model.md#craft-evidence-history",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              },
+              "at": "2026-11-17T00:00:00.000Z"
+            },
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              },
+              "at": "2026-11-18T00:00:00.000Z"
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Internal troubleshooting note.",
+              "allowed_audience": {
+                "scope": "organization"
+              },
+              "at": "2026-11-18T00:00:00.000Z"
+            },
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              },
+              "at": "2026-11-17T00:00:00.000Z"
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": true
+    },
+    {
+      "id": "changed-identity",
+      "description": "Selecting new evidence does not permit changing the Craft identity.",
+      "rule": "data-model.md#provenance",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_48m7ma64yc8zsag09zsd2xr2gf",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges after adding idempotency; observed no duplicate charges.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "id": "rewritten-provenance",
+      "description": "Selecting new evidence does not permit rewriting earlier provenance.",
+      "rule": "data-model.md#provenance",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/bob",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges after adding idempotency; observed no duplicate charges.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "id": "wrong-parent-digest",
+      "description": "A revision must identify the parent digest.",
+      "rule": "data-model.md#provenance",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges after adding idempotency; observed no duplicate charges.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    },
+    {
+      "id": "reversed-provenance-time",
+      "description": "Provenance chronology remains required.",
+      "rule": "data-model.md#provenance",
+      "input": {
+        "parent": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges; observed two duplicates.",
+              "result": "failure",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "child": {
+          "csp_spec": "0.19.0",
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "name": "retry-helper",
+          "description": "Bound retries",
+          "kinds": [
+            "procedure"
+          ],
+          "applicability_contexts": [
+            "Transient failures"
+          ],
+          "provenance": [
+            {
+              "action": "created",
+              "at": "2026-11-17T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              }
+            },
+            {
+              "action": "revised",
+              "at": "2026-11-16T00:00:00.000Z",
+              "by": "example.com/alice",
+              "environment": {
+                "csp.client.name": "sdk",
+                "csp.client.version": "0.1.0"
+              },
+              "parent": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "evidence": [
+            {
+              "summary": "Expected no duplicate charges after adding idempotency; observed no duplicate charges.",
+              "result": "success",
+              "allowed_audience": {
+                "scope": "public"
+              }
+            }
+          ]
+        },
+        "parent_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "valid": false
+    }
+  ]
+}

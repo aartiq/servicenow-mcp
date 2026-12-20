@@ -1,0 +1,168 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "manifest_diff",
+  "description": "Complete update review compares every file declaration regardless of path or mode.",
+  "tests": [
+    {
+      "id": "unchanged",
+      "description": "Report every differing file declaration.",
+      "rule": "client-requirements.md#adoption-and-updates",
+      "input": {
+        "previous": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 1
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": false
+            },
+            "references/old.txt": {
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 1,
+              "media_type": "text/plain",
+              "executable": false
+            }
+          }
+        },
+        "current": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 1
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": false
+            },
+            "references/old.txt": {
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 1,
+              "media_type": "text/plain",
+              "executable": false
+            }
+          }
+        },
+        "expected_paths": []
+      },
+      "valid": true
+    },
+    {
+      "id": "all-paths",
+      "description": "Report every differing file declaration.",
+      "rule": "client-requirements.md#adoption-and-updates",
+      "input": {
+        "previous": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 1
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": false
+            },
+            "references/old.txt": {
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 1,
+              "media_type": "text/plain",
+              "executable": false
+            }
+          }
+        },
+        "current": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 2
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": false
+            },
+            "assets/payload.bin": {
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "size": 1,
+              "media_type": "application/octet-stream",
+              "executable": false
+            }
+          }
+        },
+        "expected_paths": [
+          "CRAFT.md",
+          "assets/payload.bin",
+          "references/old.txt",
+          "tools/run.sh"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "mode-only",
+      "description": "Report every differing file declaration.",
+      "rule": "client-requirements.md#adoption-and-updates",
+      "input": {
+        "previous": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 1
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": false
+            },
+            "references/old.txt": {
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 1,
+              "media_type": "text/plain",
+              "executable": false
+            }
+          }
+        },
+        "current": {
+          "csp_spec": "0.19.0",
+          "craft_document": {
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 1
+          },
+          "assets": {
+            "tools/run.sh": {
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 1,
+              "media_type": "text/x-sh",
+              "executable": true
+            },
+            "references/old.txt": {
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 1,
+              "media_type": "text/plain",
+              "executable": false
+            }
+          }
+        },
+        "expected_paths": [
+          "tools/run.sh"
+        ]
+      },
+      "valid": true
+    }
+  ]
+}

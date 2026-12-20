@@ -1,0 +1,359 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "index_history",
+  "description": "Consumer acceptance of ordered Craft index observations. All entries before the final one are valid setup.",
+  "tests": [
+    {
+      "id": "same-observation",
+      "description": "Observing the same entry again is permitted.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "rollback",
+      "description": "Older index state cannot replace accepted state.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-20T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "same-time-change",
+      "description": "Different entries cannot share one timestamp.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            },
+            "deprecated": {
+              "at": "2026-09-21T13:07:00.000Z",
+              "by": "github.com/alice",
+              "reason": "Retired"
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "select-new-revision",
+      "description": "Selecting a new default preserves the previous publication and Craft ID.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              },
+              "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+                "published_at": "2026-09-22T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "deprecate",
+      "description": "Deprecation is independent of revision publication.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            },
+            "deprecated": {
+              "at": "2026-09-22T13:07:00.000Z",
+              "by": "github.com/alice",
+              "reason": "Superseded"
+            }
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "id": "deprecate-self-replacement",
+      "description": "Deprecation cannot name the deprecated Craft as its replacement.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            },
+            "deprecated": {
+              "at": "2026-09-22T13:07:00.000Z",
+              "by": "github.com/alice",
+              "reason": "Superseded",
+              "replaced_by": [
+                "csp+https://github.com/alice/work#craft_4z3gq4mysx9j79mr9dby5grfgq"
+              ]
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "rewritten-publication",
+      "description": "Publication facts are retained while revocation is recorded separately.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/bob"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "removed-publication",
+      "description": "Publication facts are retained while revocation is recorded separately.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+                "published_at": "2026-09-22T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "id": "revoke",
+      "description": "Publication facts are retained while revocation is recorded separately.",
+      "rule": "data-model.md#craft-index",
+      "input": {
+        "store": "csp+https://github.com/alice/work",
+        "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+        "entries": [
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-21T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice"
+              }
+            }
+          },
+          {
+            "csp_spec": "0.19.0",
+            "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+            "default_revision_digest": "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712",
+            "updated_at": "2026-09-22T13:07:00.000Z",
+            "revisions": {
+              "sha256:78c66660cd1298ce8429b88ce8d494730f3ee41952d9c3db01e71cec66ea3712": {
+                "published_at": "2026-09-21T13:07:00.000Z",
+                "by": "github.com/alice",
+                "revoked": {
+                  "at": "2026-09-22T13:07:00.000Z",
+                  "by": "github.com/alice",
+                  "reason": "Unsafe"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "valid": true
+    }
+  ]
+}

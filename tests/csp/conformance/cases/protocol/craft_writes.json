@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "deprecate_with_stale_digest",
+  "description": "Conditional Craft writes against an initialized writable store over RPC.",
+  "tests": [
+    {
+      "id": "stale-deprecation",
+      "description": "A stale precondition rejects deprecation without changing the index. The current digest permits the same change.",
+      "rule": "protocol.md#craft-index-updates",
+      "input": {
+        "bytes": {"source": "fixtures/reference-revision/CRAFT.md"},
+        "reason": "Conformance test",
+        "expected_error": "PreconditionFailed",
+        "expected_parameter": "/expected_index_digest"
+      },
+      "valid": false
+    }
+  ]
+}

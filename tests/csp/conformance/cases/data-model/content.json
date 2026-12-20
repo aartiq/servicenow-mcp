@@ -1,0 +1,222 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "content",
+  "description": "Verified Craft entrypoint and independently requested supporting files without asserting completeness.",
+  "tests": [
+    {
+      "id": "entrypoint-only",
+      "description": "Verified CRAFT.md can be used while a listed supporting file remains unfetched.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": true
+    },
+    {
+      "id": "requested-support",
+      "description": "A requested supporting file is verified against the same manifest.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "references/example.txt",
+            "bytes": {
+              "source": "fixtures/content/example.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": true
+    },
+    {
+      "id": "wrong-pin",
+      "description": "A manifest for another revision cannot authorize the entrypoint.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "valid": false
+    },
+    {
+      "id": "changed-document",
+      "description": "Changed CRAFT.md bytes cannot be used despite an intact manifest.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/revisions/file-hash.md"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": false
+    },
+    {
+      "id": "missing-document",
+      "description": "A verified manifest alone does not establish usable Craft content.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": false
+    },
+    {
+      "id": "corrupt-requested-support",
+      "description": "A failed requested file invalidates the retrieval instead of returning a verified subset.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "references/example.txt",
+            "bytes": {
+              "hex": "00"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-support",
+      "description": "A supporting file outside the verified manifest is rejected.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": false
+          },
+          {
+            "path": "references/unlisted.txt",
+            "bytes": {
+              "source": "fixtures/content/example.txt"
+            },
+            "executable": false
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": false
+    },
+    {
+      "id": "executable-document",
+      "description": "The entrypoint executable state must match the manifest.",
+      "rule": "data-model.md#revisions",
+      "input": {
+        "files": [
+          {
+            "path": "craft_manifest.json",
+            "bytes": {
+              "source": "fixtures/content/craft_manifest.json"
+            },
+            "executable": false
+          },
+          {
+            "path": "CRAFT.md",
+            "bytes": {
+              "source": "fixtures/reference-revision/CRAFT.md"
+            },
+            "executable": true
+          }
+        ],
+        "expected_digest": "sha256:3622fbd98c237b05850d85c115498392bff757303a8b2650e12d4f1594bb36fe"
+      },
+      "valid": false
+    }
+  ]
+}

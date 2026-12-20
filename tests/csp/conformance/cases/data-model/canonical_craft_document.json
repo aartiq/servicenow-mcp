@@ -1,0 +1,45 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "canonical_craft_document",
+  "description": "Exact YAML frontmatter and Markdown serialization for published Craft revisions.",
+  "tests": [
+    {
+      "id": "ordered-block-frontmatter",
+      "description": "Sort mappings, encode escaped strings and numbers, and preserve the Markdown body.",
+      "rule": "data-model.md#publication",
+      "valid": true,
+      "input": {
+        "metadata": {
+          "name": "retry-helper",
+          "writer-test": {
+            "null": null,
+            "no": ["a\u0085b\t", {}, [], true, 1e-7, 1e20],
+            "😀": 0,
+            "\ue000": 1
+          },
+          "provenance": [
+            {
+              "by": "github.com/alice",
+              "environment": {
+                "csp.client.version": "0.1.0",
+                "csp.client.name": "sdk"
+              },
+              "at": "2026-09-21T13:07:00.000Z",
+              "action": "created"
+            }
+          ],
+          "kinds": ["procedure"],
+          "id": "craft_4z3gq4mysx9j79mr9dby5grfgq",
+          "description": "Bound retries",
+          "csp_spec": "0.19.0",
+          "applicability_contexts": ["Transient failures"]
+        },
+        "body": "Retry carefully.\n",
+        "expected_serialization": {
+          "source": "fixtures/canonical_craft_document/retry-helper.md"
+        }
+      }
+    }
+  ]
+}

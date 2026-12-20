@@ -1,0 +1,26 @@
+{
+  "format_version": 1,
+  "spec_version": "0.19.0",
+  "operation": "fetch_unpinned_asset",
+  "description": "An asset request without a revision pin fails. The same request with the published digest returns the original bytes.",
+  "tests": [
+    {
+      "id": "fetch-unpinned-asset",
+      "description": "An asset request without a revision pin fails. The same request with the published digest returns the original bytes.",
+      "rule": "protocol.md#crafts-assets-fetch",
+      "input": {
+        "bytes": {
+          "source": "fixtures/reference-revision/CRAFT.md"
+        },
+        "asset": {
+          "source": "fixtures/content/example.txt"
+        },
+        "asset_path": "references/example.md",
+        "expected_error": "InvalidParameter",
+        "expected_reason": "craft_uri_revision_required",
+        "expected_resource": "revision"
+      },
+      "valid": false
+    }
+  ]
+}
