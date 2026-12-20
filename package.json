@@ -2,7 +2,7 @@
   "name": "nowaikit",
   "mcpName": "io.github.aartiq/nowaikit",
   "version": "5.2.0",
-  "description": "The most comprehensive ServiceNow AI toolkit, including a full ServiceNow MCP server: 500+ MCP tools plus 27 AI capabilities (scan, review, build, ops, docs) and a direct BYOK mode. Works with Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and any LLM.",
+  "description": "NowAIKit: MCP server for ServiceNow. 500+ tools for Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and any MCP client, plus AI skills (scan, review, build, ops, docs) and a direct BYOK mode. Read-only by default.",
   "main": "dist/server.js",
   "types": "dist/server.d.ts",
   "exports": {
