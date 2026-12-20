@@ -1,7 +1,7 @@
 ---
 name: servicenow-field-service
 description: Run day-to-day Field Service Management work in ServiceNow with NowAIKit MCP tools. Find work order tasks close to SLA breach, check who has capacity, prepare a technician for a site or asset visit, check parts, diagnose why a task or field is not syncing to the mobile app, and dispatch or update tasks safely. Use for dispatcher, field service manager and FSM admin requests, not for building new FSM configuration.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.3 or later) and the Field Service Management plugin on the instance
 ---
 

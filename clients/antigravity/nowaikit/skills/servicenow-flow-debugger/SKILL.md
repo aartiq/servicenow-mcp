@@ -1,7 +1,7 @@
 ---
 name: servicenow-flow-debugger
 description: Diagnose a failing, stuck or slow ServiceNow Flow Designer flow using NowAIKit MCP tools. Read executions, error logs and the flow definition, and find other logic firing on the same record. Use when the user says a flow failed, errored, did not trigger, is slow, ran twice, or asks to debug or troubleshoot a flow.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: servicenow-what-runs-when
 description: Explain everything that fires when a record on a ServiceNow table is inserted, updated, deleted or queried, in execution order, using NowAIKit MCP tools. Covers business rules, flows, ACLs and async work, with a Mermaid diagram. Use when the user asks what runs when a record is saved, why a field changes on its own, what fires on a table, or about execution order or side effects.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

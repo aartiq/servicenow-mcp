@@ -1,7 +1,7 @@
 ---
 name: servicenow-ai-governance
 description: Inventory and govern AI on a ServiceNow instance with NowAIKit MCP tools. List Otto (Now Assist) skills, AI agents, model providers, who can run each agent, runtime usage, AI policies and MCP exposure, and use the AI kill switch safely. Use when the user asks about AI governance, an AI inventory, which LLM a skill uses, who can run an agent, AI usage, or how to switch AI off in an incident.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

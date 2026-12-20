@@ -1,7 +1,7 @@
 ---
 name: servicenow-change-risk-review
 description: Review a ServiceNow change request before CAB using NowAIKit MCP tools. Check readiness, predicted risk, affected services and clashing changes, then give a go or no-go view. Use when the user asks to review a change, assess change risk, prepare for CAB, check if a change is ready, or find what a change could break.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

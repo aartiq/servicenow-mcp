@@ -1,7 +1,7 @@
 ---
 name: servicenow-update-set-review
 description: Review a ServiceNow update set before it is promoted, using NowAIKit MCP tools. Preview collisions, run instance scan checks on the changed records and inspect risky scripts. Use when the user asks to review an update set, check if an update set is safe to promote, look for preview problems, or do a code review before go-live.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

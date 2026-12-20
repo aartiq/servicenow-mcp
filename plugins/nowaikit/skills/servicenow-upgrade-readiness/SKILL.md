@@ -1,7 +1,7 @@
 ---
 name: servicenow-upgrade-readiness
 description: Check how ready a ServiceNow instance is for the next family release using NowAIKit MCP tools. Read the current release, known breaking changes with live counts, upgradability scan findings, legacy dashboards, ACLs with missing roles and Basic auth integrations. Use when the user asks about upgrade readiness, preparing for Brazil, what will break in the next release, or an upgrade checklist.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

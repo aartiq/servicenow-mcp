@@ -1,7 +1,7 @@
 ---
 name: servicenow-cmdb-health-audit
 description: Audit ServiceNow CMDB health using NowAIKit MCP tools. Find duplicate, orphaned and stale CIs, score completeness and CSDM 5 conformance, and propose remediation. Use when the user asks to check CMDB health, data quality, CSDM conformance, Data Foundations scores, or to clean up or retire CIs.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

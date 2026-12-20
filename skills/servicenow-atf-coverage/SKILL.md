@@ -1,7 +1,7 @@
 ---
 name: servicenow-atf-coverage
 description: Find ServiceNow scripts with no Automated Test Framework coverage and close the gaps using NowAIKit MCP tools. Report coverage per script, flag recently changed code with no tests, run suites and explain failures. Use when the user asks about test coverage, untested code, ATF gaps, running ATF suites, or why an ATF test failed.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

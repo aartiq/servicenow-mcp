@@ -1,7 +1,7 @@
 ---
 name: servicenow-incident-triage
 description: Triage a ServiceNow incident or a queue of incidents using NowAIKit MCP tools. Gather context, find similar past incidents, suggest a resolution, set priority, and assign. Use when the user asks to triage, investigate, prioritize, or work an incident (by number or as a batch).
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

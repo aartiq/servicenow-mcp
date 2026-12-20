@@ -1,7 +1,7 @@
 ---
 name: servicenow-acl-auditor
 description: Audit ServiceNow access controls with NowAIKit MCP tools. Explain who can read, write, create or delete on a table, find deny-unless ACLs and ACLs that reference roles which no longer exist, and plan safe fixes. Use when the user asks who can access a table, why a user is blocked, to audit ACLs or security rules, or to check ACL readiness for an upgrade.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.0 or later)
 ---
 

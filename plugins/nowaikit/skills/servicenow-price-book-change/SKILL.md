@@ -1,7 +1,7 @@
 ---
 name: servicenow-price-book-change
 description: Change prices on a ServiceNow CPQ price list (price book) without leaving knock-on records stale. Discover how pricing is stored on this instance, preview every price list line and every record that references them, agree which dependent tables change, apply with a rollback list, and verify. Use when the user asks to raise, lower or set prices on a price list or price book.
-license: MIT
+license: Elastic-2.0
 compatibility: Needs the NowAIKit MCP server (nowaikit 5.3 or later) and CPQ / Sales and Order Management pricing on the instance
 ---
 
