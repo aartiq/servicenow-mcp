@@ -1,0 +1,15 @@
+# NowAIKit MCP block for Continue (https://docs.continue.dev/customize/deep-dives/mcp).
+# Copy this file into .continue/mcpServers/ in your workspace, or publish it as an MCP block on hub.continue.dev.
+# Connect an instance first with `npx nowaikit setup`; no credentials go in this file.
+name: NowAIKit
+version: 5.2.0
+schema: v1
+mcpServers:
+  - name: NowAIKit
+    type: stdio
+    command: npx
+    args:
+      - "-y"
+      - "nowaikit@5.2.0"
+    env:
+      MCP_TOOL_DISCOVERY: lean

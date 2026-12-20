@@ -1,0 +1,12 @@
+---
+description: How to work with ServiceNow through the NowAIKit tools
+alwaysApply: false
+---
+
+Use the NowAIKit tools for anything that reads or changes a ServiceNow instance. Don't call the ServiceNow REST API directly from shell commands.
+
+- Start with search_tools to find the right tool, then call it with run_tool. Lean mode lists a small core set on purpose.
+- Read before you write. Query the record and show the user what will change before calling any create, update or delete tool.
+- Writes are off by default. If a write is refused, tell the user which setting enables it (WRITE_ENABLED, CMDB_WRITE_ENABLED or SCRIPTING_ENABLED for that instance) rather than looking for a way round it.
+- Never paste credentials into chat or files. If the instance isn't connected, ask the user to run `npx nowaikit setup`.
+- Prefer the bundled skills for multi-step jobs: incident triage, change risk review, ACL audits, CMDB health, update set review and safe deployment.

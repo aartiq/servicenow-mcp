@@ -76,6 +76,8 @@ const MODULES = [
   ['security', 'Security Operations and GRC'],
   ['grc-extra', 'GRC (risks, controls, issues)'],
   ['itam', 'IT Asset Management'],
+  ['fsm', 'Field Service Management'],
+  ['cpq', 'CPQ price books'],
   ['agile', 'Agile development'],
   ['spm', 'Strategic Portfolio Management'],
   ['devops', 'DevOps'],

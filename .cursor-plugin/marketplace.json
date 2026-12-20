@@ -1,0 +1,14 @@
+{
+  "name": "nowaikit",
+  "owner": { "name": "NowAIKit" },
+  "metadata": { "description": "NowAIKit: AI toolkit for ServiceNow" },
+  "plugins": [
+    {
+      "name": "nowaikit",
+      "source": "plugins/nowaikit",
+      "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools and skills for ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer.",
+      "category": "productivity",
+      "tags": ["servicenow", "itsm", "cmdb"]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "nowaikit",
+  "interface": { "displayName": "NowAIKit" },
+  "plugins": [
+    {
+      "name": "nowaikit",
+      "source": { "source": "local", "path": "./plugins/nowaikit" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

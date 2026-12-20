@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "nowaikit",
+  "version": "5.2.0",
+  "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps, Flow Designer and scripting, plus skills for triage, change risk, ACL audits and safe deployments.",
+  "author": {
+    "name": "NowAIKit",
+    "url": "https://nowaikit.com"
+  },
+  "homepage": "https://nowaikit.com",
+  "repository": "https://github.com/aartiq/servicenow-mcp",
+  "license": "Elastic-2.0",
+  "keywords": [
+    "servicenow",
+    "itsm",
+    "cmdb",
+    "itom",
+    "hrsd",
+    "csm",
+    "secops",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "NowAIKit",
+        "shortDescription": "AI toolkit for ServiceNow",
+        "longDescription": "Query, triage and change ServiceNow from Codex. 500+ tools across ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer, with per-instance permission tiers, writes off by default, and skills for incident triage, change risk, ACL audits, CMDB health and safe deployments. Run npx nowaikit setup once to connect an instance.",
+        "developerName": "NowAIKit",
+        "category": "Productivity",
+        "capabilities": [],
+        "websiteURL": "https://nowaikit.com",
+        "supportURL": "https://github.com/aartiq/servicenow-mcp/issues",
+        "privacyPolicyURL": "https://nowaikit.com/privacy-policy",
+        "termsOfServiceURL": "https://nowaikit.com/terms",
+        "defaultPrompt": [
+          "Show me the open P1 incidents and who has them",
+          "Which changes this week touch CIs with open incidents?",
+          "Audit the ACLs on the incident table"
+        ],
+        "brandColor": "#00D4AA",
+        "logo": "./icon.png",
+        "composerIcon": "./icon.png"
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# Draft entry for the Docker MCP Catalog (github.com/docker/mcp-registry, servers/nowaikit/server.yaml).
+# Not used by this repo. Copy it into a fork of docker/mcp-registry, set source.commit to the
+# release commit, and check it with `task build -- --tools nowaikit` before opening the pull request.
+# Docker builds the image from the Dockerfile at the repo root.
+name: nowaikit
+image: mcp/nowaikit
+type: server
+meta:
+  category: devops
+  tags:
+    - servicenow
+    - itsm
+    - cmdb
+    - devops
+about:
+  title: NowAIKit
+  description: NowAIKit, an AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer. Read-only by default.
+  icon: https://raw.githubusercontent.com/aartiq/servicenow-mcp/main/plugins/nowaikit/icon.png
+source:
+  project: https://github.com/aartiq/servicenow-mcp
+  commit: REPLACE_WITH_RELEASE_COMMIT_SHA
+config:
+  description: Connect to your ServiceNow instance with basic auth (username and password) or OAuth.
+  secrets:
+    - name: nowaikit.password
+      env: SERVICENOW_BASIC_PASSWORD
+      example: <SERVICENOW_PASSWORD>
+  env:
+    - name: SERVICENOW_INSTANCE_URL
+      example: https://yourcompany.service-now.com
+      value: '{{nowaikit.instance_url}}'
+    - name: SERVICENOW_AUTH_METHOD
+      example: basic
+      value: basic
+    - name: SERVICENOW_BASIC_USERNAME
+      example: your.user
+      value: '{{nowaikit.username}}'
+    - name: MCP_TOOL_DISCOVERY
+      example: lean
+      value: lean
+  parameters:
+    type: object
+    properties:
+      instance_url:
+        type: string
+      username:
+        type: string
+    required:
+      - instance_url
+      - username
