@@ -382,7 +382,7 @@ program
 program
   .command('capabilities')
   .alias('caps')
-  .description('List all 27 capabilities (scan / review / build / ops / docs)')
+  .description('List all capabilities (scan / review / build / ops / docs)')
   .option('--json', 'Output the capability list as JSON (name, description, category, arguments)')
   .action(async (options: { json?: boolean }) => {
     const { getCapabilityMeta } = await import('../prompts/index.js');

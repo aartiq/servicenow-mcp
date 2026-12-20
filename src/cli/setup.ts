@@ -991,7 +991,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           checked: false,
         },
         {
-          name: `${teal('AI Skills (Apex)')} ${dim('— 27 expert capabilities (scan, review, build, ops, docs)')}`,
+          name: `${teal('AI Skills (Apex)')} ${dim('— expert capabilities (scan, review, build, ops, docs)')}`,
           value: 'apex',
           checked: true,
         },
@@ -1016,7 +1016,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   console.log('');
   if (mcpEnabled)  console.log(`  ${success('✓')} MCP Server — AI clients will auto-discover your 500+ tools`);
   if (sdkEnabled)  console.log(`  ${success('✓')} TypeScript SDK — import NowAIKit in your project`);
-  if (apexEnabled) console.log(`  ${success('✓')} AI Skills (Apex) — 27 capabilities enabled`);
+  if (apexEnabled) console.log(`  ${success('✓')} AI Skills (Apex) capabilities enabled`);
   if (!apexEnabled) console.log(`  ${dim('✗')} Apex AI Skills disabled — only MCP tools and ITSM prompts active`);
   console.log('');
 
@@ -1219,7 +1219,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   // ─── Step 8: Power Tools & Capabilities ─────────────────────────────────────
   step(8, 'Power Tools & Capabilities');
 
-  console.log(`  ${accent('▸')} ${white('Power Tools')} ${dim('— advanced features included in NowAIKit v3.0')}`);
+  console.log(`  ${accent('▸')} ${white('Power Tools')} ${dim('advanced features included in NowAIKit')}`);
   console.log('');
   console.log(`    ${brand('fluent_query')}       ${dim('GlideQuery-style queries from your AI — structured,')}`);
   console.log(`                       ${dim('no scripts needed. Filter, aggregate, group, sort.')}`);
@@ -1257,7 +1257,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     console.log(dim('  See all 27 in detail any time: ') + brand('npx nowaikit capabilities'));
     console.log('');
   } else {
-    console.log(`  ${dim('▸')} ${dim('Apex AI Skills disabled — 27 capabilities not loaded.')}`);
+    console.log(`  ${dim('▸')} ${dim('Apex AI Skills disabled, capabilities not loaded.')}`);
     console.log('');
   }
 
@@ -1609,7 +1609,7 @@ function printSummary(instance: InstanceConfig): void {
 
   console.log(`  ${accent('▸')} ${white('Direct Mode')} ${dim('(run capabilities from terminal — no MCP client):')}`);
   console.log('');
-  console.log(`    ${brand('npx nowaikit capabilities')}    ${dim('List all 27 capabilities')}`);
+  console.log(`    ${brand('npx nowaikit capabilities')}    ${dim('List all capabilities')}`);
   console.log(`    ${brand('npx nowaikit run scan-health')} ${dim('Run a capability directly')}`);
   console.log(`    ${brand('npx nowaikit report scan-health')} ${dim('Generate branded PDF report')}`);
   console.log(`    ${brand('nowaikit shortcuts')}           ${dim('Show all commands & keyboard shortcuts')}`);
