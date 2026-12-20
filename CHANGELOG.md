@@ -41,8 +41,8 @@ before you update.
   `NOWAIKIT_PROTECTED_TABLES` make risky writes wait for a yes: a prompt in clients that support it,
   or a one-time `confirm_token` bound to the exact call. Off by default.
 - **Plugins for your AI tool.** NowAIKit now ships as a plugin, with its skills, for Claude Code,
-  Codex, Cursor, VS Code and the GitHub Copilot CLI, Gemini CLI, Antigravity, Kiro, Cline and
-  Continue. Add the marketplace straight from this repo (for example
+  Codex, Cursor, VS Code and the GitHub Copilot CLI, Gemini CLI, Antigravity, Kiro and Cline.
+  Add the marketplace straight from this repo (for example
   `/plugin marketplace add aartiq/servicenow-mcp` in Claude Code). Every package runs in lean mode.
   See "Install as a plugin" in the README.
 - **ServiceNow SDK 4.15 settings.** `connect_timeout` on `fluent_init`, `fluent_transform` and

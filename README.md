@@ -20,6 +20,16 @@
 
 ---
 
+## What's new in 5.3
+
+- **Field service and price books.** Tools for dispatchers and FSM admins (work about to breach, technician capacity, visit prep with asset history, parts, mobile sync diagnostics, safe dispatch) and CPQ price list changes that preview every dependent record first. See [Field service](docs/FIELD_SERVICE.md).
+- **Records workspace in the chat.** `open_workspace` shows a live records list with presets, search and paging, and opens rows in the record form. In Antigravity it opens in the side panel.
+- **ServiceNow's own MCP servers.** `sn_mcp_domain_servers` checks the ITSM, CMDB, ITOM and SPM MCP servers on your instance and tells you what to fix, and `sn_mcp_route_request` sends a request to the right one. AI Gateway status and activity tools too.
+- **Craft Sharing Protocol.** Find and read verified crafts, and draft new ones from a fix with secrets stripped. Never publishes. See [CSP](docs/CSP.md).
+- **Plugins for your AI tool.** Install NowAIKit with its skills as a plugin in Claude Code, Codex, Cursor, VS Code and the Copilot CLI, Gemini CLI, Antigravity, Kiro and Cline. See [Install as a plugin](#install-as-a-plugin).
+- **Events and write confirmation.** Clients can watch for incident, change and approval updates, and you can make risky writes wait for a yes on production. Both off by default.
+- **Newer default models** and VS Code's new config file. Read [Upgrading to 5.3](docs/RELEASE-5.3.md) before you update.
+
 ## What's new in 5.2
 
 - **Record history.** `get_record_history` shows who changed which field on a record, when, and from what to what, with work notes and comments. Look a record up by sys_id or number and filter by field, user or date.
