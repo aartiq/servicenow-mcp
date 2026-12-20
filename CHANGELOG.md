@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [5.2.0] - 2026-12-XX
+## [5.2.0] - 2026-12-20
 
 NowAIKit 5.2 adds record history, ServiceNow SDK 4.15.0 with `fluent_move`, release and advisory
 awareness, and skills served over MCP. It also puts every tool call through one security gate. Some of
