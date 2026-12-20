@@ -71,6 +71,8 @@ Record links in a report always come from the gathered data. If the model writes
 
 With `-p claude-cli`, the call runs with no tools and at low effort, since the data is already gathered. Set `NOWAIKIT_CLAUDE_EFFORT` (low, medium, high) and `NOWAIKIT_LLM_TIMEOUT_MS` (default 10 minutes) to change that.
 
+`NOWAIKIT_LLM_TIMEOUT_MS` sets how long one model call may take, for every provider. The default is 10 minutes for the CLI providers and for local models (Ollama, LM Studio), and 2 minutes for hosted APIs. Raise it if a large local model times out.
+
 ## Instance Scan skills
 
 ServiceNow's Instance Scan runs best-practice checks (security, performance, upgradability, manageability and user experience) and stores the results on the instance. NowAIKit reads those results and builds them into the scan skills.

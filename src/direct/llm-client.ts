@@ -387,6 +387,17 @@ function cliTimeoutMs(): number {
   return Number.isFinite(n) && n > 0 ? n : 600000;
 }
 
+/**
+ * How long one HTTP model request may take. NOWAIKIT_LLM_TIMEOUT_MS applies to every provider.
+ * Without it, local runtimes (Ollama, LM Studio) get 10 minutes because large local models are slow,
+ * and hosted APIs keep 2 minutes.
+ */
+function httpTimeoutMs(provider: string): number {
+  const n = Number(process.env.NOWAIKIT_LLM_TIMEOUT_MS);
+  if (Number.isFinite(n) && n > 0) return n;
+  return provider === 'ollama' || provider === 'lmstudio' ? 600000 : 120000;
+}
+
 /** Claude Code CLI: uses the user's Claude subscription. `claude -p` reads the prompt from stdin. */
 async function callClaudeCli(config: LlmConfig, messages: LlmMessage[]): Promise<LlmResponse> {
   const { system, prompt } = flattenMessages(messages);
@@ -424,7 +435,7 @@ export async function callLlm(config: LlmConfig, messages: LlmMessage[], onToken
   const { url, model, apiKey } = resolveConfig(config);
   const maxTokens = config.maxTokens || 8192;
   const opts: RetryOpts = {
-    timeoutMs: config.timeoutMs ?? 120000,
+    timeoutMs: config.timeoutMs ?? httpTimeoutMs(config.provider),
     maxRetries: config.maxRetries ?? 3,
   };
 
