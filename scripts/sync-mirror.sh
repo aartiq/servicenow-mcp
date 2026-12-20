@@ -32,7 +32,7 @@ fi
 
 # Discovery README: same content as origin/main, keyword title for search.
 # The mirror gets the current README with only the title line swapped, so it never goes stale.
-discovery="$(git show origin/main:README.md | sed '0,/^# /s/^# .*/# ServiceNow MCP Server (NowAIKit)/')"
+discovery="$(git show origin/main:README.md | awk '!done && /^# /{print "# ServiceNow MCP Server (NowAIKit)"; done=1; next} {print}')"
 
 tmp="mirror-sync-$$"
 git checkout -q -B "$tmp" origin/main
