@@ -8,12 +8,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-XX
+
+NowAIKit 5.3 brings field service and CPQ price book tools, a records workspace in the chat, Craft
+Sharing Protocol support, MCP events and opt-in write confirmation. It also ships as a plugin for Claude
+Code, Codex, Cursor, VS Code, Gemini CLI, Antigravity and other AI tools. Nothing you rely on stops
+working. Read [docs/RELEASE-5.3.md](docs/RELEASE-5.3.md) for the two changes worth knowing about
+before you update.
+
 ### Added
-- **Field service and price books.** Eight `fsm_*` tools for dispatchers and FSM admins (at-risk work, technician capacity, visit prep, parts, mobile sync diagnostics, safe dispatch and status changes) and five `cpq_*` tools that preview a price list change with every knock-on record and apply it with a rollback list. New `/fsm-triage` and `/cpq-price-book-change` capabilities and two matching skills.
-- **Records workspace.** `open_workspace` shows a records list in the chat (or the Antigravity side panel) with a table picker, presets, search, sorting and paging, and opens rows in the record form. Third-party views can build on the new `nowaikit/apps` entry point.
-- **Events.** Clients that support the MCP Events extension can watch for incident and change updates and new approvals (`events/list`, `events/poll`), filtered by priority, group or your own work. See [docs/EVENTS.md](docs/EVENTS.md).
-- **Opt-in write confirmation.** `NOWAIKIT_CONFIRM_WRITES=production` (or `always`) and `NOWAIKIT_PROTECTED_TABLES` make risky writes wait for a yes: a prompt in clients that support it, or a one-time `confirm_token` bound to the exact call. Off by default.
-- **ServiceNow SDK 4.15 settings.** `connect_timeout` on `fluent_init`, `fluent_transform` and `fluent_download`, `timeout` on `fluent_init`, proxy support through `HTTPS_PROXY`, and credential keys from the environment for headless hosts (`fluent_version` reports which is in use).
+- **Field service and price books.** Eight `fsm_*` tools for dispatchers and FSM admins: work at risk
+  of breaching, technician capacity, visit prep with asset history, parts, mobile sync diagnostics, and
+  safe dispatch and status changes. Five `cpq_*` tools preview a price list change with every
+  dependent record and apply it with a rollback list. New `/fsm-triage` and `/cpq-price-book-change`
+  capabilities and two matching skills. See [docs/FIELD_SERVICE.md](docs/FIELD_SERVICE.md).
+- **Records workspace.** `open_workspace` shows a records list in the chat (or the Antigravity side
+  panel) with a table picker, presets, search, sorting and paging, and opens rows in the record form.
+  Third-party views can build on the new `nowaikit/apps` entry point, which goes through the same
+  permission checks and audit log.
+- **Craft Sharing Protocol.** `find_crafts` and `get_craft` read verified crafts from file or GitHub
+  stores, and `propose_craft` drafts a new one from a fix with instance names, sys_ids and secrets
+  stripped. It never publishes. Off until you configure a store. See [docs/CSP.md](docs/CSP.md).
+- **Events.** Clients that support the MCP Events extension can watch for incident and change updates
+  and new approvals (`events/list`, `events/poll`), each read with the user's own access. See
+  [docs/EVENTS.md](docs/EVENTS.md).
+- **Opt-in write confirmation.** `NOWAIKIT_CONFIRM_WRITES=production` (or `always`) and
+  `NOWAIKIT_PROTECTED_TABLES` make risky writes wait for a yes: a prompt in clients that support it,
+  or a one-time `confirm_token` bound to the exact call. Off by default.
+- **Plugins for your AI tool.** NowAIKit now ships as a plugin, with its skills, for Claude Code,
+  Codex, Cursor, VS Code and the GitHub Copilot CLI, Gemini CLI, Antigravity, Kiro, Cline and
+  Continue. Add the marketplace straight from this repo (for example
+  `/plugin marketplace add aartiq/servicenow-mcp` in Claude Code). Every package runs in lean mode.
+  See "Install as a plugin" in the README.
+- **ServiceNow SDK 4.15 settings.** `connect_timeout` on `fluent_init`, `fluent_transform` and
+  `fluent_download`, `timeout` on `fluent_init`, proxy support through `HTTPS_PROXY`, and credential
+  keys from the environment for headless hosts (`fluent_version` reports which is in use).
+
+### Changed
+- **Newer default models.** The desktop app, the setup wizard and direct mode now default to
+  `claude-opus-5-5`, `gpt-6.3-astra` and `gemini-4-carbon`. A saved model the provider has retired
+  falls back to the new default instead of failing.
+- **VS Code setup.** `nowaikit setup` writes VS Code's current Copilot config,
+  `~/.copilot/mcp-config.json`, as well as the older profile `mcp.json`.
+- **Clearer tool descriptions.** Tools that are easy to confuse (list, get and search versions, incident
+  and problem, HR and customer cases) now say which sibling to use instead. Tool names are unchanged.
 
 ## [5.2.0] - 2026-12-20
 
