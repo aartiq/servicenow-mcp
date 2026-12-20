@@ -8,7 +8,7 @@
 [![License: Source Available](https://img.shields.io/badge/license-Source%20Available-f59e0b?style=flat-square)](LICENSE)
 [![Glama score](https://glama.ai/mcp/servers/aartiq/servicenow-mcp/badges/score.svg)](https://glama.ai/mcp/servers/aartiq/servicenow-mcp)
 
-# NowAIKit: ServiceNow MCP Server
+# ServiceNow MCP Server (NowAIKit)
 
 **Connect Claude, ChatGPT, Gemini, Cursor, Copilot, or any AI, to ServiceNow.**
 
