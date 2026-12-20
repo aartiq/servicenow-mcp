@@ -1,0 +1,40 @@
+name: MCP Registry version status
+
+# Mark older registry versions deprecated (or active again) by hand. Uses GitHub OIDC for the
+# io.github.aartiq namespace, like publish-mcp-registry.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: Space separated versions, for example "4.7.3 4.1.6"
+        required: true
+      status:
+        description: active, deprecated or deleted
+        required: true
+        default: deprecated
+      message:
+        description: Message shown with the status
+        required: false
+        default: Superseded. Install the latest version of nowaikit.
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install mcp-publisher
+        run: curl -sL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+      - name: Update status
+        env:
+          VERSIONS: ${{ inputs.versions }}
+          STATUS: ${{ inputs.status }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          for v in $VERSIONS; do
+            ./mcp-publisher status --status "$STATUS" --message "$MESSAGE" io.github.aartiq/nowaikit "$v"
+          done
