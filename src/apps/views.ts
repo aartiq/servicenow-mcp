@@ -510,13 +510,17 @@ const CATALOG_JS = String.raw`
 })();
 `;
 
-const RECORD_JS = String.raw`
+/**
+ * Record form rendering, shared by the record form view and the workspace (which opens rows in it).
+ * NK.renderRecord(root, data, { onBack }) draws the form for an open_record_form result.
+ */
+const RECORD_RENDER_JS = String.raw`
 (function () {
   var NK = window.NK, el = NK.el;
-  NK.start('NowAIKit record form', function (d) {
-    var root = document.getElementById('app');
-    if (!d || d.error) return NK.fail((d && d.error) || 'Could not load this form.');
+  NK.renderRecord = function (root, d, opts) {
+    opts = opts || {};
     root.innerHTML = '';
+    if (opts.onBack) root.appendChild(el('div', { className: 'actions top' }, el('button', { type: 'button', onclick: opts.onBack }, 'Back to list')));
     var isNew = !d.sys_id;
     root.appendChild(el('h1', { text: (isNew ? 'New ' : '') + (d.table_label || d.table) + (d.number ? ' ' + d.number : '') }));
     if (d.subtitle) root.appendChild(el('p', { className: 'sub', text: d.subtitle }));
@@ -549,6 +553,161 @@ const RECORD_JS = String.raw`
         })
         .catch(function (err) { save.disabled = false; status.appendChild(el('div', { className: 'banner error', text: err.message })); });
     });
+  };
+})();
+`;
+
+const RECORD_JS = String.raw`
+(function () {
+  var NK = window.NK;
+  NK.start('NowAIKit record form', function (d) {
+    var root = document.getElementById('app');
+    if (!d || d.error) return NK.fail((d && d.error) || 'Could not load this form.');
+    NK.renderRecord(root, d);
+  });
+})();
+`;
+
+/** Records workspace: table picker, presets, search, sortable columns and paging. Rows open in the record form. */
+const WORKSPACE_JS = String.raw`
+(function () {
+  var NK = window.NK, el = NK.el;
+  var root, tables = [], cur = null, busy = false;
+
+  function load(params) {
+    if (busy) return;
+    busy = true;
+    var args = {
+      table: params.table, preset: params.preset, query: params.query || '', search: params.search || '',
+      order: params.order || '', offset: params.offset || 0, limit: params.limit || 25,
+    };
+    var note = root.querySelector('.ws-status');
+    if (note) note.textContent = 'Loading...';
+    NK.callTool('app_query_records', args)
+      .then(function (d) { busy = false; render(d); })
+      .catch(function (err) { busy = false; if (note) { note.textContent = ''; note.appendChild(el('span', { className: 'err', text: err.message })); } });
+  }
+
+  function params(over) {
+    var p = { table: cur.table, preset: cur.preset, query: cur.query, search: cur.search, order: cur.order, offset: 0, limit: cur.limit };
+    for (var k in over) p[k] = over[k];
+    return p;
+  }
+
+  function tablePicker() {
+    var sel = el('select', { 'aria-label': 'Table' });
+    var known = false;
+    tables.forEach(function (t) {
+      if (t.name === cur.table) known = true;
+      sel.appendChild(el('option', { value: t.name, selected: t.name === cur.table }, t.label));
+    });
+    if (!known) sel.appendChild(el('option', { value: cur.table, selected: true }, cur.table_label || cur.table));
+    sel.appendChild(el('option', { value: '__other' }, 'Other table...'));
+    sel.addEventListener('change', function () {
+      if (sel.value === '__other') { sel.value = cur.table; otherTable(); return; }
+      load({ table: sel.value, preset: '', offset: 0, limit: cur.limit });
+    });
+    return sel;
+  }
+
+  function otherTable() {
+    var box = root.querySelector('.ws-other');
+    if (!box) return;
+    box.innerHTML = '';
+    var input = el('input', { type: 'text', placeholder: 'Search tables by name or label' });
+    var list = el('div', { className: 'ref-list ws-list' });
+    var timer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      var term = input.value.trim();
+      if (term.length < 2) { list.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        NK.callTool('app_list_tables', { term: term }).then(function (r) {
+          list.innerHTML = '';
+          (r.tables || []).forEach(function (t) {
+            list.appendChild(el('div', { onclick: function () { box.innerHTML = ''; load({ table: t.name, preset: '', offset: 0, limit: cur.limit }); } },
+              t.label + ' (' + t.name + ')'));
+          });
+          if (!(r.tables || []).length) list.appendChild(el('div', { className: 'muted', text: 'No tables found.' }));
+        }).catch(function (err) { list.innerHTML = ''; list.appendChild(el('div', { className: 'err', text: err.message })); });
+      }, 300);
+    });
+    box.appendChild(el('div', { className: 'ref' }, input, list));
+    input.focus();
+  }
+
+  function openRow(row) {
+    root.innerHTML = '';
+    root.appendChild(el('p', { className: 'muted', text: 'Opening record...' }));
+    NK.callTool('open_record_form', { table: cur.table, sys_id: row.sys_id })
+      .then(function (d) {
+        if (!d || d.error) throw new Error((d && d.error) || 'Could not load this record.');
+        NK.renderRecord(root, d, { onBack: function () { render(cur); load(params({ offset: cur.offset })); } });
+      })
+      .catch(function (err) { render(cur); var s = root.querySelector('.ws-status'); if (s) s.appendChild(el('span', { className: 'err', text: err.message })); });
+  }
+
+  function render(d) {
+    cur = d;
+    root.innerHTML = '';
+    root.appendChild(el('h1', { text: (d.table_label || d.table) + ' records' }));
+    var search = el('input', { type: 'text', placeholder: d.is_task ? 'Search number or description' : 'Search', value: d.search || '' });
+    search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); load(params({ search: search.value })); } });
+    root.appendChild(el('div', { className: 'row ws-bar' }, tablePicker(), search,
+      el('button', { type: 'button', onclick: function () { load(params({ search: search.value })); } }, 'Search'),
+      el('button', { type: 'button', onclick: function () { load(params({ offset: d.offset })); } }, 'Refresh')));
+    root.appendChild(el('div', { className: 'ws-other' }));
+    var chips = el('div', { className: 'ws-presets' });
+    (d.presets || []).forEach(function (p) {
+      chips.appendChild(el('button', { type: 'button', className: p.id === d.preset ? 'primary' : '', 'aria-pressed': p.id === d.preset ? 'true' : 'false',
+        onclick: function () { load(params({ preset: p.id })); } }, p.label));
+    });
+    root.appendChild(chips);
+    if (d.query) root.appendChild(el('p', { className: 'sub', text: 'Filter: ' + d.query }));
+    var rows = d.rows || [];
+    if (!rows.length) {
+      root.appendChild(el('div', { className: 'banner', text: 'No records match this filter.' }));
+    } else {
+      var head = el('tr');
+      (d.columns || []).forEach(function (c) {
+        var sorted = d.order === c.name ? ' (asc)' : d.order === '-' + c.name ? ' (desc)' : '';
+        head.appendChild(el('th', { scope: 'col' }, el('button', { type: 'button', className: 'linkish', title: 'Sort by ' + c.label,
+          onclick: function () { load(params({ order: d.order === c.name ? '-' + c.name : c.name })); } }, c.label + sorted)));
+      });
+      var body = el('tbody');
+      rows.forEach(function (r) {
+        var tr = el('tr', { tabindex: '0', title: 'Open this record' });
+        (d.columns || []).forEach(function (c) { tr.appendChild(el('td', { text: (r.cells && r.cells[c.name]) || '' })); });
+        tr.addEventListener('click', function () { openRow(r); });
+        tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') openRow(r); });
+        body.appendChild(tr);
+      });
+      root.appendChild(el('div', { className: 'ws-scroll' }, el('table', { className: 'ws-table' }, el('thead', null, head), body)));
+    }
+    var from = rows.length ? d.offset + 1 : 0, to = d.offset + rows.length;
+    var pager = el('div', { className: 'actions' },
+      el('button', { type: 'button', disabled: d.offset <= 0, onclick: function () { load(params({ offset: Math.max(0, d.offset - d.limit) })); } }, 'Previous'),
+      el('button', { type: 'button', disabled: !d.more, onclick: function () { load(params({ offset: d.offset + d.limit })); } }, 'Next'),
+      el('span', { className: 'muted', text: rows.length ? 'Rows ' + from + ' to ' + to + (d.more ? ', more available' : '') : '' }),
+      d.list_url ? el('button', { type: 'button', onclick: function () { NK.openLink(d.list_url); } }, 'Open list in ServiceNow') : null);
+    root.appendChild(pager);
+    root.appendChild(el('div', { className: 'ws-status muted' }));
+    // Keep where the user is (table, filter, page) with the host as soon as it changes: some hosts
+    // (Antigravity) send no teardown before closing a view, so there is no later moment to save it.
+    NK.saveViewState({ table: d.table, preset: d.preset, query: d.query || '', search: d.search || '', order: d.order || '', offset: d.offset || 0 });
+  }
+
+  NK.start('NowAIKit workspace', function (d) {
+    root = document.getElementById('app');
+    if (!d || d.error) return NK.fail((d && d.error) || 'Could not load the workspace.');
+    tables = d.tables || [];
+    render(d);
+    // Opened by hand from the host (called with {}): return to the list the user last had open.
+    var saved = NK.viewState;
+    var manual = !NK.toolInput || !Object.keys(NK.toolInput).length;
+    if (manual && saved && saved.table && (saved.table !== d.table || saved.preset !== d.preset || saved.search || saved.offset)) {
+      load({ table: saved.table, preset: saved.preset, query: saved.query, search: saved.search, order: saved.order, offset: saved.offset, limit: d.limit });
+    }
   });
 })();
 `;
@@ -615,5 +774,6 @@ function page(title: string, viewJs: string): string {
 }
 
 export const CATALOG_FORM_HTML = page('Catalog request', CATALOG_JS);
-export const RECORD_FORM_HTML = page('Record form', RECORD_JS);
+export const RECORD_FORM_HTML = page('Record form', RECORD_RENDER_JS + RECORD_JS);
 export const APPROVALS_HTML = page('Approvals', APPROVALS_JS);
+export const WORKSPACE_HTML = page('Records workspace', RECORD_RENDER_JS + WORKSPACE_JS);

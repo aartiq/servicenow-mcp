@@ -242,6 +242,21 @@ button:disabled { opacity: .55; cursor: default; }
 .mrvs td .field { margin: 0; }
 .mrvs td .field > label, .mrvs td .lbltext { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .mrvs .row { margin-top: 6px; }
+/* Records workspace list */
+.ws-bar select { width: auto; max-width: 220px; }
+.ws-bar input { flex: 1; min-width: 160px; }
+.ws-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 12px; }
+.ws-presets button { padding: 4px 11px; font-size: 13px; }
+.ws-other .ref { margin-top: 8px; }
+.ws-list { position: static; max-height: 200px; }
+.ws-scroll { overflow-x: auto; }
+.ws-table { border-collapse: collapse; width: 100%; }
+.ws-table th { text-align: left; padding: 0; border-bottom: 1px solid var(--nk-border); white-space: nowrap; }
+.ws-table th button.linkish { border: 0; background: none; padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--nk-muted); }
+.ws-table td { padding: 6px 8px; border-bottom: 1px solid var(--nk-border); vertical-align: top; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-table tbody tr { cursor: pointer; }
+.ws-table tbody tr:hover, .ws-table tbody tr:focus { background: var(--nk-bg2); outline: none; }
+.actions.top { margin: 0 0 10px; }
 /* Two columns on wide views, like ServiceNow forms; long text, groups and actions span both. */
 @media (min-width: 640px) {
   form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; align-items: start; }

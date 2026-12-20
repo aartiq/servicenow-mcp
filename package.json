@@ -14,6 +14,10 @@
       "types": "./dist/embed.d.ts",
       "import": "./dist/embed.js"
     },
+    "./apps": {
+      "types": "./dist/apps/public.d.ts",
+      "import": "./dist/apps/public.js"
+    },
     "./sdk": {
       "types": "./dist/sdk/index.d.ts",
       "import": "./dist/sdk/index.js"

@@ -5,8 +5,10 @@
  *   - open_catalog_form: render a Service Catalog item as a fillable request form
  *   - open_record_form:  render a create/edit form for any record, following the table's form layout
  *   - open_approvals:    render the current user's pending approvals with approve/reject buttons
+ *   - open_workspace:    render a records workspace (table picker, presets, search, paging); rows open in the record form
  * App-only (called by the views, hidden from the model by MCP Apps hosts):
- *   - app_submit_catalog_form, app_lookup_reference, app_save_record, app_decide_approval
+ *   - app_submit_catalog_form, app_lookup_reference, app_save_record, app_decide_approval,
+ *     app_query_records, app_list_tables
  *
  * Every write goes through the same WRITE_ENABLED gate as the equivalent plain tool.
  */
@@ -15,8 +17,12 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import {
-  APPROVALS_URI, APP_ONLY_TOOL_META, CATALOG_FORM_URI, OPEN_FROM_HOST_ENTRYPOINTS, RECORD_FORM_URI, viewToolMeta,
+  APPROVALS_URI, APP_ONLY_TOOL_META, CATALOG_FORM_URI, OPEN_FROM_HOST_ENTRYPOINTS, RECORD_FORM_URI, WORKSPACE_URI, antigravityEntrypoints, viewToolMeta,
 } from '../apps/index.js';
+import {
+  CURATED_TABLES, WS_BREACH_THRESHOLD, WS_PRESET_LABELS, clampPaging, defaultColumns, isValidTable, joinQuery, parseOrder,
+  parsePreset, presetQuery, presetsFor, sanitizeBaseQuery, sanitizeFields, sanitizeSearch, searchQuery, type WsPreset,
+} from '../apps/workspace-model.js';
 import {
   attachMultiRowChildren, catalogScriptList, catalogVariableFromRow, catalogVariableIdMap, flattenFields, groupChoices,
   groupQuestionChoices, multiRowSetIds, multiRowSubmitValue, normalizeCatalogPolicies, normalizeCatalogVariables,
@@ -95,6 +101,30 @@ export function getAppsToolDefinitions() {
       // No required arguments, so a host can open "My approvals" from its own UI (it calls with {}).
       _meta: viewToolMeta(APPROVALS_URI, 'Loading your approvals...', 'Approvals ready', OPEN_FROM_HOST_ENTRYPOINTS),
     },
+    {
+      name: 'open_workspace',
+      description:
+        'Open an interactive records workspace inside the chat: pick a table (incident, change_request, problem, ' +
+        'sc_req_item, sc_task, wm_order, wm_task, alm_asset, cmdb_ci, kb_knowledge, sys_user or any other), filter with ' +
+        'presets (Active, P1 / P2, Unassigned, Assigned to me, Breaching SLA soon), search and page through the list, ' +
+        'then open a row in the record form. Use it instead of printing long record tables in chat. All arguments are ' +
+        'optional. Hosts without MCP Apps get the first page as JSON.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          table: { type: 'string', description: 'Table to show first (default incident)' },
+          query: { type: 'string', description: 'Extra encoded query to apply, e.g. assignment_group.name=Service Desk' },
+          preset: { type: 'string', enum: Object.keys(WS_PRESET_LABELS), description: 'Starting filter (default active where the table has one)' },
+        },
+        required: [],
+      },
+      // No required arguments, so a host can open the workspace from its own UI (it calls with {}).
+      _meta: {
+        ...viewToolMeta(WORKSPACE_URI, 'Opening the workspace...', 'Workspace ready', OPEN_FROM_HOST_ENTRYPOINTS),
+        // Antigravity: side panel beside the chat plus a full-page view under Plugins.
+        ...antigravityEntrypoints('NowAIKit workspace'),
+      },
+    },
   ];
 }
 
@@ -159,6 +189,37 @@ export function getAppOnlyToolDefinitions() {
         required: ['sys_id', 'decision'],
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: APP_ONLY_TOOL_META,
+    },
+    {
+      name: 'app_query_records',
+      description: 'List records for the workspace view: table, preset, search, fields, order and paging.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          table: { type: 'string' },
+          preset: { type: 'string' },
+          query: { type: 'string' },
+          search: { type: 'string' },
+          fields: { type: 'array', items: { type: 'string' } },
+          order: { type: 'string' },
+          limit: { type: 'number' },
+          offset: { type: 'number' },
+        },
+        required: ['table'],
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      _meta: APP_ONLY_TOOL_META,
+    },
+    {
+      name: 'app_list_tables',
+      description: 'Curated tables for the workspace picker, or a search of all tables by name or label.',
+      inputSchema: {
+        type: 'object',
+        properties: { term: { type: 'string' } },
+        required: [],
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: APP_ONLY_TOOL_META,
     },
   ];
@@ -303,6 +364,118 @@ async function recordPolicies(client: ServiceNowClient, tables: string[]): Promi
 
 function recordUrl(client: ServiceNowClient, table: string, sysId: string): string {
   return `${client.instanceUrl}/nav_to.do?uri=${encodeURIComponent(`${table}.do?sys_id=${sysId}`)}`;
+}
+
+// ─── Workspace ────────────────────────────────────────────────────────────────
+
+interface WorkspaceTableMeta {
+  table: string;
+  /** The table and its parents, most specific first. */
+  tables: string[];
+  label: string;
+  isTask: boolean;
+  hasActive: boolean;
+  displayField: string;
+}
+
+const WS_META_TTL_MS = 10 * 60 * 1000;
+const wsMetaCache = new Map<string, { at: number; meta: WorkspaceTableMeta }>();
+
+/** What the workspace needs to know about a table: label, task-based or not, active field, display field. Cached briefly per instance. */
+async function workspaceTableMeta(client: ServiceNowClient, table: string): Promise<WorkspaceTableMeta> {
+  const key = `${client.instanceUrl}|${table}`;
+  const hit = wsMetaCache.get(key);
+  if (hit && Date.now() - hit.at < WS_META_TTL_MS) return hit.meta;
+  const { tables, label } = await tableHierarchy(client, table);
+  const isTask = tables.includes('task');
+  const activeResp = isTask ? null : await client.queryRecords({
+    table: 'sys_dictionary', query: `nameIN${tables.join(',')}^element=active`, fields: 'element', limit: 1,
+  });
+  const meta: WorkspaceTableMeta = {
+    table,
+    tables,
+    label,
+    isTask,
+    hasActive: isTask || !!activeResp?.records.length,
+    displayField: await displayField(client, table),
+  };
+  wsMetaCache.set(key, { at: Date.now(), meta });
+  return meta;
+}
+
+/** Column labels for the list header, from the dictionary (falls back to the field name). */
+async function columnLabels(client: ServiceNowClient, tables: string[], columns: string[]): Promise<Record<string, string>> {
+  const plain = columns.filter((c) => !c.includes('.'));
+  const out: Record<string, string> = {};
+  if (!plain.length) return out;
+  const resp = await client.queryRecords({
+    table: 'sys_dictionary', query: `nameIN${tables.join(',')}^elementIN${plain.join(',')}`, fields: 'name,element,column_label', limit: 100,
+  });
+  const rows = resp.records as any[];
+  for (const c of plain) {
+    for (const t of tables) {
+      const r = rows.find((x) => val(x, 'name') === t && val(x, 'element') === c);
+      if (r && val(r, 'column_label')) { out[c] = val(r, 'column_label'); break; }
+    }
+  }
+  return out;
+}
+
+/** Task sys_ids on this table with an active SLA at or above the breach threshold, not yet breached. */
+async function breachingTaskIds(client: ServiceNowClient, table: string): Promise<string[]> {
+  const resp = await client.queryRecords({
+    table: 'task_sla',
+    query: `active=true^has_breached=false^percentage>=${WS_BREACH_THRESHOLD}^task.sys_class_name=${qv(table)}`,
+    fields: 'task',
+    limit: 200,
+  });
+  return [...new Set((resp.records as any[]).map((r) => val(r, 'task')).filter(Boolean))];
+}
+
+/** One page of the workspace list. Read-only: it uses the same client, ACLs and query validation as query_records. */
+async function workspacePage(client: ServiceNowClient, args: Record<string, any>) {
+  const table = String(args.table || 'incident').trim();
+  if (!isValidTable(table)) throw new ServiceNowError('table must be a table name such as incident', 'INVALID_REQUEST');
+  const meta = await workspaceTableMeta(client, table);
+  const available = presetsFor(meta.isTask, meta.hasActive);
+  const requested: WsPreset = args.preset === undefined || args.preset === '' ? (meta.hasActive ? 'active' : 'all') : parsePreset(args.preset);
+  const preset: WsPreset = available.includes(requested) ? requested : 'all';
+  const base = sanitizeBaseQuery(args.query);
+  if (/\bORDERBY/i.test(base)) throw new ServiceNowError('Use order to sort, not ORDERBY in the query', 'INVALID_REQUEST');
+  const search = sanitizeSearch(args.search);
+  const breaching = preset === 'breaching' ? await breachingTaskIds(client, table) : undefined;
+  const query = joinQuery(base, presetQuery(preset, breaching), searchQuery(search, meta.isTask, meta.displayField));
+  const requestedCols = sanitizeFields(args.fields);
+  const columns = requestedCols.length ? requestedCols : defaultColumns(table, meta.isTask, meta.displayField);
+  const { limit, offset } = clampPaging(args.limit, args.offset);
+  const order = parseOrder(args.order);
+  const resp = await client.queryRecords({
+    table, query: query || undefined, fields: ['sys_id', ...columns.filter((c) => c !== 'sys_id')].join(','),
+    displayValue: 'all', limit: limit + 1, offset, orderBy: order,
+  });
+  const recs = resp.records as any[];
+  const labels = await columnLabels(client, meta.tables, columns);
+  const rows = recs.slice(0, limit).map((r) => ({
+    sys_id: val(r, 'sys_id'),
+    cells: Object.fromEntries(columns.map((c) => [c, disp(r, c)])),
+    url: recordUrl(client, table, val(r, 'sys_id')),
+  }));
+  return {
+    table,
+    table_label: meta.label,
+    is_task: meta.isTask,
+    preset,
+    presets: available.map((p) => ({ id: p, label: WS_PRESET_LABELS[p] })),
+    query: base,
+    search,
+    order,
+    columns: columns.map((c) => ({ name: c, label: labels[c] || c })),
+    rows,
+    offset,
+    limit,
+    more: recs.length > limit,
+    list_url: `${client.instanceUrl}/${table}_list.do?sysparm_query=${encodeURIComponent(query)}`,
+  };
 }
 
 // ─── Execution ────────────────────────────────────────────────────────────────
@@ -637,6 +810,37 @@ export async function executeAppsToolCall(client: ServiceNowClient, name: string
       if (comments) data.comments = comments;
       await client.updateRecord('sysapproval_approver', sysId, data);
       return { sys_id: sysId, state: decision };
+    }
+
+    case 'open_workspace': {
+      const page = await workspacePage(client, args);
+      const first = page.rows.slice(0, 10).map((r) => Object.values(r.cells).slice(0, 2).filter(Boolean).join(' ')).filter(Boolean);
+      return {
+        ...page,
+        tables: CURATED_TABLES.map(({ name, label }) => ({ name, label })),
+        // The list goes to the screen; the model gets a short line so it can talk about what is shown.
+        summary: page.rows.length
+          ? `Showing ${page.rows.length}${page.more ? '+' : ''} ${page.table_label} record(s), filter "${WS_PRESET_LABELS[page.preset]}": ` +
+            first.join('; ') + (page.rows.length > first.length || page.more ? '; more in the workspace' : '') + '.'
+          : `No ${page.table_label} records match the "${WS_PRESET_LABELS[page.preset]}" filter.`,
+      };
+    }
+
+    case 'app_query_records': {
+      return workspacePage(client, args);
+    }
+
+    case 'app_list_tables': {
+      const term = sanitizeSearch(args.term).replace(/[^a-z0-9_ ]/gi, '');
+      if (!term) return { tables: CURATED_TABLES.map(({ name, label }) => ({ name, label })) };
+      const resp = await client.queryRecords({
+        table: 'sys_db_object', query: `nameLIKE${term}^ORlabelLIKE${term}`, fields: 'name,label', limit: 20, orderBy: 'name',
+      });
+      return {
+        tables: (resp.records as any[])
+          .map((r) => ({ name: val(r, 'name'), label: disp(r, 'label') || val(r, 'name') }))
+          .filter((t) => isValidTable(t.name)),
+      };
     }
 
     default:
