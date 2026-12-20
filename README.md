@@ -144,7 +144,7 @@ Every package below runs the same `nowaikit` npm package in lean mode with no cr
 | Cursor | Add the marketplace `aartiq/servicenow-mcp` under Plugins, or open the install link below | `plugins/nowaikit` (`.cursor-plugin/`) |
 | VS Code and GitHub Copilot | Add the marketplace `aartiq/servicenow-mcp` in the Agent Customizations editor (needs `chat.plugins.enabled`), or open the install link below | `plugins/nowaikit` |
 | GitHub Copilot CLI | `copilot plugin marketplace add aartiq/servicenow-mcp` then `copilot plugin install nowaikit@nowaikit` | `plugins/nowaikit` |
-| Kiro | Powers, Add Custom Power, then the URL `https://github.com/aartiq/servicenow-mcp/tree/main/plugins/nowaikit` | `plugins/nowaikit` |
+| Kiro | [Add to Kiro](https://kiro.dev/launch/mcp/add?name=nowaikit&config=%7B%22command%22%3A%20%22npx%22%2C%20%22args%22%3A%20%5B%22-y%22%2C%20%22nowaikit%40latest%22%5D%2C%20%22env%22%3A%20%7B%22MCP_TOOL_DISCOVERY%22%3A%20%22lean%22%7D%2C%20%22disabled%22%3A%20false%2C%20%22autoApprove%22%3A%20%5B%5D%7D) (one click), or Powers, Add Custom Power, then the URL `https://github.com/aartiq/servicenow-mcp/tree/main/plugins/nowaikit` | `plugins/nowaikit` |
 | Gemini CLI | `gemini extensions install https://github.com/aartiq/servicenow-mcp` | `gemini-extension.json` |
 | Google Antigravity | `agy plugin install ./clients/antigravity/nowaikit` from a clone of this repo | `clients/antigravity/nowaikit` |
 | Continue | Copy `clients/continue/nowaikit.yaml` into `.continue/mcpServers/` | `clients/continue` |
@@ -270,6 +270,11 @@ Built and maintained by **AARTIQ Ltd** (United Kingdom), and shipped often, usua
 You are not tied to that team continuing: the source is available under the Elastic License 2.0, and you get **perpetual self-host and fork rights**, so a deployed copy keeps working no matter what, and you could fork and carry on if you ever needed to. Commercial support and an SLA are available for production use. Details in [GOVERNANCE.md](GOVERNANCE.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
+
+## Privacy and support
+
+- Privacy policy: [nowaikit.com/privacy-policy](https://nowaikit.com/privacy-policy). NowAIKit runs on your machine and talks to your ServiceNow instance directly. It sends nothing to us.
+- Support: [GitHub issues](https://github.com/aartiq/servicenow-mcp/issues) or hello@nowaikit.com. Security reports: see [SECURITY.md](SECURITY.md).
 
 ## Licensing
 
