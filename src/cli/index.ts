@@ -471,9 +471,12 @@ program
 
     // Resolution order: CLI flag > env var > stored config > default
     const provider = (options.provider || process.env.LLM_PROVIDER || storedProvider || 'anthropic') as import('../direct/llm-client.js').LlmProvider;
-    const model = options.model || storedModel;
-    const apiKey = options.apiKey || storedApiKey;
-    const baseUrl = storedBaseUrl;
+    // The saved model, key and URL belong to the saved provider. When another provider is chosen
+    // (for example -p claude-cli on an instance set up for Ollama), don't pass them along.
+    const sameProvider = !storedProvider || provider === storedProvider;
+    const model = options.model || (sameProvider ? storedModel : undefined);
+    const apiKey = options.apiKey || (sameProvider ? storedApiKey : undefined);
+    const baseUrl = sameProvider ? storedBaseUrl : undefined;
 
     // If no provider configured and no env vars set, show helpful guidance.
     // Keyless providers: local models (Ollama/LM Studio) and the user's own
