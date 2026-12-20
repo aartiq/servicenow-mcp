@@ -91,7 +91,7 @@ describe('Skills extension (2026-07-28)', () => {
       const list: any = await client.request({ method: 'skills/list', params: {} } as any, Any);
       expect(list.ttlMs).toBeGreaterThan(0);
       expect(list.cacheScope).toBe('public');
-      expect(list.skills.length).toBe(11);
+      expect(list.skills.length).toBe(13);
       expect(list.nextCursor).toBeUndefined();
       for (const s of list.skills) {
         expect(s.uri).toBe(`skill://${s.frontmatter.name}/SKILL.md`);
@@ -129,7 +129,7 @@ describe('Skills extension (2026-07-28)', () => {
     try {
       expect((client.getServerCapabilities() as any).extensions?.[SKILLS_EXT]).toEqual({});
       const list: any = await client.request({ method: 'skills/list', params: {} } as any, Any);
-      expect(list.skills.length).toBe(11);
+      expect(list.skills.length).toBe(13);
     } finally { await client.close(); }
   }, TIMEOUT);
 

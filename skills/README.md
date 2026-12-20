@@ -18,6 +18,8 @@ They work with any agent runtime that supports the Agent Skills format (**Claude
 | `servicenow-ai-governance` | Inventory Otto (Now Assist) skills, AI agents, model providers, access and MCP exposure, and use the AI kill switch |
 | `servicenow-upgrade-readiness` | Get ready for the next family release: breaking changes, upgradability findings, dashboards, ACLs and Basic auth |
 | `servicenow-what-runs-when` | Explain every rule, flow and ACL that fires for one table operation, in order, with a diagram |
+| `servicenow-field-service` | Field service day to day: at-risk work orders, technician capacity, visit prep, parts, mobile sync problems, safe dispatch |
+| `servicenow-price-book-change` | Change CPQ price list prices with every knock-on record previewed, applied together and reversible |
 | `servicenow-atf-coverage` | Find scripts with no ATF coverage, run suites and explain failures |
 
 ## Install

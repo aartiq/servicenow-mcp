@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Field service and price books.** Eight `fsm_*` tools for dispatchers and FSM admins (at-risk work, technician capacity, visit prep, parts, mobile sync diagnostics, safe dispatch and status changes) and five `cpq_*` tools that preview a price list change with every knock-on record and apply it with a rollback list. New `/fsm-triage` and `/cpq-price-book-change` capabilities and two matching skills.
+- **Records workspace.** `open_workspace` shows a records list in the chat (or the Antigravity side panel) with a table picker, presets, search, sorting and paging, and opens rows in the record form. Third-party views can build on the new `nowaikit/apps` entry point.
+- **Events.** Clients that support the MCP Events extension can watch for incident and change updates and new approvals (`events/list`, `events/poll`), filtered by priority, group or your own work. See [docs/EVENTS.md](docs/EVENTS.md).
+- **Opt-in write confirmation.** `NOWAIKIT_CONFIRM_WRITES=production` (or `always`) and `NOWAIKIT_PROTECTED_TABLES` make risky writes wait for a yes: a prompt in clients that support it, or a one-time `confirm_token` bound to the exact call. Off by default.
+- **ServiceNow SDK 4.15 settings.** `connect_timeout` on `fluent_init`, `fluent_transform` and `fluent_download`, `timeout` on `fluent_init`, proxy support through `HTTPS_PROXY`, and credential keys from the environment for headless hosts (`fluent_version` reports which is in use).
+
 ## [5.2.0] - 2026-12-20
 
 NowAIKit 5.2 adds record history, ServiceNow SDK 4.15.0 with `fluent_move`, release and advisory

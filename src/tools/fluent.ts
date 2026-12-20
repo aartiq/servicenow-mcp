@@ -61,6 +61,52 @@ const KNOWN_EXPLAIN_TOPICS = [
   'cicd',
 ];
 
+/**
+ * Environment for a now-sdk run.
+ * - NO_COLOR keeps ANSI codes out of the output the model reads.
+ * - SN_SDK_NO_UPDATE_CHECK=1 (4.15): no daily update check or notice in tool output, unless the
+ *   operator set it.
+ * - NODE_USE_ENV_PROXY=1 (4.15): when HTTPS_PROXY or HTTP_PROXY is set, the SDK only uses it with this
+ *   flag, so it is turned on for them unless the operator set it either way.
+ * - SN_SDK_KEY_SOURCE=env and SN_SDK_ENCRYPTION_KEY (4.15) pass straight through: containers and
+ *   headless hosts without an OS keyring supply the credential key that way.
+ */
+export function sdkEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base, NO_COLOR: '1', FORCE_COLOR: '0' };
+  if (env.SN_SDK_NO_UPDATE_CHECK === undefined) env.SN_SDK_NO_UPDATE_CHECK = '1';
+  const proxy = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
+  if (proxy && env.NODE_USE_ENV_PROXY === undefined) env.NODE_USE_ENV_PROXY = '1';
+  return env;
+}
+
+/** The first SDK with --connect-timeout on init, transform and download, and --timeout on init. */
+export const TIMEOUT_FLAGS_MIN_SDK = '4.15.0';
+
+/** A positive number of seconds (1 to 86400), or undefined when not given. */
+function seconds(v: unknown, name: string): number | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0 || n > 86400) throw new ServiceNowError(`${name} must be a number of seconds between 1 and 86400`, 'INVALID_REQUEST');
+  return Math.ceil(n);
+}
+
+/**
+ * Add the 4.15 timeout flags when the installed SDK has them. On an older SDK the flags are left off
+ * (the command would fail on an unknown option) and a note says why, so older SDKs keep working.
+ */
+async function pushTimeoutFlags(cmdArgs: string[], args: Record<string, any>, opts: { allowTimeout?: boolean; cwd?: string } = {}): Promise<string | undefined> {
+  const connect = seconds(args.connect_timeout, 'connect_timeout');
+  const timeout = opts.allowTimeout ? seconds(args.timeout, 'timeout') : undefined;
+  if (connect === undefined && timeout === undefined) return undefined;
+  const installed = await runNowSdk(['--version'], 15000, opts.cwd).then((r) => (r.stdout.match(/\d+\.\d+\.\d+/) || [''])[0]).catch(() => '');
+  if (!installed || compareSemver(installed, TIMEOUT_FLAGS_MIN_SDK) < 0) {
+    return `connect_timeout and timeout need @servicenow/sdk ${TIMEOUT_FLAGS_MIN_SDK} or later (found ${installed || 'none'}), so they were not passed. Upgrade with: npm i -g @servicenow/sdk@latest`;
+  }
+  if (timeout !== undefined) cmdArgs.push('--timeout', String(timeout));
+  if (connect !== undefined) cmdArgs.push('--connect-timeout', String(connect));
+  return undefined;
+}
+
 async function runNowSdk(args: string[], timeoutMs = 30000, cwd?: string): Promise<{ stdout: string; stderr: string }> {
   // A missing working directory also surfaces as ENOENT from spawn, which would read as "SDK not installed".
   if (cwd && !existsSync(cwd)) {
@@ -71,8 +117,8 @@ async function runNowSdk(args: string[], timeoutMs = 30000, cwd?: string): Promi
       timeout: timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
       cwd: cwd || undefined,
-      // NO_COLOR keeps ANSI codes out of the output the model reads.
-      env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+      // NO_COLOR keeps ANSI codes out of the output the model reads. See sdkEnv for the 4.15 settings.
+      env: sdkEnv(),
     });
     // Nobody can answer an interactive prompt here: close stdin so one fails at once instead of hanging.
     (pending as any).child?.stdin?.end();
@@ -127,7 +173,24 @@ async function getSdkVersionInfo(): Promise<{
       `TestSuite and GraphQLApi in 4.11, cicd and StateModel in 4.10) need a current SDK, and 4.14.0 cannot read credentials written by 4.14.2. ` +
       `Upgrade with: npm i -g @servicenow/sdk@latest`;
   }
-  return { installed, recommended: MIN_RECOMMENDED_SDK, upToDate, warning };
+  return { installed, recommended: MIN_RECOMMENDED_SDK, upToDate, warning, ...sdkHostNotes(installed) };
+}
+
+/** How the SDK will find its credential key and proxy on this host (4.15 settings). */
+export function sdkHostNotes(installed: string | null, env: NodeJS.ProcessEnv = process.env): { credentialKey: string; proxy: string; hostWarning?: string } {
+  const fromEnv = String(env.SN_SDK_KEY_SOURCE || '').toLowerCase() === 'env';
+  const credentialKey = fromEnv ? 'environment (SN_SDK_KEY_SOURCE=env)' : 'OS keyring';
+  const run = sdkEnv(env);
+  const proxy = run.NODE_USE_ENV_PROXY === '1' ? 'HTTPS_PROXY / HTTP_PROXY (NODE_USE_ENV_PROXY=1)' : 'none';
+  let hostWarning: string | undefined;
+  if (fromEnv && !env.SN_SDK_ENCRYPTION_KEY) {
+    hostWarning = 'SN_SDK_KEY_SOURCE=env is set but SN_SDK_ENCRYPTION_KEY is not: the SDK cannot read saved credentials. Set it to a base64-encoded 32-byte key.';
+  } else if (fromEnv && installed && compareSemver(installed, '4.15.0') < 0) {
+    hostWarning = `SN_SDK_KEY_SOURCE=env needs @servicenow/sdk 4.15.0 or later; ${installed} ignores it.`;
+  } else if (!fromEnv && process.platform === 'linux' && !env.DBUS_SESSION_BUS_ADDRESS) {
+    hostWarning = 'This looks like a headless Linux host with no keyring session. If the SDK cannot store credentials, set SN_SDK_KEY_SOURCE=env and SN_SDK_ENCRYPTION_KEY (SDK 4.15+).';
+  }
+  return { credentialKey, proxy, ...(hostWarning ? { hostWarning } : {}) };
 }
 
 export function getFluentToolDefinitions() {
@@ -304,6 +367,8 @@ export function getFluentToolDefinitions() {
           from: { type: 'string', description: 'Convert a legacy app: its sys_app sys_id on the instance, or a local folder path' },
           directory: { type: 'string', description: 'Directory to create the project in (defaults to the server working directory)' },
           install: { type: 'boolean', description: 'Run npm install in the new project so it builds straight away (default true)' },
+          timeout: { type: 'number', description: 'Seconds allowed for a large conversion (--timeout, SDK 4.15+, default 3600)' },
+          connect_timeout: { type: 'number', description: 'Seconds to wait when connecting to the instance (--connect-timeout, SDK 4.15+, default 10)' },
           auth: { type: 'string', description: 'now-sdk credential alias (optional)' },
         },
         required: [],
@@ -369,6 +434,7 @@ export function getFluentToolDefinitions() {
           target: { type: 'string', description: 'Folder to download the metadata into' },
           directory: { type: 'string', description: 'Project directory (contains package.json). Defaults to the working directory.' },
           incremental: { type: 'boolean', description: 'Only download changes since the last download' },
+          connect_timeout: { type: 'number', description: 'Seconds to wait when connecting to the instance (--connect-timeout, SDK 4.15+, default 10)' },
         },
         required: ['target'],
       },
@@ -384,6 +450,7 @@ export function getFluentToolDefinitions() {
           tables: { type: 'array', items: { type: 'string' }, description: 'Tables to transform by hierarchy, e.g. ["sys_script_include"]' },
           from: { type: 'string', description: 'Local XML file or folder to transform instead of the instance' },
           force: { type: 'boolean', description: 'Allow descendant tables without their parent hierarchy' },
+          connect_timeout: { type: 'number', description: 'Seconds to wait when connecting to the instance (--connect-timeout, SDK 4.15+, default 10)' },
           directory: { type: 'string', description: 'Project directory (contains package.json). Defaults to the working directory.' },
           auth: { type: 'string', description: 'now-sdk credential alias (optional)' },
         },
@@ -720,7 +787,9 @@ export async function executeFluentToolCall(
       await pushAuth(initArgs, args, client, false);
       // A new project usually goes in a folder that doesn't exist yet.
       if (args.directory) mkdirSync(String(args.directory), { recursive: true });
-      const result = await runNowSdk(initArgs, 600000, args.directory);
+      const flagNote = await pushTimeoutFlags(initArgs, args, { allowTimeout: true, cwd: args.directory });
+      const initSecs = seconds(args.timeout, 'timeout');
+      const result = await runNowSdk(initArgs, Math.max(600000, ((initSecs ?? 0) + 60) * 1000), args.directory);
       // Install the project's packages so it can build straight away (the SDK leaves that to you).
       const dir = String(args.directory || process.cwd());
       let installed: string | undefined;
@@ -732,7 +801,7 @@ export async function executeFluentToolCall(
           installed = `npm install failed, run it yourself in ${dir}: ${String(e?.stderr || e?.message || '').slice(0, 300)}`;
         }
       }
-      return { action: 'project_initialized', ...(installed ? { install: installed } : {}), name: args.name || null, directory: args.directory || process.cwd(), output: result.stdout, stderr: result.stderr || undefined };
+      return { action: 'project_initialized', ...(flagNote ? { note: flagNote } : {}), ...(installed ? { install: installed } : {}), name: args.name || null, directory: args.directory || process.cwd(), output: result.stdout, stderr: result.stderr || undefined };
     }
 
     case 'fluent_build': {
@@ -790,8 +859,9 @@ export async function executeFluentToolCall(
       const dlArgs = ['download', String(args.target)];
       if (args.directory) dlArgs.push('--source', String(args.directory));
       if (args.incremental) dlArgs.push('--incremental');
+      const flagNote = await pushTimeoutFlags(dlArgs, args);
       const result = await runNowSdk(dlArgs, 900000);
-      return { action: 'download_completed', target: args.target, output: result.stdout, stderr: result.stderr || undefined };
+      return { action: 'download_completed', target: args.target, ...(flagNote ? { note: flagNote } : {}), output: result.stdout, stderr: result.stderr || undefined };
     }
 
     case 'fluent_transform': {
@@ -804,9 +874,10 @@ export async function executeFluentToolCall(
       if (args.from) tArgs.push('--from', String(args.from));
       if (args.force) tArgs.push('--force');
       if (args.directory) tArgs.push('--directory', String(args.directory));
+      const flagNote = await pushTimeoutFlags(tArgs, args);
       await pushAuth(tArgs, args, client);
       const result = await runNowSdk(tArgs, 900000);
-      return { action: 'transform_completed', output: result.stdout, stderr: result.stderr || undefined };
+      return { action: 'transform_completed', ...(flagNote ? { note: flagNote } : {}), output: result.stdout, stderr: result.stderr || undefined };
     }
 
     case 'fluent_dependencies': {
@@ -855,14 +926,8 @@ export async function executeFluentToolCall(
       requireWrite();
       const { ids, dir } = checkMoveArgs(args);
       const mArgs = ['move', '--ids', ...ids, '--source', dir];
-      const secs = (v: unknown, name: string): number | undefined => {
-        if (v === undefined || v === null || v === '') return undefined;
-        const n = Number(v);
-        if (!Number.isFinite(n) || n <= 0 || n > 86400) throw new ServiceNowError(`${name} must be a number of seconds between 1 and 86400`, 'INVALID_REQUEST');
-        return Math.ceil(n);
-      };
-      const timeout = secs(args.timeout, 'timeout');
-      const connect = secs(args.connect_timeout, 'connect_timeout');
+      const timeout = seconds(args.timeout, 'timeout');
+      const connect = seconds(args.connect_timeout, 'connect_timeout');
       if (timeout) mArgs.push('--timeout', String(timeout));
       if (connect) mArgs.push('--connect-timeout', String(connect));
       await pushAuth(mArgs, args, client);

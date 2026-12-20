@@ -52,6 +52,8 @@ Before the model is called, NowAIKit runs the skill's data plan: the read-only t
 | `atf-coverage` | ATF code coverage per script, recently changed scripts with no tests, suites and results, and the tests to write first |
 | `table-execution-order` | Everything that runs for one table operation in order (ACLs, data policies, business rules, engines, notifications, flows, workflows), with a Mermaid diagram |
 | `process-insights` | Process Mining projects and findings plus reassignment and reopen data: bottlenecks, automation candidates and a plan |
+| `fsm-triage` | Field service dispatch check: tasks close to SLA breach, who has capacity, parts shortfalls and mobile sync failures, actions for today |
+| `cpq-price-book-change` | Change CPQ price list prices safely: preview every line and knock-on record, agree dependents, apply with a rollback list, verify |
 | `zero-day-response` | One named threat from intel to closure: the CVEs and their CISA KEV deadline, vulnerable items and services, remediation tasks, changes, exceptions and the security incident, with next actions |
 | `kev-compliance-report` | CISA KEV items against their due dates: fixed on time, late, open and overdue, by group and CVE, with the trend |
 | `vuln-exposure-brief` | A one-page CISO brief: posture, KEV position, a named threat, exposed services and the decisions needed |

@@ -50,6 +50,8 @@ export interface ToolCallContext {
   internal: number;
   /** Outer tool when this call was made through another tool (run_tool). */
   via?: string;
+  /** Set when the call carried a valid confirm_token (NOWAIKIT_CONFIRM_WRITES / NOWAIKIT_PROTECTED_TABLES). */
+  confirmed?: boolean;
 }
 
 const store = new AsyncLocalStorage<ToolCallContext>();

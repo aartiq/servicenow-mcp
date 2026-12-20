@@ -131,6 +131,25 @@ Apps 2.2.0: hosts that support it can show them in other display modes, the cata
 you typed if the host reloads it (password fields are never kept), and a host can open My approvals
 from its own UI.
 
+`open_workspace` opens a records workspace: pick a table (incident, change, problem, requested item,
+catalog task, work order, work order task, asset, CI, knowledge, user or any other table), filter with
+presets (Active, P1 / P2, Unassigned, Assigned to me, Breaching SLA soon), search, sort and page. Click
+a row to open it in the record form. Listing is read-only and runs with the connection's ACLs. Saving
+from the form still needs writes enabled.
+
+### Where the screens show up
+
+- **Claude, ChatGPT and Goose** render the forms and the workspace as they are.
+- **VS Code** needs 1.109 or later. On some setups you also need to turn on `chat.mcp.apps.enabled`.
+- **Cursor** renders them reliably when nowaikit is in the global `~/.cursor/mcp.json`, which
+  `nowaikit setup` writes. Cursor 3.9.16 to 3.12.16 had a regression that stopped MCP Apps rendering,
+  so update Cursor if the screens don't appear.
+- **Antigravity** (the Antigravity App, 2.34.0 or later) opens the workspace in the side panel beside
+  the chat, and lists it full page under Plugins. The forms still show inline. A ready-made plugin with
+  the server, lean mode and a workspace skill is in
+  [`clients/antigravity/nowaikit/`](../clients/antigravity/nowaikit/). The Antigravity CLI and IDE run
+  the same tools as plain text.
+
 Example files (in the GitHub repository): [`clients/claude-desktop/`](../clients/claude-desktop/)
 
 **Verify**: open Claude Desktop > Settings > Developer. `nowaikit` should show as running.

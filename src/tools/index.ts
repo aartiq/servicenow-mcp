@@ -80,6 +80,8 @@ import { getUpdateSetToolDefinitions, executeUpdateSetToolCall } from './updates
 import { getVaToolDefinitions, executeVaToolCall } from './va.js';
 // IT Asset Management
 import { getItamToolDefinitions, executeItamToolCall } from './itam.js';
+import { getFsmToolDefinitions, executeFsmToolCall } from './fsm.js';
+import { getCpqToolDefinitions, executeCpqToolCall } from './cpq.js';
 // DevOps & pipeline tracking
 import { getDevopsToolDefinitions, executeDevopsToolCall } from './devops.js';
 // Scoped Application (App Studio)
@@ -126,6 +128,8 @@ import { getVisualizationToolDefinitions, executeVisualizationToolCall } from '.
 import { schemaCache } from './schema-cache.js';
 // Background jobs for long-running tools (get_job, list_jobs, cancel_job)
 import { getJobToolDefinitions, executeJobToolCall, isLongRunningTool, ASYNC_ARG_SCHEMA } from './jobs.js';
+// Craft Sharing Protocol (CSP): read verified crafts, draft new ones (off unless configured)
+import { getCspToolDefinitions, executeCspToolCall } from './csp.js';
 
 // ─── Package Definitions ──────────────────────────────────────────────────────
 
@@ -365,6 +369,8 @@ const ALL_TOOLS = [
   ...getUpdateSetToolDefinitions(),
   ...getVaToolDefinitions(),
   ...getItamToolDefinitions(),
+  ...getFsmToolDefinitions(),
+  ...getCpqToolDefinitions(),
   ...getDevopsToolDefinitions(),
   ...getAppStudioToolDefinitions(),
   ...getMlToolDefinitions(),
@@ -391,6 +397,7 @@ const ALL_TOOLS = [
   ...getLocalSyncToolDefinitions(),
   ...getVisualizationToolDefinitions(),
   ...getJobToolDefinitions(),
+  ...getCspToolDefinitions(),
 ];
 
 // ─── Dynamic tool discovery (search_tools) ──────────────────────────────────────
@@ -796,6 +803,8 @@ async function dispatchTool(
     () => executeUpdateSetToolCall(client, name, args),
     () => executeVaToolCall(client, name, args),
     () => executeItamToolCall(client, name, args),
+    () => executeFsmToolCall(client, name, args),
+    () => executeCpqToolCall(client, name, args),
     () => executeDevopsToolCall(client, name, args),
     () => executeAppStudioToolCall(client, name, args),
     () => executeMlToolCall(client, name, args),
@@ -813,6 +822,7 @@ async function dispatchTool(
     () => executeRecordHistoryToolCall(client, name, args),
     () => executeVrInsightsToolCall(client, name, args),
     () => executeDocsToolCall(name, args),
+    () => executeCspToolCall(name, args),
     () => executeNowAssistSkillsToolCall(client, name, args),
     () => executeAiAgentsToolCall(client, name, args),
     () => executeCmdbReconciliationToolCall(client, name, args),

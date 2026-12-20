@@ -67,7 +67,7 @@ Read the full write-up: [NowAIKit 5.1](https://nowaikit.com/blog/nowaikit-5-1).
 
 ## What's new in 5.0
 
-- **Interactive forms in the chat.** In Claude, ChatGPT and VS Code, `open_catalog_form` renders a real catalog item form (variables, variable sets, reference lookups, catalog UI policies), `open_record_form` opens any table's form with its layout and dependent choices, and `open_approvals` lets you approve or reject in place. Set `NOWAIKIT_MCP_APPS=false` to turn the forms off.
+- **Interactive forms in the chat.** In Claude, ChatGPT and VS Code, `open_catalog_form` renders a real catalog item form (variables, variable sets, reference lookups, catalog UI policies), `open_record_form` opens any table's form with its layout and dependent choices, `open_approvals` lets you approve or reject in place, and `open_workspace` gives you a records list with presets (Active, P1 / P2, Unassigned, Assigned to me, Breaching SLA soon), search and paging, where a click opens the record form. In Antigravity the workspace opens in the side panel. Set `NOWAIKIT_MCP_APPS=false` to turn the forms off.
 - **ServiceNow Action Fabric.** Work with the instance's own MCP servers (MCP Server Console and the out-of-box ITSM, ITOM, CMDB and SPM servers) through `sn_mcp_status`, `sn_mcp_list_servers`, `sn_mcp_list_tools`, `sn_mcp_call_tool` and `sn_mcp_activate_server`, and talk to ServiceNow AI agents over A2A with `sn_a2a_list_agents`, `sn_a2a_get_agent_card`, `sn_a2a_send_message`, `sn_a2a_get_task` and `sn_a2a_expose_agent`. These need an OAuth sign-in with JWT tokens. `nowaikit setup` now creates the OAuth app that way, so one sign-in covers REST, MCP and A2A. A2A works in the instance's default asynchronous mode too: NowAIKit registers a callback address that never resolves, so no data leaves the instance, and polls for the answer.
 - **AI Agent Studio, AI Control Tower and Knowledge Graph tools.** Agent tools, triggers, versions, memory, execution traces, evaluations and external agents, plus AI inventory, governance, usage and Otto status.
 - **`nowaikit doctor`** checks Node, your version, instance reachability (including hibernating PDIs), login, roles, release, permissions, configured AI clients and the SDK, and tells you how to fix each problem. **`nowaikit serve`** runs the HTTP server and **`nowaikit mcp`** runs stdio.
@@ -113,6 +113,48 @@ nowaikit auth login
 > Prefer a UI? Run `npx nowaikit web` for a local dashboard (chat, instance manager, tool browser, audit log), all on your machine.
 
 ---
+
+## Install as a plugin
+
+NowAIKit also ships as a plugin with the MCP server and the skills in one bundle. Connect an instance once with `npx nowaikit setup`, then install it in your agent.
+
+Claude Code:
+
+```
+/plugin marketplace add aartiq/servicenow-mcp
+/plugin install nowaikit@nowaikit
+```
+
+Codex:
+
+```
+codex plugin marketplace add aartiq/servicenow-mcp
+```
+
+The plugin starts the server in lean mode and holds no credentials. Those stay in `~/.config/nowaikit/instances.json`.
+
+### Install in your tool
+
+Every package below runs the same `nowaikit` npm package in lean mode with no credentials inside. Run `npx nowaikit setup` once first.
+
+| Tool | How to install | Package in this repo |
+|---|---|---|
+| Claude Code | `/plugin marketplace add aartiq/servicenow-mcp` then `/plugin install nowaikit@nowaikit` | `plugins/nowaikit` |
+| Codex | `codex plugin marketplace add aartiq/servicenow-mcp` | `plugins/nowaikit` |
+| Cursor | Add the marketplace `aartiq/servicenow-mcp` under Plugins, or open the install link below | `plugins/nowaikit` (`.cursor-plugin/`) |
+| VS Code and GitHub Copilot | Add the marketplace `aartiq/servicenow-mcp` in the Agent Customizations editor (needs `chat.plugins.enabled`), or open the install link below | `plugins/nowaikit` |
+| GitHub Copilot CLI | `copilot plugin marketplace add aartiq/servicenow-mcp` then `copilot plugin install nowaikit@nowaikit` | `plugins/nowaikit` |
+| Kiro | Powers, Add Custom Power, then the URL `https://github.com/aartiq/servicenow-mcp/tree/main/plugins/nowaikit` | `plugins/nowaikit` |
+| Gemini CLI | `gemini extensions install https://github.com/aartiq/servicenow-mcp` | `gemini-extension.json` |
+| Google Antigravity | `agy plugin install ./clients/antigravity/nowaikit` from a clone of this repo | `clients/antigravity/nowaikit` |
+| Continue | Copy `clients/continue/nowaikit.yaml` into `.continue/mcpServers/` | `clients/continue` |
+| Cline | Ask Cline to install from this repo; it follows `llms-install.md` | `llms-install.md` |
+| Claude Desktop, Windsurf, Zed, JetBrains, Goose, LM Studio | `npx nowaikit setup` writes the config for the clients it finds, or see [client setup](docs/CLIENT_SETUP.md) | |
+
+One-click install links (paste into your browser if your markdown viewer doesn't open them):
+
+- Cursor: `cursor://anysphere.cursor-deeplink/mcp/install?name=nowaikit&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIm5vd2Fpa2l0Il0sImVudiI6eyJNQ1BfVE9PTF9ESVNDT1ZFUlkiOiJsZWFuIn19`
+- VS Code: `vscode:mcp/install?%7B%22name%22%3A%22nowaikit%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22nowaikit%22%5D%2C%22env%22%3A%7B%22MCP_TOOL_DISCOVERY%22%3A%22lean%22%7D%7D`
 
 ## Manual setup (skip the wizard)
 
@@ -204,6 +246,7 @@ Start at the **[documentation index](docs/README.md)**. Highlights:
 | [Installation](docs/INSTALLATION.md), [Client setup](docs/CLIENT_SETUP.md) | [All tools](docs/TOOLS.md), [Tool packages and discovery](docs/TOOL_PACKAGES.md) |
 | [Configuration reference](docs/CONFIGURATION.md), [Multi-instance](docs/MULTI_INSTANCE.md) | [OAuth setup](docs/SERVICENOW_OAUTH_SETUP.md), [Delegated auth](docs/DELEGATED_AUTH.md) |
 | [Scripting](docs/SCRIPTING.md), [ATF](docs/ATF.md), [Reporting](docs/REPORTING.md) | [Skills and branded reports](docs/SKILLS_AND_REPORTS.md), [Now Assist](docs/NOW_ASSIST.md) |
+| [Field service and price books](docs/FIELD_SERVICE.md) | [Craft Sharing Protocol](docs/CSP.md) |
 
 Full guides and product home: **[nowaikit.com](https://nowaikit.com)**
 

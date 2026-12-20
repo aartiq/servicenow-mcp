@@ -291,6 +291,16 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'state_mix_90d', stats: (c) => ({ table: tableOr(c, 'incident'), query: recent(90, 'sys_created_on'), groupBy: 'state' }), limit: 2000 },
     { key: 'most_reassigned', query: (c) => ({ table: tableOr(c, 'incident'), query: `${recent(90, 'sys_created_on')}^reassignment_count>=3^ORDERBYDESCreassignment_count`, fields: 'sys_id,number,short_description,reassignment_count,assignment_group,state', limit: 10, displayValue: 'all' }) },
   ],
+  'fsm-triage': [
+    { key: 'due_soon', tool: 'fsm_work_due_soon', args: (c) => ({ hours: Number(c.args.hours) || 24, assignment_group: c.args.group || undefined, limit: 40 }), limit: 12000 },
+    { key: 'open_tasks_by_state', stats: { table: 'wm_task', query: 'stateNOT IN3,4,7', groupBy: 'state' }, limit: 2000 },
+    { key: 'open_tasks_by_dispatch_group', stats: { table: 'wm_task', query: 'stateNOT IN3,4,7', groupBy: 'dispatch_group' }, limit: 3000 },
+    { key: 'technician_availability', tool: 'fsm_technician_availability', args: (c) => (c.args.group ? { group: c.args.group, hours: Number(c.args.hours) || 24 } : null), limit: 8000, why: 'a group was given' },
+  ],
+  'cpq-price-book-change': [
+    { key: 'pricing_model', tool: 'cpq_pricing_model', limit: 6000 },
+    { key: 'price_list', tool: 'cpq_get_price_list', args: (c) => (c.args.price_list ? { price_list: c.args.price_list, limit: 50 } : null), limit: 10000, why: 'a price list was given' },
+  ],
   'integration-auth-audit': [
     step.authPosture,
     { key: 'credential_aliases', tool: 'list_credential_aliases', args: () => ({ limit: 40 }), limit: 4000 },

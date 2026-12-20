@@ -17,7 +17,7 @@ import './suppress-warnings.js'; // must be first: installs the warning filter b
 import { configureProxy } from '../utils/proxy.js';
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { execSync, spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import path from 'path';
@@ -356,11 +356,14 @@ program
     // Auto-open browser after a short delay
     if (opts.open) {
       setTimeout(() => {
-        const url = `http://localhost:${opts.port}`;
+        const port = Number.parseInt(String(opts.port), 10);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) return;
+        const url = `http://localhost:${port}`;
         try {
-          if (process.platform === 'darwin') execSync(`open ${url}`, { stdio: 'ignore' });
-          else if (process.platform === 'win32') execSync(`start ${url}`, { stdio: 'ignore' });
-          else execSync(`xdg-open ${url}`, { stdio: 'ignore' });
+          // No shell: the URL is passed as a single argument.
+          if (process.platform === 'darwin') execFileSync('open', [url], { stdio: 'ignore' });
+          else if (process.platform === 'win32') execFileSync('cmd', ['/c', 'start', '""', url], { stdio: 'ignore' });
+          else execFileSync('xdg-open', [url], { stdio: 'ignore' });
         } catch {
           // Browser open failed silently — user can open manually
         }

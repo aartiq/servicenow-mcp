@@ -14,6 +14,7 @@ import { getToolCall, type ObservedWrite } from './call-context.js';
 import { assertWriteAllowed } from './guardrails.js';
 import { requireCmdbWrite, requireScripting, requireWrite } from './permissions.js';
 import { isCmdbTable, isScriptTable, isValidTableName, scriptFieldIn } from './table-tiers.js';
+import { isProtectedTable } from './write-confirm.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** APIs whose writes are checked per table (or are catalog orders). Other paths in a batch need the scripting tier. */
@@ -50,6 +51,13 @@ export function assertTableWrite(table: string, fields?: Record<string, unknown>
     requireCmdbWrite(`Table "${table}" is a CMDB table, so writing to it needs the CMDB tier.`);
   }
   if (!opts.internal) assertWriteAllowed(table, fields);
+  // Protected tables need a confirmed call. The gate turns this refusal into a plan with a token.
+  const call = getToolCall();
+  if (!opts.internal && call && !call.confirmed && isProtectedTable(table)) {
+    const err = new ServiceNowError(`Writes to the protected table "${table}" need a confirmation.`, 'CONFIRMATION_REQUIRED');
+    (err as ServiceNowError & { protectedTable?: string }).protectedTable = table;
+    throw err;
+  }
 }
 
 interface WireRequest { method: string; path: string; search: URLSearchParams; body?: unknown }

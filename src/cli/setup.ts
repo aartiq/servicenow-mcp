@@ -17,7 +17,7 @@
 import { input, password, select, checkbox, confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import ora from 'ora';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { writeFileSync, existsSync } from 'fs';
 import path from 'path';
@@ -235,7 +235,7 @@ async function testConnection(
 function isCommandAvailable(cmd: string): boolean {
   try {
     const which = process.platform === 'win32' ? 'where' : 'which';
-    execSync(`${which} ${cmd}`, { stdio: 'ignore' });
+    execFileSync(which, [cmd], { stdio: 'ignore' });
     return true;
   } catch {
     return false;

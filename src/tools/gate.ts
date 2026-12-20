@@ -24,11 +24,18 @@ import { ServiceNowError } from '../utils/errors.js';
 import { requireAtf, requireCmdbWrite, requireFluent, requireNowAssist, requireScripting, requireWrite } from '../utils/permissions.js';
 import { getDelegatedAuth } from '../utils/request-context.js';
 import { tiersFor, type Tier } from './tiers.js';
+import {
+  CONFIRM_TOKEN_ARG,
+  checkConfirmToken,
+  confirmationMessage,
+  confirmationReason,
+  mintConfirmToken,
+} from '../utils/write-confirm.js';
 
 /** Codes that mean "stopped by a permission tier or a guardrail", as opposed to "tried and failed". */
 const REFUSAL_CODES = new Set([
   'WRITE_NOT_ENABLED', 'CMDB_WRITE_NOT_ENABLED', 'SCRIPTING_NOT_ENABLED', 'NOW_ASSIST_NOT_ENABLED',
-  'ATF_NOT_ENABLED', 'FLUENT_NOT_ENABLED', 'WRITE_GUARDRAIL',
+  'ATF_NOT_ENABLED', 'FLUENT_NOT_ENABLED', 'WRITE_GUARDRAIL', 'CONFIRMATION_REQUIRED',
 ]);
 
 function hostOf(url: string | undefined): string {
@@ -110,6 +117,52 @@ async function audit(ctx: ToolCallContext, args: Record<string, unknown>, tiers:
   await appendAudit(entry);
 }
 
+/** The environment label of the managed instance a context points at ("production", "development"...). */
+function environmentOf(ctx: ToolCallContext): string | undefined {
+  const info = instanceManager.info(ctx.instanceName);
+  return info && (!ctx.instanceHost || info.host === ctx.instanceHost) ? info.environment : undefined;
+}
+
+const WRITE_TIERS: Tier[] = ['write', 'cmdb', 'scripting'];
+
+/**
+ * Why this call needs a confirmation before it runs (NOWAIKIT_CONFIRM_WRITES, NOWAIKIT_PROTECTED_TABLES),
+ * or null. Off by default. Exported so server.ts can ask the user through elicitation first.
+ */
+export function writeConfirmationReason(client: ServiceNowClient, tool: string, args: Record<string, unknown>): string | null {
+  const ctx = contextFor(client, tool);
+  return confirmationReason({
+    writeTool: tiersFor(tool, args).some((t) => WRITE_TIERS.includes(t)),
+    args,
+    instanceName: ctx.instanceName,
+    environment: environmentOf(ctx),
+    table: typeof args['table'] === 'string' ? args['table'] : undefined,
+  });
+}
+
+/** A one-time confirm token for this exact call, for a caller that has already asked the user. */
+export function confirmTokenFor(client: ServiceNowClient, tool: string, args: Record<string, unknown>): string {
+  return mintConfirmToken(tool, contextFor(client, tool).instanceName, args);
+}
+
+/** Enforce the confirmation rule for one call inside the gate. Removes confirm_token from args. */
+function enforceConfirmation(ctx: ToolCallContext, tiers: Tier[], args: Record<string, unknown>): void {
+  const reason = confirmationReason({
+    writeTool: tiers.some((t) => WRITE_TIERS.includes(t)),
+    args,
+    instanceName: ctx.instanceName,
+    environment: environmentOf(ctx),
+    table: typeof args['table'] === 'string' ? args['table'] : undefined,
+  });
+  const hasToken = args[CONFIRM_TOKEN_ARG] !== undefined;
+  const check = reason || hasToken ? checkConfirmToken(ctx.tool, ctx.instanceName, args) : 'missing';
+  if (check === 'ok') ctx.confirmed = true;
+  if (hasToken) delete args[CONFIRM_TOKEN_ARG];
+  if (reason && check !== 'ok') {
+    throw new ServiceNowError(confirmationMessage(ctx.tool, reason, mintConfirmToken(ctx.tool, ctx.instanceName, args), check), 'CONFIRMATION_REQUIRED');
+  }
+}
+
 /** Argument checks cheap enough to run before a confirmation prompt, per tool. Each throws on bad input. */
 const PRECHECKS: Record<string, (args: Record<string, unknown>) => void> = {};
 
@@ -152,12 +205,19 @@ export async function runGated<T>(
   return runWithToolCall(ctx, async () => {
     try {
       for (const tier of tiers) enforce(tier, tool);
+      enforceConfirmation(ctx, tiers, args);
       const result = await run();
       await audit(ctx, args, tiers, started);
       return result;
     } catch (error) {
-      await audit(ctx, args, tiers, started, error);
-      throw error;
+      // A protected-table write found on the wire (a tool that names no table argument): refuse with a
+      // plan and a token for this exact call, so the caller can confirm and repeat it.
+      const table = (error as { protectedTable?: string })?.protectedTable;
+      const out = table && !ctx.confirmed
+        ? new ServiceNowError(confirmationMessage(tool, `it writes to the protected table "${table}" on ${ctx.instanceName}`, mintConfirmToken(tool, ctx.instanceName, args), 'missing'), 'CONFIRMATION_REQUIRED')
+        : error;
+      await audit(ctx, args, tiers, started, out);
+      throw out;
     }
   });
 }

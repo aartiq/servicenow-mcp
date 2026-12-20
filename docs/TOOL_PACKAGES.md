@@ -20,8 +20,8 @@ MCP_TOOL_DISCOVERY=lean
 # or pass the launch flag: npx -y nowaikit --lean
 ```
 
-Clients that render MCP Apps (Claude, ChatGPT, VS Code) also get the three interactive form tools
-(`open_catalog_form`, `open_record_form`, `open_approvals`) in every mode, including `lean`, `core` and
+Clients that render MCP Apps (Claude, ChatGPT, VS Code) also get the four interactive view tools
+(`open_catalog_form`, `open_record_form`, `open_approvals`, `open_workspace`) in every mode, including `lean`, `core` and
 any package. Set `NOWAIKIT_MCP_APPS=false` to turn them off.
 
 ## Packages (`MCP_TOOL_PACKAGE`)

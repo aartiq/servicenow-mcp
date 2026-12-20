@@ -40,6 +40,7 @@ const WRITE_TOOLS = [
   'create_onboarding_case', 'create_offboarding_case', 'create_csm_case', 'update_csm_case', 'close_csm_case',
   'create_security_incident', 'update_security_incident', 'update_vulnerability',
   'create_change_from_remediation_task', 'create_grc_risk', 'create_flow', 'create_subflow',
+  'fsm_dispatch_task', 'fsm_update_task_status', 'cpq_apply_price_change',
   'update_flow', 'create_decision_table', 'create_decision_input', 'publish_decision_table', 'create_demand',
   'create_sla_definition', 'update_sla_definition', 'create_rota_schedule', 'add_roster_member',
   'create_on_call_override', 'update_request_item', 'complete_catalog_task', 'create_catalog_category',
@@ -60,6 +61,8 @@ const WRITE_TOOLS = [
   'sn_a2a_send_message', 'sn_a2a_expose_agent', 'sn_mcp_create_server', 'sn_mcp_delete_server', 'sn_mcp_add_tool',
   'sn_mcp_remove_tool', 'sn_mcp_register_external_server', 'sn_mcp_unregister_external_server', 'attach_agent_tool',
   'detach_agent_tool', 'ask_otto', 'push_artifact',
+  // Writes a local CSP craft draft only; still gated so a read-only connection cannot write files.
+  'propose_craft',
 ];
 
 /** Tools that create, change or run code on the instance: WRITE_ENABLED=true and SCRIPTING_ENABLED=true. */

@@ -94,17 +94,24 @@ that stores `false`. An instance with no stored flags follows the variable. See
 | `NOWAIKIT_AUDIT_KEEP` | `5` | How many rotated audit files to keep. |
 | `NOWAIKIT_AUDIT_DISABLED` | `false` | `true` turns the audit log off. |
 | `NOWAIKIT_SKIP_MANDATORY_CHECK` | `false` | `true` skips the pre-write check for fields that data policies make mandatory. |
+| `NOWAIKIT_CONFIRM_WRITES` | `off` | Opt-in confirmation before writes. `production`: every write tool aimed at an instance whose environment is `production` needs a yes first. `always`: every write tool on every instance does. Off by default, so nothing changes until you set it. |
+| `NOWAIKIT_PROTECTED_TABLES` | (see description) | Comma-separated tables whose writes always need a confirmation, on any instance. When `NOWAIKIT_CONFIRM_WRITES` is on and this is unset, a built-in list applies (role and group membership, ACLs, system properties, OAuth and credential tables). `none` turns the list off. |
 
 ## Tool loading
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `NOWAIKIT_MCP_SKILLS` | `true` | Serve the bundled skills through the MCP Skills extension (`skills/list`, `skills/get`, `skill://` resources) on protocol 2026-07-28. Clients that do not support skills ignore it. `false` turns it off. |
+| `NOWAIKIT_MCP_EVENTS` | `true` | Offer the MCP Events extension (`events/list`, `events/poll`) on protocol 2026-07-28: clients can watch for incident and change updates and new approvals. ServiceNow is only read when a client polls. `false` turns it off. |
+| `NOWAIKIT_EVENTS_POLL_MS` | `30000` | Poll interval the server suggests to event clients (at least 5000). |
+| `NOWAIKIT_EVENTS_MAX_REPLAY_HOURS` | `168` | How far back a saved event cursor may replay. Older cursors restart from this limit and report `truncated: true`. |
 | `NOWAIKIT_SKILLS_DIR` | (bundled `skills/`) | Serve the skill folders in this directory instead of the bundled ones. Each folder needs a `SKILL.md` whose `name` matches the folder. |
 | `MCP_TOOL_DISCOVERY` | (unset) | `lean` advertises a small core plus `search_tools` and reaches the full catalog on demand. `core` advertises only the core CRUD tools. Unset advertises the whole package. Use `lean` for clients that cap tool count (Claude cloud tasks cap at 500). See [Tool packages](TOOL_PACKAGES.md). |
 | `MCP_TOOL_PACKAGE` | `full` | Load a role-specific subset. See [Tool packages](TOOL_PACKAGES.md). |
+| `NOWAIKIT_CSP_STORES` | (unset) | Craft Sharing Protocol stores to read (`csp+file:///path` or `csp+https://github.com/<owner>/<repo>`). CSP tools stay off until this or `NOWAIKIT_CSP_DRAFTS` is set. See [CSP](CSP.md). |
+| `NOWAIKIT_CSP_DRAFTS` | `~/.nowaikit/csp/drafts` | Where `propose_craft` writes craft drafts. |
 
-| `NOWAIKIT_MCP_APPS` | (auto) | Interactive forms (`open_catalog_form`, `open_record_form`, `open_approvals`) in clients that render MCP Apps. `false` turns them off, `true` forces them on. |
+| `NOWAIKIT_MCP_APPS` | (auto) | Interactive forms and the records workspace (`open_catalog_form`, `open_record_form`, `open_approvals`, `open_workspace`) in clients that render MCP Apps. `false` turns them off, `true` forces them on. |
 
 `nowaikit setup` writes `MCP_TOOL_DISCOVERY=lean` for the full package by default, so a fresh install
 stays under client caps while keeping every tool reachable.
@@ -248,3 +255,32 @@ Full contract (headers, error codes, capability model): [Delegated auth](DELEGAT
 
 The setup wizard may also write `SN_INSTANCE_GROUP`, `SN_INSTANCE_ENVIRONMENT` and `SERVICENOW_AUTH_MODE`.
 They are labels for the wizard and dashboard only and don't change how the server behaves.
+
+## How confirmations work
+
+With `NOWAIKIT_CONFIRM_WRITES` or `NOWAIKIT_PROTECTED_TABLES` set, a write that needs a confirmation
+is handled in one of two ways:
+
+- Clients that support elicitation (a yes/no prompt) ask the user first. A yes runs the call.
+- Other clients get the call back unrun, with code `CONFIRMATION_REQUIRED`, a short plan of what it
+  would change, and a one-time `confirm_token`. The agent shows the plan to the user, and if they
+  agree it repeats the same call with the same arguments plus `confirm_token`. The token only works
+  for that exact call on that instance, once, within 10 minutes.
+
+Dry runs (`dry_run: true`) never need a confirmation. Every refusal is written to the audit log.
+The instance environment comes from `nowaikit setup` (or `environment` in `instances.json`).
+
+## ServiceNow SDK settings
+
+The `fluent_*` tools run `now-sdk` with these settings:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SN_SDK_KEY_SOURCE` / `SN_SDK_ENCRYPTION_KEY` | (unset) | SDK 4.15 and later: `SN_SDK_KEY_SOURCE=env` plus a base64-encoded 32-byte `SN_SDK_ENCRYPTION_KEY` lets containers and headless hosts without an OS keyring read saved SDK credentials. `fluent_version` reports which source is in use. |
+| `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` | (unset) | When set, NowAIKit also sets `NODE_USE_ENV_PROXY=1` for the SDK (4.15 and later only uses the proxy with it), unless you set that yourself. |
+| `SN_SDK_NO_UPDATE_CHECK` | `1` | NowAIKit turns off the SDK's daily update notice so it does not end up in tool output. Set it to `0` to keep it. |
+
+`fluent_init`, `fluent_transform` and `fluent_download` accept `connect_timeout` (seconds), and
+`fluent_init` accepts `timeout` for large conversions. Both need SDK 4.15 or later. On an older SDK
+they are left out and the result says so.
+

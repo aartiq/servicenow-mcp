@@ -5,6 +5,11 @@ skills, AI agents in AI Agent Studio, AI Control Tower governance, Knowledge Gra
 own MCP servers and A2A agents (Action Fabric). This page lists the tools by area and what each one
 needs. Every tool and its parameters are in the [tool reference](TOOLS.md).
 
+ServiceNow is renaming Now Assist to ServiceNow Otto, so newer instances show "Otto" where older
+ones show "Now Assist", for example "ServiceNow Otto for ITSM" in place of "Now Assist for ITSM".
+The tables, plugins and roles keep their names, so every tool here works on both. `search_tools`
+finds these tools whether you ask for Now Assist or Otto.
+
 ## What you need
 
 | Area | Needs |

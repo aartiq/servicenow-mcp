@@ -33,10 +33,11 @@ import {
   type ServerContext,
 } from '@modelcontextprotocol/server';
 import { jobOwner, jobStore, TERMINAL, type Job } from './jobs.js';
+import { peerSupportsExtension } from './extensions.js';
 
 export const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 /** Extensions only the 2026-07-28 protocol carries. Hidden from 2025-era initialize results. */
-const MODERN_ONLY_EXTENSIONS = [TASKS_EXTENSION, 'io.modelcontextprotocol/skills'];
+const MODERN_ONLY_EXTENSIONS = [TASKS_EXTENSION, 'io.modelcontextprotocol/skills', 'io.modelcontextprotocol/events'];
 const FIRST_MODERN_REVISION = '2026-07-28';
 
 /** Capabilities to merge into the server's: the 2025 `tasks` block and the 2026 extension. */
@@ -69,7 +70,7 @@ export class TaskAwareServer extends Server {
 
   /**
    * Each era sees only its own vocabulary: 2025-era initialize never names the 2026-only extensions
-   * (tasks, skills).
+   * (tasks, skills, events).
    */
   override getCapabilities(): ServerCapabilities {
     const caps = super.getCapabilities();
@@ -109,8 +110,8 @@ export function isModernRequest(ctx: ServerContext): boolean {
 
 /** True when this 2026-era request declared the tasks extension in its own client capabilities. */
 export function requestDeclaresTasks(ctx: ServerContext): boolean {
-  const caps = envelopeOf(ctx)?.[CLIENT_CAPABILITIES_META_KEY] as { extensions?: Record<string, unknown> } | undefined;
-  return !!caps?.extensions && TASKS_EXTENSION in caps.extensions;
+  // SEP-3392: a declared `revision` we do not know means the extension stays off for this request.
+  return peerSupportsExtension(envelopeOf(ctx)?.[CLIENT_CAPABILITIES_META_KEY], TASKS_EXTENSION);
 }
 
 export type TaskRequest = { era: 'modern' } | { era: 'legacy'; ttlMs?: number };

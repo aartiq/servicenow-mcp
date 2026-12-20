@@ -20,12 +20,13 @@ import {
 } from '@modelcontextprotocol/server';
 import { instanceManager } from './servicenow/instances.js';
 import { getTools, getAppToolsFor, getCatalogTool, isLeanDiscovery, destructiveConfirmation, resolveToolCall, selectedInstance } from './tools/index.js';
-import { contextFor, precheck } from './tools/gate.js';
+import { confirmTokenFor, contextFor, precheck, writeConfirmationReason } from './tools/gate.js';
 import { serverInstructions } from './server-instructions.js';
 import { clientSupportsApps, getAppResources, isAppResourceUri, readAppResource } from './apps/index.js';
 import { getResources, getResourceTemplates, readResource } from './resources/index.js';
 import { getPrompts, resolvePromptAsync } from './prompts/index.js';
 import { isSkillUri, readSkillResourceOrThrow, registerSkillHandlers, skillCapabilities } from './skills/serve.js';
+import { eventCapabilities, registerEventHandlers } from './events/serve.js';
 import { logger } from './utils/logging.js';
 import { ServiceNowError } from './utils/errors.js';
 import { connectTransport, getTransportType } from './transport/index.js';
@@ -105,8 +106,9 @@ export function createServer(options: CreateServerOptions = {}): Server {
         // Long-running tools run as MCP tasks: the 2025-11-25 `tasks` capability and the 2026-07-28
         // io.modelcontextprotocol/tasks extension, each shown only to its own era.
         ...TASK_CAPABILITIES,
-        // 2026-07-28 io.modelcontextprotocol/skills extension (NOWAIKIT_MCP_SKILLS=false turns it off).
-        extensions: { ...TASK_CAPABILITIES.extensions, ...skillCapabilities().extensions },
+        // 2026-07-28 io.modelcontextprotocol/skills extension (NOWAIKIT_MCP_SKILLS=false turns it off) and
+        // io.modelcontextprotocol/events, poll delivery (NOWAIKIT_MCP_EVENTS=false turns it off).
+        extensions: { ...TASK_CAPABILITIES.extensions, ...skillCapabilities().extensions, ...eventCapabilities().extensions },
       },
       // Tells the model the catalog is bigger than the list, which matters most in lean mode.
       instructions: serverInstructions(),
@@ -207,7 +209,11 @@ export function createServer(options: CreateServerOptions = {}): Server {
       const targetLabel = target.instanceHost && target.instanceHost !== target.instanceName
         ? `${target.instanceName} (${target.instanceHost})`
         : target.instanceName;
-      const confirmMessage = destructiveConfirmation(name, toolArgs, targetLabel);
+      // Destructive tools always ask (when the client can). The opt-in write confirmation
+      // (NOWAIKIT_CONFIRM_WRITES, NOWAIKIT_PROTECTED_TABLES) asks too; a yes attaches its one-time token.
+      const gateReason = realCall.tool ? writeConfirmationReason(client, realCall.tool, realCall.args as Record<string, unknown>) : null;
+      const confirmMessage = destructiveConfirmation(name, toolArgs, targetLabel)
+        ?? (gateReason ? `Confirm ${realCall.tool} on instance "${targetLabel}": ${gateReason}.` : null);
       // A call the gate or the tool's own argument check would refuse is not worth confirming: skip the
       // prompt and let the call fail below with the real reason (the setting it needs, or the bad input).
       const refusedAnyway = confirmMessage ? precheck(client, realCall.tool, realCall.args as Record<string, unknown>) : undefined;
@@ -229,6 +235,11 @@ export function createServer(options: CreateServerOptions = {}): Server {
         }
         if (acceptedContent<{ confirm?: unknown }>(ctx.mcpReq.inputResponses, 'confirm')?.confirm !== true) {
           return { content: [{ type: 'text' as const, text: `Cancelled: ${realCall.tool} was not confirmed. Nothing was changed.` }] };
+        }
+        if (gateReason) {
+          // The user said yes: let the gate know this exact call was confirmed.
+          if (realCall.viaRunTool && toolArgs['arguments'] !== realCall.args) toolArgs['arguments'] = realCall.args;
+          (realCall.args as Record<string, unknown>)['confirm_token'] = confirmTokenFor(client, realCall.tool, realCall.args as Record<string, unknown>);
         }
       }
 
@@ -364,6 +375,7 @@ export function createServer(options: CreateServerOptions = {}): Server {
 
   registerTaskHandlers(server);
   registerSkillHandlers(server);
+  registerEventHandlers(server);
 
   // ─── Resources (@ mentions) ─────────────────────────────────────────────────
 

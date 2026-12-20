@@ -59,7 +59,7 @@ describe('skill catalog', () => {
   });
   it('serves the bundled skills folder, and is on unless turned off', () => {
     const c = buildCatalog(defaultSkillsDir());
-    expect(c.entries.length).toBe(11);
+    expect(c.entries.length).toBe(13);
     expect(c.skipped).toEqual([]);
     expect(skillsEnabled()).toBe(true);
     process.env.NOWAIKIT_MCP_SKILLS = 'false';

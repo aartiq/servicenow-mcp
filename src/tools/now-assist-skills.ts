@@ -12,7 +12,7 @@ export function getNowAssistSkillsToolDefinitions() {
   return [
     {
       name: 'create_now_assist_skill',
-      description: 'Create a draft Now Assist skill: a OneExtend capability (type skill, holding the input/output schema and prompt template in its metadata) plus its sn_nowassist_skill_config registration. Finish the prompt/provider in Now Assist Skill Kit before activating (requires NOW_ASSIST_ENABLED + WRITE_ENABLED)',
+      description: 'Create a draft Now Assist (ServiceNow Otto) skill: a OneExtend capability (type skill, holding the input/output schema and prompt template in its metadata) plus its sn_nowassist_skill_config registration. Finish the prompt/provider in Now Assist Skill Kit before activating (requires NOW_ASSIST_ENABLED + WRITE_ENABLED)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -30,7 +30,7 @@ export function getNowAssistSkillsToolDefinitions() {
     },
     {
       name: 'list_now_assist_skills',
-      description: 'List Now Assist skill definitions (requires NOW_ASSIST_ENABLED)',
+      description: 'List Now Assist (ServiceNow Otto) skill definitions (requires NOW_ASSIST_ENABLED)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -43,7 +43,7 @@ export function getNowAssistSkillsToolDefinitions() {
     },
     {
       name: 'get_now_assist_skill',
-      description: 'Get a single Now Assist skill definition by sys_id (requires NOW_ASSIST_ENABLED)',
+      description: 'Get a single Now Assist (ServiceNow Otto) skill definition by sys_id (requires NOW_ASSIST_ENABLED)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -54,7 +54,7 @@ export function getNowAssistSkillsToolDefinitions() {
     },
     {
       name: 'test_now_assist_skill',
-      description: 'Invoke a Now Assist skill with test input to verify behavior (requires NOW_ASSIST_ENABLED)',
+      description: 'Invoke a Now Assist (ServiceNow Otto) skill with test input to verify behavior (requires NOW_ASSIST_ENABLED)',
       inputSchema: {
         type: 'object',
         properties: {
