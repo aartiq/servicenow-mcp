@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { writeSecretFile, type InstanceConfig } from '../config-store.js';
-import type { DetectedClient } from '../detect-clients.js';
+import { copilotMcpConfigPath, type DetectedClient } from '../detect-clients.js';
 
 export interface WriteResult {
   success: boolean;
@@ -98,7 +98,11 @@ function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig): 
   }
 }
 
-/** Write to VS Code (.vscode/mcp.json) which uses `servers` key + `type: stdio`. */
+/**
+ * Write to VS Code. Current VS Code reads the Copilot user file ($COPILOT_HOME/mcp-config.json or
+ * ~/.copilot/mcp-config.json, `mcpServers` key). Older VS Code reads the profile mcp.json (`servers`
+ * key), so that one is updated too. Both entries are stdio.
+ */
 function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): WriteResult {
   const entry = {
     type: 'stdio',
@@ -106,12 +110,25 @@ function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): Writ
     args: [serverPath()],
     env: buildEnvBlock(instance),
   };
+  const native = copilotMcpConfigPath();
+  const written: string[] = [];
+  const failed: string[] = [];
   try {
-    mergeJsonConfig(client.configPath, 'servers', entry);
-    return { success: true, message: `Written to ${client.configPath}` };
+    mergeJsonConfig(native, 'mcpServers', entry);
+    written.push(native);
   } catch (err) {
-    return { success: false, message: `Failed to write ${client.configPath}: ${err}` };
+    failed.push(`${native}: ${err}`);
   }
+  if (client.configPath && client.configPath !== native) {
+    try {
+      mergeJsonConfig(client.configPath, 'servers', entry);
+      written.push(client.configPath);
+    } catch (err) {
+      failed.push(`${client.configPath}: ${err}`);
+    }
+  }
+  if (written.length === 0) return { success: false, message: `Failed to write VS Code config: ${failed.join('; ')}` };
+  return { success: true, message: `Written to ${written.join(' and ')}` };
 }
 
 /** Characters cmd.exe treats specially even inside an argument (it expands %VAR% and splits on quotes). */

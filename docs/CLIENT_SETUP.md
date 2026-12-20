@@ -278,12 +278,13 @@ See the full guide: [clients/cursor/SETUP.md](../clients/cursor/SETUP.md)
 
 ## VS Code
 
-VS Code supports MCP servers in GitHub Copilot Chat agent mode. Create `.vscode/mcp.json` in your
-workspace (note the `servers` key and `"type": "stdio"`):
+VS Code supports MCP servers in GitHub Copilot Chat agent mode. Current VS Code reads a user file,
+`~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`), with an `mcpServers` key. It applies
+to every workspace:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "nowaikit": {
       "type": "stdio",
       "command": "npx",
@@ -300,8 +301,10 @@ workspace (note the `servers` key and `"type": "stdio"`):
 }
 ```
 
-`nowaikit setup` can write this to your VS Code user profile instead, so it applies to every workspace.
-VS Code renders the interactive forms inline.
+You can also run **MCP: Add Server** and choose **Copilot Global**. For a team, put the same block in
+`.mcp.json` at the workspace root. Older VS Code versions use `.vscode/mcp.json` or the profile
+`mcp.json` with a `servers` key instead. `nowaikit setup` writes both the current file and the older
+profile file, so either version picks it up. VS Code renders the interactive forms inline.
 
 **Verify**: open Copilot Chat in agent mode and check the tools list for NowAIKit.
 

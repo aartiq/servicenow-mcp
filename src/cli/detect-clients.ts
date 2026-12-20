@@ -58,6 +58,16 @@ function vscodeUserConfigPath(): string {
   return join(homedir(), '.config', 'Code', 'User', 'mcp.json');
 }
 
+/**
+ * VS Code's current (Copilot harness) user MCP config: $COPILOT_HOME/mcp-config.json, or
+ * ~/.copilot/mcp-config.json when COPILOT_HOME is unset. Same path on every platform, `mcpServers` key.
+ * The profile mcp.json and .vscode/mcp.json (`servers` key) are now legacy in VS Code.
+ */
+export function copilotMcpConfigPath(): string {
+  const base = (process.env['COPILOT_HOME'] || '').trim() || join(homedir(), '.copilot');
+  return join(base, 'mcp-config.json');
+}
+
 /** VS Code User directory (holds extension globalStorage), platform-specific. */
 function vscodeUserDir(): string {
   const p = process.platform;
@@ -169,7 +179,7 @@ export function detectClients(): DetectedClient[] {
       configKey: 'servers',
       writeMethod: 'json-servers',
       requiresRestart: false,
-      note: 'Written to your global VS Code MCP config (all workspaces). A project-level .vscode/mcp.json also works. Needs VS Code 1.102+ with MCP enabled.',
+      note: 'Written to ~/.copilot/mcp-config.json (VS Code\'s current Copilot config, all workspaces), and to the older profile mcp.json for earlier VS Code versions.',
     },
     {
       id: 'windsurf',
