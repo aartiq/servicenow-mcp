@@ -30,8 +30,9 @@ if [ "$(git rev-parse snmcp/main~1 2>/dev/null || echo x)" = "$(git rev-parse or
   exit 0
 fi
 
-# Preserve the canonical repo's discovery README (title + npm-safe PNG banner).
-discovery="$(git show snmcp/main:README.md)"
+# Discovery README: same content as origin/main, keyword title for search.
+# The mirror gets the current README with only the title line swapped, so it never goes stale.
+discovery="$(git show origin/main:README.md | sed '0,/^# /s/^# .*/# ServiceNow MCP Server (NowAIKit)/')"
 
 tmp="mirror-sync-$$"
 git checkout -q -B "$tmp" origin/main
