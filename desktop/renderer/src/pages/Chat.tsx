@@ -171,25 +171,24 @@ const PROVIDER_META: { id: AiProviderId; label: string }[] = [
 
 const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[]> = {
   anthropic: [
-    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
     { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
     { value: 'claude-fable-5-2', label: 'Claude Fable 5.2' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
     { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
   ],
   openai: [
-    { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
     { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
+    { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
     { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
     { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
   ],
   google: [
-    { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
-    { value: 'gemini-helium', label: 'Gemini Helium' },
     { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
     { value: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+    { value: 'gemini-helium', label: 'Gemini Helium' },
+    { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
     { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
-    { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
   ],
   groq: [
     { value: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B' },
@@ -198,9 +197,9 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[
     { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B' },
   ],
   openrouter: [
-    { value: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5' },
-    { value: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol' },
-    { value: 'google/gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
+    { value: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5' },
+    { value: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra' },
+    { value: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon' },
     { value: 'x-ai/grok-4.7', label: 'Grok 4.7' },
     { value: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash' },
     { value: 'meta/muse-spark-1.3', label: 'Muse Spark 1.3' },
@@ -508,7 +507,7 @@ function clearChatHistory(providerId: string) {
 
 export default function Chat({ settings, serverUrl, instances }: Props): React.ReactElement {
   const [provider,  setProvider]  = useState<AiProviderId>(settings.activeProvider || 'anthropic');
-  const [model,     setModel]     = useState(settings.model || 'claude-sonnet-5-5');
+  const [model,     setModel]     = useState(settings.model || 'claude-opus-5-5');
   const [messages,  setMessages]  = useState<ChatMessage[]>(() => loadChatHistory(settings.activeProvider || 'anthropic'));
   const [input,     setInput]     = useState('');
   const [loading,   setLoading]   = useState(false);

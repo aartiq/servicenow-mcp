@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { callLlm, listProviderModels } from '../../src/direct/llm-client.js';
+import { callLlm, listProviderModels, resolveModel, DEFAULT_MODELS } from '../../src/direct/llm-client.js';
 
 describe('llm-client BYOK', () => {
   it('requires an API key for gemini', async () => {
@@ -22,6 +22,34 @@ describe('llm-client BYOK', () => {
     await expect(listProviderModels({ provider: 'anthropic' })).resolves.toEqual([]);
     await expect(listProviderModels({ provider: 'openai' })).resolves.toEqual([]);
     await expect(listProviderModels({ provider: 'gemini' })).resolves.toEqual([]);
+  });
+});
+
+describe('model defaults and retired ids', () => {
+  it('defaults to the current flagship of each provider', () => {
+    expect(resolveModel('anthropic')).toBe('claude-opus-5-5');
+    expect(resolveModel('openai')).toBe('gpt-6.3-astra');
+    expect(resolveModel('gemini')).toBe('gemini-4-carbon');
+  });
+
+  it('falls back to the default when a saved config names a retired model', () => {
+    for (const old of ['claude-sonnet-4-20250514', 'claude-opus-4-8', 'claude-haiku-4-5', 'claude-opus-5', 'claude-sonnet-5', 'claude-3-5-sonnet-latest']) {
+      expect(resolveModel('anthropic', old)).toBe(DEFAULT_MODELS.anthropic);
+    }
+    for (const old of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'gpt-5-mini', 'gpt-5.4', 'gpt-5.6-sol', 'o3']) {
+      expect(resolveModel('openai', old)).toBe(DEFAULT_MODELS.openai);
+    }
+    for (const old of ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-4-argon']) {
+      expect(resolveModel('gemini', old)).toBe(DEFAULT_MODELS.gemini);
+    }
+  });
+
+  it('keeps any current model the user picked', () => {
+    for (const m of ['claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']) expect(resolveModel('anthropic', m)).toBe(m);
+    for (const m of ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.1-terra']) expect(resolveModel('openai', m)).toBe(m);
+    for (const m of ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash']) expect(resolveModel('gemini', m)).toBe(m);
+    expect(resolveModel('ollama', 'gpt-oss:20b')).toBe('gpt-oss:20b');
+    expect(resolveModel('claude-cli', 'claude-sonnet-4-6')).toBe('claude-sonnet-4-6');
   });
 });
 

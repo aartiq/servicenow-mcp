@@ -192,11 +192,11 @@ describe('executeNowAssistSkillsToolCall', () => {
 
       await executeNowAssistSkillsToolCall(mockClient, 'create_now_assist_skill', {
         ...validArgs,
-        model: 'gpt-5.5',
+        model: 'gpt-6.3-astra',
       });
 
       const [, capData] = (mockClient.createRecord as ReturnType<typeof vi.fn>).mock.calls[0];
-      expect(JSON.parse(capData.metadata).model).toBe('gpt-5.5');
+      expect(JSON.parse(capData.metadata).model).toBe('gpt-6.3-astra');
     });
   });
 

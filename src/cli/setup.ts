@@ -25,6 +25,7 @@ import { addInstance, loadConfig } from './config-store.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
 import type { InstanceConfig, IntegrationMode } from './config-store.js';
+import { DEFAULT_MODELS } from '../direct/llm-client.js';
 import type { LlmProvider } from '../direct/llm-client.js';
 
 // ─── Brand colors (matches nowaitkit.com — teal/navy palette) ───────────────
@@ -1165,11 +1166,12 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           aiModel = await select<string>({
             message: brand('?') + ' Select model' + brand(':'),
             choices: anthropicModels.map(m => ({ name: brand(m), value: m })),
+            ...(anthropicModels.includes(DEFAULT_MODELS.anthropic) ? { default: DEFAULT_MODELS.anthropic } : {}),
           });
         } else {
           aiModel = await input({
             message: brand('?') + ' Model ' + dim('(API fetch failed — enter manually)') + brand(':'),
-            default: 'claude-sonnet-5-5',
+            default: DEFAULT_MODELS.anthropic,
           });
         }
         console.log(`  ${success('✓')} Anthropic configured with ${accent(aiModel)}`);
@@ -1184,11 +1186,12 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           aiModel = await select<string>({
             message: brand('?') + ' Select model' + brand(':'),
             choices: openaiModels.map(m => ({ name: brand(m), value: m })),
+            ...(openaiModels.includes(DEFAULT_MODELS.openai) ? { default: DEFAULT_MODELS.openai } : {}),
           });
         } else {
           aiModel = await input({
             message: brand('?') + ' Model ' + dim('(API fetch failed — enter manually)') + brand(':'),
-            default: 'gpt-6.2-sol',
+            default: DEFAULT_MODELS.openai,
           });
         }
         console.log(`  ${success('✓')} OpenAI configured with ${accent(aiModel)}`);
@@ -1198,8 +1201,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           mask: '•',
         });
         aiModel = await input({
-          message: brand('?') + ' Model ' + dim('(e.g. gemini-4-hydrogen, gemini-helium, gemini-4-carbon, gemini-3.8-flash)') + brand(':'),
-          default: 'gemini-4-hydrogen',
+          message: brand('?') + ' Model ' + dim('(e.g. gemini-4-carbon, gemini-4-neon, gemini-helium, gemini-3.8-flash)') + brand(':'),
+          default: DEFAULT_MODELS.gemini,
         });
         console.log(`  ${success('✓')} Google Gemini configured with ${accent(aiModel)}`);
       }

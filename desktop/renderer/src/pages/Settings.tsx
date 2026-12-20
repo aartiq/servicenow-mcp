@@ -161,25 +161,24 @@ const PROVIDERS: {
 
 const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; desc: string }[]> = {
   anthropic: [
-    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: 'Balanced, recommended' },
-    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: 'Most capable for agentic work' },
+    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: 'Most capable for agentic work, recommended' },
     { value: 'claude-fable-5-2', label: 'Claude Fable 5.2', desc: 'Hardest reasoning and long tasks' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: 'Balanced speed and intelligence' },
     { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', desc: 'Fastest, lowest cost' },
   ],
   openai: [
-    { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: 'Balanced, recommended' },
-    { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'Flagship, hardest reasoning and coding' },
+    { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'Flagship, recommended' },
+    { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: 'Everyday work, balanced' },
     { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', desc: 'Previous flagship' },
-    { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', desc: 'Everyday work at lower cost' },
+    { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', desc: 'Fast, lower cost' },
     { value: 'gpt-6-luna', label: 'GPT-6 Luna', desc: 'Fastest and cheapest' },
   ],
   google: [
-    { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', desc: 'Balanced, recommended' },
-    { value: 'gemini-helium', label: 'Gemini Helium', desc: 'Faster than Hydrogen, same price' },
-    { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Most capable (paid tier)' },
-    { value: 'gemini-4-neon', label: 'Gemini 4 Neon', desc: 'Newest Gemini 4 model' },
-    { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', desc: 'Fast and low cost' },
-    { value: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', desc: 'Lowest cost' },
+    { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Most capable, recommended' },
+    { value: 'gemini-4-neon', label: 'Gemini 4 Neon', desc: 'Frontier intelligence, faster' },
+    { value: 'gemini-helium', label: 'Gemini Helium', desc: 'Fast and efficient, replaces Hydrogen' },
+    { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', desc: 'Previous fast model' },
+    { value: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', desc: 'Low cost' },
   ],
   groq: [
     { value: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', desc: 'Reliable tool use, recommended' },
@@ -188,9 +187,9 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; d
     { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B', desc: 'Ultra-fast, lightweight' },
   ],
   openrouter: [
-    { value: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', desc: 'Recommended' },
-    { value: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: 'OpenAI balanced' },
-    { value: 'google/gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', desc: 'Google balanced' },
+    { value: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5', desc: 'Recommended' },
+    { value: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'OpenAI flagship' },
+    { value: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Google flagship' },
     { value: 'x-ai/grok-4.7', label: 'Grok 4.7', desc: 'xAI' },
     { value: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', desc: 'Low cost' },
     { value: 'meta/muse-spark-1.3', label: 'Muse Spark 1.3', desc: 'Meta' },

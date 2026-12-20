@@ -43,10 +43,10 @@ export interface LlmResponse {
 /** Optional streaming callback — invoked with each text delta as it arrives. */
 export type OnToken = (delta: string) => void;
 
-const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  anthropic: 'claude-sonnet-5-5',
-  openai: 'gpt-6.2-sol',
-  gemini: 'gemini-4-hydrogen',
+export const DEFAULT_MODELS: Record<LlmProvider, string> = {
+  anthropic: 'claude-opus-5-5',
+  openai: 'gpt-6.3-astra',
+  gemini: 'gemini-4-carbon',
   ollama: 'qwen3.8',
   lmstudio: 'auto',
   // CLI-subscription providers: empty means "let the CLI use its own default model".
@@ -71,10 +71,28 @@ const PROVIDER_URLS: Record<LlmProvider, string> = {
 const LOCAL_PROVIDERS: LlmProvider[] = ['ollama', 'lmstudio', 'claude-cli', 'codex-cli'];
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+/**
+ * Model ids the providers have retired or replaced (Claude 3 and 4, GPT-4o, GPT-4.1, GPT-5,
+ * o-series, Gemini 1.x to 3.5 Flash, Gemini 4 Argon). A config saved with one of them keeps
+ * working: it falls back to the provider's current default instead of failing at the API.
+ */
+const RETIRED_MODELS: Partial<Record<LlmProvider, RegExp>> = {
+  anthropic: /^claude-(?:(?:\d|instant)(?:[-.]|$)|(?:opus|sonnet|haiku)-[34](?:[-.]|$)|(?:opus|sonnet|fable)-5$)/,
+  openai: /^(?:gpt-(?:3\.5|4|5)(?:[-.o]|$)|o[134](?:-|$))/,
+  gemini: /^gemini-(?:1\.|2\.|3\.5-flash$|4-argon$)/,
+};
+
+/** The model to send: the configured one, or the provider default when unset or retired. */
+export function resolveModel(provider: LlmProvider, model?: string): string {
+  const fallback = DEFAULT_MODELS[provider];
+  if (!model) return fallback;
+  return RETIRED_MODELS[provider]?.test(model) ? fallback : model;
+}
+
 function resolveConfig(config: LlmConfig): { url: string; model: string; apiKey: string } {
   const provider = config.provider;
   const url = config.baseUrl || PROVIDER_URLS[provider];
-  const model = config.model || DEFAULT_MODELS[provider];
+  const model = resolveModel(provider, config.model);
   const apiKey = config.apiKey || process.env[`${provider.toUpperCase()}_API_KEY`] || '';
 
   if (!LOCAL_PROVIDERS.includes(provider) && !apiKey) {
