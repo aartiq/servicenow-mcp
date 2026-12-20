@@ -10,7 +10,7 @@ We run a focused-vendor model on purpose. One team is accountable for quality an
 
 ## Release cadence
 
-NowAIKit ships often, usually several releases a month. See [CHANGELOG.md](CHANGELOG.md) and the npm version history for the record. Frequent, dated releases are the clearest evidence the project is active and maintained.
+NowAIKit is actively maintained, with regular releases that keep it current with the latest ServiceNow releases and AI tools. See [CHANGELOG.md](CHANGELOG.md) and the npm version history for the record.
 
 ## Contributing
 
