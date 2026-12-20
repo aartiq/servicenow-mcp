@@ -48,7 +48,7 @@ git branch -qD "$tmp" 2>/dev/null || true
 git fetch -q snmcp main
 diff_files="$(git diff --name-only origin/main snmcp/main | grep -v '^README.md$' || true)"
 if [ -z "$diff_files" ]; then
-  echo "Synced. Parity OK (only README differs). Mirror title: $(git show snmcp/main:README.md | sed -n '10p')"
+  echo "Synced. Parity OK (only README differs). Mirror title: $(git show snmcp/main:README.md | grep -m1 '^# ')"
 else
   echo "WARNING: unexpected non-README differences remain:"; echo "$diff_files"
 fi
