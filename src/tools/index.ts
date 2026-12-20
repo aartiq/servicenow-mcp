@@ -7,6 +7,7 @@
  *   catalog_builder, system_administrator, platform_developer, itom_engineer,
  *   agile_manager, ai_developer, portal_developer, integration_engineer
  */
+import { withDescriptions } from './descriptions.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
@@ -327,7 +328,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
 
 // ─── All Tool Definitions ─────────────────────────────────────────────────────
 
-const ALL_TOOLS = [
+const ALL_TOOLS = withDescriptions([
   ...getCoreToolDefinitions(),
   ...getGovernanceToolDefinitions(),
   ...getIncidentToolDefinitions(),
@@ -398,7 +399,7 @@ const ALL_TOOLS = [
   ...getVisualizationToolDefinitions(),
   ...getJobToolDefinitions(),
   ...getCspToolDefinitions(),
-];
+]);
 
 // ─── Dynamic tool discovery (search_tools) ──────────────────────────────────────
 
