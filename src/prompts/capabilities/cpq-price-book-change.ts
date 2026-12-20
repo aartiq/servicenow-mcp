@@ -28,7 +28,7 @@ const capability: CapabilityDefinition = {
       '',
       '## 2. Preview',
       '',
-      `3. Call \`cpq_preview_price_change\` for ${list} with the adjustment (${change} means percent for "%", amount for a signed number, set for "="). Narrow with product_offering or line_query if the user asked for part of the list.`,
+      `3. Call \`cpq_preview_price_change\` for ${list} with the adjustment (${change} means percent for "%", amount for a signed number, set for "="). Narrow with product_offering or line_query if the user asked for part of the list. Prices are shown and changed in the price list\'s own currency (the preview gives it); any price in another currency, or with no currency, is left alone and listed with a note.`,
       '4. Show the user: how many lines change, a sample of old and new prices, and every knock-on table with its record count.',
       '5. For each knock-on table with records, ask whether it should change with the same rule, and which price field. Use `query_records` on that table if you need to see what the field holds. Do not decide this for the user.',
       '6. Preview again with the agreed dependents so the user sees the full list of records and values.',

@@ -55,14 +55,31 @@ function checkField(f: unknown, what: string): string {
   return s;
 }
 
-/** Parse a stored price. Currency fields may come back as "USD;12.50". */
-export function parsePrice(raw: unknown): { amount: number | null; prefix: string } {
-  const s = val(raw).trim();
-  if (!s) return { amount: null, prefix: '' };
+/**
+ * Parse a stored price. ServiceNow currency fields keep the amount in the record's own currency in
+ * `currency_display_value` ("GBP;2400.00") while `value` holds it converted to the instance base
+ * currency. Always read the record's own currency: a GBP list must never be priced in USD.
+ * Strings in "GBP;12.50" form carry their code. A bare number has no currency of its own.
+ */
+export function parsePrice(raw: unknown): { amount: number | null; currency: string | null; prefix: string } {
+  let s: string;
+  if (raw && typeof raw === 'object') {
+    const o = raw as Rec;
+    s = String(o.currency_display_value ?? '').trim() || String(o.value ?? '').trim();
+  } else {
+    s = String(raw ?? '').trim();
+  }
+  if (!s) return { amount: null, currency: null, prefix: '' };
   const i = s.lastIndexOf(';');
-  const prefix = i >= 0 ? s.slice(0, i + 1) : '';
+  const code = i >= 0 ? s.slice(0, i).trim().toUpperCase() : '';
   const n = Number(s.slice(i + 1).replace(/,/g, ''));
-  return { amount: Number.isFinite(n) ? n : null, prefix };
+  const currency = /^[A-Z]{3}$/.test(code) ? code : null;
+  return { amount: Number.isFinite(n) ? n : null, currency, prefix: currency ? `${currency};` : '' };
+}
+
+/** The value to write back to a currency field: code and amount, so it lands in that currency. */
+export function priceValue(currency: string, amount: number): string {
+  return `${currency};${amount.toFixed(2)}`;
 }
 
 export function applyAdjustment(old: number, adj: Adjustment): number {
@@ -102,7 +119,11 @@ export async function discoverPricingModel(client: ServiceNowClient, o: Rec = {}
     : fieldRows.find((f) => f.type === 'reference' && f.reference === priceListTable)?.element;
   const priceField = o.price_field ? checkField(o.price_field, 'price_field')
     : (priceFields.find((f) => /base list price/i.test(f.label)) || priceFields.find((f) => /list price|price/i.test(f.label)) || priceFields[0])?.element;
-  const offeringField = fieldRows.find((f) => f.type === 'reference' && /product offering/i.test(f.label))?.element ?? null;
+  // The line's own offering ("Product offering"), not the bundle it belongs to ("Top product offering").
+  const refFields = fieldRows.filter((f) => f.type === 'reference');
+  const offeringField = (refFields.find((f) => f.element === 'product_offering')
+    ?? refFields.find((f) => /^product offering$/i.test(f.label))
+    ?? refFields.find((f) => /product offering/i.test(f.label) && !/top/i.test(f.label)))?.element ?? null;
   if (!lineToList || !priceField) return null;
 
   const refs = await client.queryRecords({ table: 'sys_dictionary', query: `internal_type=reference^reference=${lineTable}^elementISNOTEMPTY`, fields: 'name,element,column_label', limit: 100 });
@@ -142,12 +163,29 @@ function parseDependents(d: unknown): DependentSpec[] {
   }));
 }
 
+/** Count matching records server side (a list query would stop at its limit). */
+async function countRecords(client: ServiceNowClient, table: string, query: string): Promise<number> {
+  try {
+    const r = await client.runStats(table, { query });
+    const n = Number(r?.[0]?.stats?.count);
+    if (Number.isFinite(n)) return n;
+  } catch { /* fall back to a list query below */ }
+  const r = await client.queryRecords({ table, query, fields: 'sys_id', limit: 1000 });
+  return r.records?.length || 0;
+}
+
+interface PriceChange {
+  table: string; sys_id: string; field: string; old: number | null; new: number | null;
+  currency: string | null; prefix: string; note?: string; number?: string; product_offering?: string; line?: string;
+}
+
 /** Build the full change plan: every line and every named dependent record, old and new values. */
 export async function buildPricePlan(client: ServiceNowClient, model: PricingModel, args: Rec) {
   const adj = parseAdjustment(args.adjustment);
   const deps = parseDependents(args.dependents);
   const list = await resolvePriceList(client, model, args.price_list);
   const listId = val(list.sys_id);
+  const listCurrency = (val(list.currency) || '').trim().toUpperCase() || null;
   const maxLines = Math.min(Math.max(Number(args.max_lines) || 200, 1), 500);
   let q = `${model.line_to_list_field}=${listId}`;
   if (args.product_offering) {
@@ -160,49 +198,63 @@ export async function buildPricePlan(client: ServiceNowClient, model: PricingMod
   const lineRecs = lines.records || [];
   if (lineRecs.length > maxLines) throw new ServiceNowError(`More than ${maxLines} price list lines match. Narrow with product_offering or line_query, or raise max_lines (up to 500).`, 'INVALID_REQUEST');
 
-  const lineChanges = lineRecs.map((l) => {
-    const { amount, prefix } = parsePrice(val(l[model.line_price_field]));
-    const next = amount === null ? null : applyAdjustment(amount, adj);
-    return { table: model.line_table, sys_id: val(l.sys_id), number: disp(l.number), product_offering: model.line_offering_field ? disp(l[model.line_offering_field]) : '', field: model.line_price_field, old: amount, new: next, prefix };
+  // A price is only changed when its currency is known and matches the list's: never guess.
+  const priced = (raw: unknown): { amount: number | null; currency: string | null; prefix: string; note?: string } => {
+    const p = parsePrice(raw);
+    if (p.amount === null) return p;
+    if (!p.currency) return { ...p, amount: null, note: 'currency could not be determined, so this price is left alone' };
+    if (listCurrency && p.currency !== listCurrency) return { ...p, amount: null, note: `price is in ${p.currency} but the list is in ${listCurrency}, so it is left alone` };
+    return p;
+  };
+
+  const lineChanges: PriceChange[] = lineRecs.map((l) => {
+    const p = priced(l[model.line_price_field]);
+    const next = p.amount === null ? null : applyAdjustment(p.amount, adj);
+    return { table: model.line_table, sys_id: val(l.sys_id), number: disp(l.number), product_offering: model.line_offering_field ? disp(l[model.line_offering_field]) : '', field: model.line_price_field, old: p.amount, new: next, currency: p.currency, prefix: p.prefix, ...(p.note ? { note: p.note } : {}) };
   });
   const lineIds = lineChanges.map((c) => c.sys_id);
   const newByLine = new Map(lineChanges.map((c) => [c.sys_id, c]));
+  const planned = new Set(lineChanges.map((c) => `${c.table}|${c.sys_id}|${c.field}`));
 
-  // Every known knock-on reference, with how many records point at the changed lines.
+  // Every known knock-on reference, with how many records point at the changed lines (counted server side).
   const knockOn: Array<{ table: string; reference_field: string; label?: string; records: number }> = [];
   if (lineIds.length) {
     for (const d of model.dependents.slice(0, 25)) {
       try {
-        const r = await client.queryRecords({ table: d.table, query: `${d.reference_field}IN${lineIds.join(',')}`, fields: 'sys_id', limit: 1 });
-        knockOn.push({ ...d, records: r.count ?? (r.records?.length || 0) });
+        knockOn.push({ ...d, records: await countRecords(client, d.table, `${d.reference_field}IN${lineIds.join(',')}`) });
       } catch { knockOn.push({ ...d, records: -1 }); }
     }
   }
 
-  const dependentChanges: Array<{ table: string; sys_id: string; field: string; line: string; old: number | null; new: number | null; prefix: string }> = [];
+  const dependentChanges: PriceChange[] = [];
+  let alreadyInLines = 0;
   for (const d of deps) {
     if (!lineIds.length) break;
-    const r = await client.queryRecords({ table: d.table, query: `${d.reference_field}IN${lineIds.join(',')}`, fields: `sys_id,${d.reference_field},${d.price_field}`, limit: 1000 });
+    const r = await client.queryRecords({ table: d.table, query: `${d.reference_field}IN${lineIds.join(',')}`, fields: `sys_id,${d.reference_field},${d.price_field}`, limit: 1000, displayValue: 'all' });
     for (const rec of r.records || []) {
+      const key = `${d.table}|${val(rec.sys_id)}|${d.price_field}`;
+      // An add-on line on the same list is already in line_changes: change each record exactly once.
+      if (planned.has(key)) { alreadyInLines++; continue; }
+      planned.add(key);
       const parent = newByLine.get(val(rec[d.reference_field]));
-      const { amount, prefix } = parsePrice(rec[d.price_field]);
+      const p = priced(rec[d.price_field]);
       let next: number | null = null;
-      if (amount !== null && parent && parent.old !== null && parent.new !== null) {
+      if (p.amount !== null && parent && parent.old !== null && parent.new !== null) {
         // Same rule as the parent line. For "set", keep the dependent's ratio to its line price.
-        next = adj.type === 'set' ? (parent.old === 0 ? parent.new : Math.round(amount * (parent.new / parent.old) * 100) / 100) : applyAdjustment(amount, adj);
+        next = adj.type === 'set' ? (parent.old === 0 ? parent.new : Math.round(p.amount * (parent.new / parent.old) * 100) / 100) : applyAdjustment(p.amount, adj);
       }
-      dependentChanges.push({ table: d.table, sys_id: val(rec.sys_id), field: d.price_field, line: val(rec[d.reference_field]), old: amount, new: next, prefix });
+      dependentChanges.push({ table: d.table, sys_id: val(rec.sys_id), field: d.price_field, line: val(rec[d.reference_field]), old: p.amount, new: next, currency: p.currency, prefix: p.prefix, ...(p.note ? { note: p.note } : {}) });
     }
   }
 
   const skipped = [...lineChanges, ...dependentChanges].filter((c) => c.old === null).length;
   return {
-    price_list: { sys_id: listId, name: disp(list.name) },
+    price_list: { sys_id: listId, name: disp(list.name), currency: listCurrency },
     adjustment: adj,
     line_changes: lineChanges,
     dependent_changes: dependentChanges,
     knock_on_references: knockOn,
-    totals: { lines: lineChanges.length, dependent_records: dependentChanges.length, skipped_no_price: skipped },
+    totals: { lines: lineChanges.length, dependent_records: dependentChanges.length, already_in_line_changes: alreadyInLines, skipped_no_price: skipped },
   };
 }
 
@@ -292,7 +344,8 @@ export async function executeCpqToolCall(client: ServiceNowClient, name: string,
       const list = await resolvePriceList(client, model, args.price_list);
       const limit = Math.min(Math.max(Number(args.limit) || 100, 1), 500);
       const lines = await client.queryRecords({ table: model.line_table, query: `${model.line_to_list_field}=${val(list.sys_id)}`, limit, displayValue: 'all' });
-      const flat = (r: Rec) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, disp(v)]));
+      // Currency fields show the record's own currency (GBP;2400.00), not the instance base conversion.
+      const flat = (r: Rec) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' && v.currency_display_value ? String(v.currency_display_value) : disp(v)]));
       return { price_list: flat(list), line_table: model.line_table, price_field: model.line_price_field, line_count: lines.count, lines: (lines.records || []).map(flat) };
     }
 
@@ -304,12 +357,13 @@ export async function executeCpqToolCall(client: ServiceNowClient, name: string,
     case 'cpq_apply_price_change': {
       if (args.confirm !== true) throw new ServiceNowError('Set confirm=true after reviewing cpq_preview_price_change for the same arguments', 'INVALID_REQUEST');
       const plan = await buildPricePlan(client, model, args);
-      const changes = [...plan.line_changes, ...plan.dependent_changes].filter((c) => c.old !== null && c.new !== null && c.old !== c.new);
+      if (!plan.price_list.currency) throw new ServiceNowError('The price list has no currency set, so the change cannot be applied safely. Set the currency on the price list first.', 'INVALID_REQUEST');
+      const changes = [...plan.line_changes, ...plan.dependent_changes].filter((c) => c.old !== null && c.new !== null && c.currency && c.old !== c.new);
       const applied: Rec[] = [];
       for (const c of changes) {
         try {
-          await client.updateRecord(c.table, c.sys_id, { [c.field]: `${c.prefix}${c.new}` });
-          applied.push({ table: c.table, sys_id: c.sys_id, field: c.field, old: `${c.prefix}${c.old}`, new: `${c.prefix}${c.new}` });
+          await client.updateRecord(c.table, c.sys_id, { [c.field]: priceValue(c.currency as string, c.new as number) });
+          applied.push({ table: c.table, sys_id: c.sys_id, field: c.field, old: priceValue(c.currency as string, c.old as number), new: priceValue(c.currency as string, c.new as number) });
         } catch (err) {
           return {
             status: 'partial',

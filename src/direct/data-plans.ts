@@ -295,11 +295,17 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'due_soon', tool: 'fsm_work_due_soon', args: (c) => ({ hours: Number(c.args.hours) || 24, assignment_group: c.args.group || undefined, limit: 40 }), limit: 12000 },
     { key: 'open_tasks_by_state', stats: { table: 'wm_task', query: 'stateNOT IN3,4,7', groupBy: 'state' }, limit: 2000 },
     { key: 'open_tasks_by_dispatch_group', stats: { table: 'wm_task', query: 'stateNOT IN3,4,7', groupBy: 'dispatch_group' }, limit: 3000 },
-    { key: 'technician_availability', tool: 'fsm_technician_availability', args: (c) => (c.args.group ? { group: c.args.group, hours: Number(c.args.hours) || 24 } : null), limit: 8000, why: 'a group was given' },
+    { key: 'technician_availability', tool: 'fsm_technician_availability', args: (c) => ({ group: c.args.group || undefined, hours: Number(c.args.hours) || 24 }), limit: 8000 },
+    { key: 'parts_shortfall', tool: 'fsm_parts_availability', args: () => ({}), limit: 8000 },
   ],
   'cpq-price-book-change': [
     { key: 'pricing_model', tool: 'cpq_pricing_model', limit: 6000 },
-    { key: 'price_list', tool: 'cpq_get_price_list', args: (c) => (c.args.price_list ? { price_list: c.args.price_list, limit: 50 } : null), limit: 10000, why: 'a price list was given' },
+    { key: 'price_list', tool: 'cpq_get_price_list', args: (c) => (c.args.price_list ? { price_list: c.args.price_list, limit: 50 } : null), limit: 10000, why: 'needs --arg price_list=<name>' },
+    { key: 'price_change_preview', tool: 'cpq_preview_price_change', args: (c) => (c.args.price_list ? {
+      price_list: c.args.price_list,
+      adjustment: parseChangeArg(c.args.change, c.args.adjustment_value),
+      product_offering: c.args.product_offering || undefined,
+    } : null), limit: 12000, why: 'needs --arg price_list=<name> (and change, e.g. +5% or -2 or set 99; without it the preview shows current prices)' },
   ],
   'integration-auth-audit': [
     step.authPosture,
@@ -536,4 +542,17 @@ function listUrlFor(client: ServiceNowClient, table: string, query: string): str
 /** Keys a capability's plan produces, for the prompt and for tests. */
 export function planKeys(capability: string): string[] {
   return (DATA_PLANS[capability] ?? []).map((s) => s.key);
+}
+
+/** Read a price change like "+5%", "-2.5", "set 99" or "5" (percent). Unknown text previews with no change. */
+export function parseChangeArg(change: unknown, fallback?: unknown): { type: 'percent' | 'amount' | 'set'; value: number } {
+  const s = String(change ?? '').trim().toLowerCase();
+  const set = /^(?:set|to|=)\s*([0-9.]+)$/.exec(s);
+  if (set) return { type: 'set', value: Number(set[1]) };
+  const pct = /^([+-]?[0-9.]+)\s*(?:%|percent)$/.exec(s);
+  if (pct) return { type: 'percent', value: Number(pct[1]) };
+  const amt = /^([+-][0-9.]+)$/.exec(s);
+  if (amt) return { type: 'amount', value: Number(amt[1]) };
+  const n = Number(s || fallback);
+  return { type: 'percent', value: Number.isFinite(n) ? n : 0 };
 }

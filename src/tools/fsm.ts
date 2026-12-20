@@ -86,12 +86,18 @@ async function resolveRef(client: ServiceNowClient, table: string, value: unknow
   return val(r.records[0].sys_id);
 }
 
-function slimTask(t: Rec) {
+/** The task's own sla_due field is a legacy duration that usually reads "UNKNOWN": only keep a real date. */
+function slaDueOf(t: Rec): string {
+  const d = disp(t.sla_due).trim();
+  return d && !/^unknown$/i.test(d) ? d : '';
+}
+
+function slimTask(t: Rec, slaDue?: string) {
   return {
     sys_id: val(t.sys_id), number: disp(t.number), short_description: disp(t.short_description),
     state: disp(t.state), priority: disp(t.priority), assigned_to: disp(t.assigned_to), assigned_crew: disp(t.assigned_crew),
     dispatch_group: disp(t.dispatch_group), location: disp(t.location), asset: disp(t.asset), work_order: disp(t.work_order),
-    window_start: disp(t.window_start), window_end: disp(t.window_end), sla_due: disp(t.sla_due),
+    window_start: disp(t.window_start), window_end: disp(t.window_end), sla_due: slaDue || slaDueOf(t),
   };
 }
 
@@ -144,7 +150,7 @@ export function getFsmToolDefinitions() {
     },
     {
       name: 'fsm_technician_availability',
-      description: 'Field service: who can take work. Members of a dispatch or assignment group (or of a crew) with their open assigned task count and the tasks scheduled for them in the next N hours. Pair with get_on_call_now for on-call cover. Read-only.',
+      description: 'Field service: who can take work. Members of a dispatch or assignment group (or of a crew) with their open assigned task count and the tasks scheduled for them in the next N hours. Leave group and crew out to cover every group that holds open field work. Pair with get_on_call_now for on-call cover. Read-only.',
       annotations: ro,
       inputSchema: {
         type: 'object',
@@ -158,15 +164,15 @@ export function getFsmToolDefinitions() {
     },
     {
       name: 'fsm_parts_availability',
-      description: 'Field service: stock for a part (model). In-stock quantity by stockroom, and open part requirements on service tasks that still need it. Read-only.',
+      description: 'Field service: stock for a part (model). In-stock quantity by stockroom, and open part requirements on service tasks that still need it. Leave model out to check every part with open demand, worst shortfall first. Read-only.',
       annotations: ro,
       inputSchema: {
         type: 'object',
         properties: {
-          model: { type: 'string', description: 'Model name or sys_id (cmdb_model)' },
+          model: { type: 'string', description: 'Model name or sys_id (cmdb_model). Leave out to check every part with open demand.' },
           stockroom: { type: 'string', description: 'Limit to one stockroom (name or sys_id)' },
         },
-        required: ['model'],
+        required: [],
       },
     },
     {
@@ -241,23 +247,29 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
       const slaBase = `task.sys_class_name=wm_task^active=true^task.${OPEN_TASK}${groupQ}`;
       const dueSla = await client.queryRecords({
         table: 'task_sla', query: `${slaBase}^has_breached=false^planned_end_timeRELATIVELT@hour@ahead@${hours}^ORDERBYplanned_end_time`,
-        fields: 'task,sla,planned_end_time,percentage,stage', limit, displayValue: 'all',
+        fields: 'task,sla,planned_end_time,percentage,stage,task.assigned_to,task.assignment_group', limit, displayValue: 'all',
       });
       const breached = args.include_breached === false ? null : await client.queryRecords({
         table: 'task_sla', query: `${slaBase}^has_breached=true^ORDERBYplanned_end_time`,
-        fields: 'task,sla,planned_end_time,percentage,stage', limit, displayValue: 'all',
+        fields: 'task,sla,planned_end_time,percentage,stage,task.assigned_to,task.assignment_group', limit, displayValue: 'all',
       });
       const winGroup = args.assignment_group ? groupQ.replace(/task\.ref_sm_task\./g, '').replace(/task\./g, '') : '';
       const windowDue = await client.queryRecords({
         table: 'wm_task', query: `${OPEN_TASK}^window_endISNOTEMPTY^window_endRELATIVELT@hour@ahead@${hours}${winGroup}^ORDERBYwindow_end`,
         fields: TASK_FIELDS, limit, displayValue: 'all',
       });
-      const slaRow = (r: Rec) => ({ task: disp(r.task), task_sys_id: val(r.task), sla: disp(r.sla), breaches_at: disp(r.planned_end_time), elapsed_percent: disp(r.percentage), stage: disp(r.stage) });
+      const slaRow = (r: Rec) => ({ task: disp(r.task), task_sys_id: val(r.task), assigned_to: disp(r['task.assigned_to']), assignment_group: disp(r['task.assignment_group']), sla: disp(r.sla), breaches_at: disp(r.planned_end_time), elapsed_percent: disp(r.percentage), stage: disp(r.stage) });
+      // The SLA due date for each task: the earliest planned end of its active SLAs.
+      const dueByTask = new Map<string, string>();
+      for (const r of [...(breached?.records || []), ...(dueSla.records || [])]) {
+        const id = val(r.task); const at = disp(r.planned_end_time);
+        if (id && at && (!dueByTask.has(id) || at < (dueByTask.get(id) as string))) dueByTask.set(id, at);
+      }
       return {
         look_ahead_hours: hours,
         sla_due_soon: (dueSla.records || []).map(slaRow),
         sla_breached: breached ? (breached.records || []).map(slaRow) : undefined,
-        window_ending_soon: (windowDue.records || []).map(slaTask => slimTask(slaTask)),
+        window_ending_soon: (windowDue.records || []).map((t) => slimTask(t, dueByTask.get(val(t.sys_id)))),
         note: 'Times are shown in the instance user timezone. Use get_record on wm_task for full detail.',
       };
     }
@@ -280,7 +292,7 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
       return {
         filter: { location: locId || undefined, asset: assetId || undefined },
         open_work_orders: (openOrders.records || []).map((o) => ({ sys_id: val(o.sys_id), number: disp(o.number), short_description: disp(o.short_description), state: disp(o.state), priority: disp(o.priority), requested_due_by: disp(o.requested_due_by) })),
-        open_tasks: (openTasks.records || []).map(slimTask),
+        open_tasks: (openTasks.records || []).map((t) => slimTask(t)),
         closed_last_days: days,
         recently_closed_tasks: (recent.records || []).map((t) => ({ ...slimTask(t), closed_at: disp(t.closed_at), close_notes: disp(t.close_notes) })),
       };
@@ -304,7 +316,7 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
         : { records: [] as Rec[] };
       return {
         asset: Object.fromEntries(Object.entries(asset as Rec).map(([k, v]) => [k, disp(v)])),
-        open_tasks: (openTasks.records || []).map(slimTask),
+        open_tasks: (openTasks.records || []).map((t) => slimTask(t)),
         past_tasks: (pastTasks.records || []).map((t) => ({ ...slimTask(t), closed_at: disp(t.closed_at), close_notes: disp(t.close_notes) })),
         part_requirements: (partReqs.records || []).map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, disp(v)]))),
         recent_incidents_on_ci: (incidents.records || []).map((i) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, disp(v)]))),
@@ -312,11 +324,20 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
     }
 
     case 'fsm_technician_availability': {
-      if (!args.group && !args.crew) throw new ServiceNowError('Give a group or a crew', 'INVALID_REQUEST');
       const hours = hoursOf(args.hours, 24);
-      let members: Array<{ sys_id: string; name: string }> = [];
+      let members: Array<{ sys_id: string; name: string; group?: string }> = [];
       let source: Rec = {};
-      if (args.crew) {
+      if (!args.group && !args.crew) {
+        // No group or crew given: cover the groups that hold open field work (dispatch or assignment group).
+        const work = await client.queryRecords({ table: 'wm_task', query: OPEN_TASK, fields: 'dispatch_group,assignment_group', limit: 500, displayValue: 'all' });
+        const groups = new Map<string, string>();
+        for (const t of work.records || []) for (const g of [t.dispatch_group, t.assignment_group]) if (val(g) && groups.size < 5) groups.set(val(g), disp(g));
+        if (!groups.size) return { groups: [], members: [], note: 'No open field service work has a dispatch or assignment group, so there is no one to check. Pass a group or a crew.' };
+        const r = await client.queryRecords({ table: 'sys_user_grmember', query: `groupIN${[...groups.keys()].join(',')}^user.active=true`, fields: 'user,group', limit: 500, displayValue: 'all' });
+        const seen = new Set<string>();
+        for (const m of r.records || []) { const id = val(m.user); if (id && !seen.has(id)) { seen.add(id); members.push({ sys_id: id, name: disp(m.user), group: disp(m.group) }); } }
+        source = { groups: [...groups.values()], scope: 'groups with open field work' };
+      } else if (args.crew) {
         const crewId = await resolveRef(client, 'wm_crew', args.crew, ['name'], 'crew');
         const r = await client.queryRecords({ table: 'wm_crew_member', query: `crew=${crewId}^active=true`, fields: 'member,role', limit: 200, displayValue: 'all' });
         members = (r.records || []).filter((m) => val(m.member)).map((m) => ({ sys_id: val(m.member), name: disp(m.member) }));
@@ -346,6 +367,20 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
     }
 
     case 'fsm_parts_availability': {
+      if (!args.model) {
+        // No model given: check every part with open demand on open field work, worst shortfall first.
+        if (!(await tableExists(client, 'sm_part_requirement'))) return { parts: [], note: 'Part requirements (sm_part_requirement) are not installed, so there is no open demand to check.' };
+        const open = await client.queryRecords({ table: 'sm_part_requirement', query: 'delivered=false^service_order_task.stateNOT IN3,4,7^modelISNOTEMPTY', fields: 'model', limit: 500, displayValue: 'all' });
+        const models = new Map<string, string>();
+        for (const r of open.records || []) if (val(r.model) && models.size < 15) models.set(val(r.model), disp(r.model));
+        const parts: Rec[] = [];
+        for (const [id, label] of models) {
+          const one = await executeFsmToolCall(client, 'fsm_parts_availability', { model: id, stockroom: args.stockroom });
+          parts.push({ model_name: label, ...one });
+        }
+        parts.sort((a, b) => (b.shortfall || 0) - (a.shortfall || 0));
+        return { parts, short: parts.filter((p) => (p.shortfall || 0) > 0).map((p) => ({ model: p.model_name, shortfall: p.shortfall, in_stock: p.in_stock_total, unreserved_demand: p.unreserved_demand })) };
+      }
       const modelId = await resolveRef(client, 'cmdb_model', args.model, ['name', 'display_name'], 'model');
       let stockQ = `model=${modelId}^install_status=6^substatus=available`;
       if (args.stockroom) stockQ += `^stockroom=${await resolveRef(client, 'alm_stockroom', args.stockroom, ['name'], 'stockroom')}`;

@@ -87,6 +87,48 @@ describe('field service tools', () => {
     expect(slaQuery).toContain(`task.assignment_group=${G1}`);
   });
 
+  it('fills the SLA due date from task SLAs and says who has each task', async () => {
+    const { client } = fake({
+      rows: (p) => {
+        if (p.table === 'task_sla' && /has_breached=false/.test(p.query || '')) return [{ task: { value: T1, display_value: 'WOT001' }, 'task.assigned_to': { value: U1, display_value: 'Beth Anglin' }, 'task.assignment_group': { value: G1, display_value: 'Field East' }, planned_end_time: '2026-12-21 09:00:00' }];
+        if (p.table === 'task_sla') return [{ task: { value: T1, display_value: 'WOT001' }, planned_end_time: '2026-12-20 09:00:00' }];
+        if (p.table === 'wm_task') return [{ sys_id: T1, number: 'WOT001', sla_due: 'UNKNOWN' }, { sys_id: A1, number: 'WOT009', sla_due: 'UNKNOWN' }];
+        return [];
+      },
+    });
+    const r = await executeFsmToolCall(client, 'fsm_work_due_soon', {});
+    expect(r.sla_due_soon[0]).toMatchObject({ assigned_to: 'Beth Anglin', assignment_group: 'Field East' });
+    expect(r.window_ending_soon[0].sla_due).toBe('2026-12-20 09:00:00');
+    expect(r.window_ending_soon[1].sla_due).toBe('');
+  });
+
+  it('covers every group with open work when no group or crew is given', async () => {
+    const { client } = fake({
+      rows: (p) => {
+        if (p.table === 'wm_task' && (p.fields || '').startsWith('dispatch_group')) return [{ dispatch_group: { value: G1, display_value: 'Field East' }, assignment_group: { value: G1, display_value: 'Field East' } }];
+        if (p.table === 'sys_user_grmember') return [{ user: { value: U1, display_value: 'Tech One' }, group: { value: G1, display_value: 'Field East' } }];
+        return [];
+      },
+    });
+    const r = await executeFsmToolCall(client, 'fsm_technician_availability', {});
+    expect(r.groups).toEqual(['Field East']);
+    expect(r.members[0]).toMatchObject({ name: 'Tech One', group: 'Field East' });
+  });
+
+  it('checks every part with open demand when no model is given', async () => {
+    const { client } = fake({
+      rows: (p) => {
+        if (p.table === 'sm_part_requirement' && (p.fields || '') === 'model') return [{ model: { value: M1, display_value: 'Battery module' } }];
+        if (p.table === 'cmdb_model') return [{ sys_id: M1 }];
+        if (p.table === 'alm_asset') return [{ stockroom: { value: 'r1', display_value: 'Main' }, quantity: '2' }];
+        if (p.table === 'sm_part_requirement') return [{ number: 'PR1', required_quantity: '8', reserved_quantity: '0' }];
+        return [];
+      },
+    });
+    const r = await executeFsmToolCall(client, 'fsm_parts_availability', {});
+    expect(r.short).toEqual([{ model: 'Battery module', shortfall: 6, in_stock: 2, unreserved_demand: 8 }]);
+  });
+
   it('refuses a group name that tries to inject a query condition', async () => {
     const { client } = fake();
     await expect(executeFsmToolCall(client, 'fsm_work_due_soon', { assignment_group: 'x^active=false' })).rejects.toThrow(/\^/);

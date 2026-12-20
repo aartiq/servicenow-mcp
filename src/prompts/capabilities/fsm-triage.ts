@@ -24,12 +24,12 @@ const capability: CapabilityDefinition = {
         `\`fsm_work_due_soon\` with hours=${hours}${group ? ` and assignment_group="${group}"` : ''} for tasks close to SLA breach, already breached, or past their appointment window.`,
         group
           ? `\`fsm_technician_availability\` with group="${group}" for each technician's open task count and scheduled work.`
-          : '`fsm_technician_availability` for the dispatch group that owns most of the at-risk tasks.',
+          : '`fsm_technician_availability` with no group: it covers every group that holds open field work.',
         '`get_on_call_now` for that group, so out-of-hours work goes to the person on call.',
         'For each at-risk task with an asset: `fsm_asset_visit_history` (what the technician walks into) and `fsm_parts_availability` for parts on open part requirements.',
         'If a technician reports a task not showing on the device: `fsm_mobile_sync_diagnostics` with the task sys_id and the user.',
       ],
-      directSections: ['due_soon', 'open_tasks_by_state', 'open_tasks_by_dispatch_group', 'technician_availability'],
+      directSections: ['due_soon', 'open_tasks_by_state', 'open_tasks_by_dispatch_group', 'technician_availability', 'parts_shortfall'],
       analyse: [
         'Rank at-risk tasks by time to breach, then priority. A breached task with no assignee is the top item.',
         'Match each at-risk task to a technician with capacity: fewest open tasks, already scheduled near the same location, on shift or on call. Say when the data cannot show skills or territory, and do not assume them.',
