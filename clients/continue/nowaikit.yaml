@@ -2,7 +2,7 @@
 # Copy this file into .continue/mcpServers/ in your workspace, or publish it as an MCP block on hub.continue.dev.
 # Connect an instance first with `npx nowaikit setup`; no credentials go in this file.
 name: NowAIKit
-version: 5.2.0
+version: 5.3.0
 schema: v1
 mcpServers:
   - name: NowAIKit
@@ -10,6 +10,6 @@ mcpServers:
     command: npx
     args:
       - "-y"
-      - "nowaikit@5.2.0"
+      - "nowaikit@5.3.0"
     env:
       MCP_TOOL_DISCOVERY: lean

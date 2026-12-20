@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [5.3.0] - 2026-12-XX
+## [5.3.0] - 2026-12-20
 
 NowAIKit 5.3 brings field service and CPQ price book tools, a records workspace in the chat, Craft
 Sharing Protocol support, MCP events and opt-in write confirmation. It also ships as a plugin for Claude
