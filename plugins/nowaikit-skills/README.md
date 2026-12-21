@@ -4,7 +4,7 @@ ServiceNow skills from the NowAIKit team, packaged on their own so you can add t
 
 ## What's inside
 
-42 skills that cover most of the ServiceNow platform. They're the same skills NowAIKit serves over MCP (Apex), packaged so Claude can load them directly.
+42 skills that cover the ServiceNow platform end to end: assessing an instance, reviewing what's been built, building new work properly, running operations and writing it all up. They're the same skills NowAIKit serves over MCP (Apex), packaged so Claude can load them directly. The groups below list them all.
 
 **Scan and audit (12):** AI Governance Audit, Automation Conflict Scan, CMDB Health Scan, CSDM and Data Foundations Assessment, Instance Health Scan, Instance Scan Report, Integration Authentication Audit, KEV Compliance Report, MCP and A2A Exposure Review, Security Audit, Technical Debt Analysis, Upgrade Readiness Check.
 

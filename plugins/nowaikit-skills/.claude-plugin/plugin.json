@@ -2,7 +2,7 @@
   "name": "nowaikit-skills",
   "displayName": "NowAIKit Skills",
   "version": "5.3.0",
-  "description": "42 NowAIKit skills for ServiceNow: instance, security, CMDB, CSDM, upgrade and AI governance scans; code, ACL, script and flow reviews; guided builds for business rules, flows, catalog items, portals, UI Builder, REST APIs and ATF; incident triage, change risk, safe deployment, zero-day and KEV response, field service and CPQ; and documentation. They use the NowAIKit MCP server for live instance data.",
+  "description": "42 ServiceNow skills from NowAIKit that work across the whole platform. Assess any instance for health, security, upgrades, CMDB and AI governance, review code and configuration, build apps and automation the right way, run day-to-day operations and deployments, and write the documentation. Claude follows the same steps an experienced ServiceNow team would, using live instance data through the NowAIKit MCP server.",
   "author": {
     "name": "NowAIKit",
     "url": "https://nowaikit.com"
