@@ -86,7 +86,7 @@ Focus on `{ci_class}` and its child classes.
 - **Operational status:** count by Operational (1), Non-Operational (2), Repair in Progress (3),
   DR Standby (4), Ready (5), Retired (7), Absent (8)
 - **Install status:** count by Installed (1), In Stock (6), Retired (7), Stolen (100), Absent (8)
-- Flag CIs with conflicting status combinations (e.g., Retired operational status but Installed install status)
+- Flag CIs with conflicting status combinations (e.g., an operational status of Retired while the asset is still recorded as in service)
 
 ### Discovery Source Distribution
 - Count CIs by `discovery_source` field: ServiceNow Discovery, SCCM, AWS, Azure, manual, import, etc.

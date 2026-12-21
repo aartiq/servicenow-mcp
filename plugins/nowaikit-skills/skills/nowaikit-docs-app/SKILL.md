@@ -69,7 +69,7 @@ Use `list_script_includes` filtered by app scope:
 Use `query_records` on `sys_script_fix`:
 - Name, description, run count
 - What data it modifies
-- When it should be run (install, upgrade, manual)
+- When it should be run (first deployment, upgrade or on demand)
 
 #### Scheduled Jobs
 Use `query_records` on `sysauto_script`:

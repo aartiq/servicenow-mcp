@@ -166,7 +166,7 @@ Review ALL artifacts created in Phases 2 to 6:
 - No hardcoded sys_ids (use `gs.getProperty()` or reference qualifiers).
 - No N+1 query patterns in business rules or script includes.
 - No `eval()` or dynamic script execution.
-- Consistent naming convention: `${scope}_table_name`, `${scope}.RoleName`.
+- Consistent naming convention: `<scope>_table_name`, `<scope>.RoleName`.
 - All scripts have JSDoc comment blocks.
 - Client scripts do not expose sensitive logic (security checks are server-side).
 

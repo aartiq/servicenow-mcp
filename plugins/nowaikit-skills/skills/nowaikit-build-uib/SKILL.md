@@ -67,7 +67,7 @@ Ask the user for these if they did not give them:
 
 ### Theming
 - UIB supports **theme inheritance**, components inherit theme variables from the UX Application.
-- Use NEDS CSS custom properties (e.g., `--now-color--primary-1`, `--now-font-size--md`) for consistent theming.
+- Use the NEDS CSS custom properties (the now-color and now-font-size families) for consistent theming.
 - Custom CSS should reference theme variables, not hardcoded values.
 - Dark mode support is built-in when using NEDS variables.
 

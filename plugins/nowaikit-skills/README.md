@@ -1,6 +1,6 @@
 # NowAIKit skills
 
-ServiceNow skills from the NowAIKit team, packaged on their own so you can add them to Claude without installing anything on your computer.
+ServiceNow skills from the NowAIKit team, packaged on their own so you can add them to Claude with nothing added to your computer.
 
 ## What's inside
 

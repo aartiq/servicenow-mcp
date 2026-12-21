@@ -67,7 +67,7 @@ Ask the user for these if they did not give them:
 - **Events:** `ng-click="c.doAction(item)"`, `ng-change="c.onFieldChange()"`, `ng-keypress`.
 - **Embedded widgets:** `<sp-widget widget="c.data.embeddedWidget"></sp-widget>`.
 - **Accessibility:** always include `aria-label`, `role`, `tabindex` on interactive elements. Use semantic HTML (`<button>`, `<a>`, `<nav>`).
-- **Localization:** use `${gs.getMessage("key")}` in server script or `{{::c.data.translatedLabel}}`, never hardcode user-facing strings.
+- **Localization:** call `gs.getMessage("key")` in the server script and pass the text to the template through `data` (for example `{{::c.data.translatedLabel}}`). Never hardcode user-facing strings.
 
 ### CSS/SCSS Patterns
 - Widgets get **scoped CSS**, styles apply only within the widget's DOM boundary.

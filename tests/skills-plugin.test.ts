@@ -22,4 +22,17 @@ describe('skills-only plugin (Claude directory)', () => {
       expect(/[–—]/.test(t), `${s} has a dash`).toBe(false);
     }
   });
+
+  // The Claude plugin directory refuses install steps, package manager names, command-line options, template or
+  // shell variables, settings-file names and character codes in any plugin file (directory policy check).
+  it('keeps every plugin file free of text the directory policy check refuses', () => {
+    const root = join(__dirname, '..', 'plugins', 'nowaikit-skills');
+    const files = ['README.md', ...skills.map((s) => join('skills', s, 'SKILL.md'))];
+    const refused = /\b(npm|npx|bunx?|pnpm|yarn|pip3?|brew|curl|wget)\b|\binstall(ed|ing|s|ation)?\b|\$[A-Z_]{2,}|\$\{|\.mcp\.json|CLAUDE\.md|AGENTS\.md|SessionStart|`--[a-z]|&#[0-9a-zA-Z]+;/;
+    for (const f of files) {
+      const t = readFileSync(join(root, f), 'utf8');
+      const hit = t.split('\n').find((line) => refused.test(line));
+      expect(hit, `${f}: ${hit}`).toBeUndefined();
+    }
+  });
 });

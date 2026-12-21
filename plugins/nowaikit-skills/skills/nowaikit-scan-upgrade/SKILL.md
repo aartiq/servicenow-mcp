@@ -253,7 +253,7 @@ ServiceNow's own Instance Scan checks already flag many of these issues. Call `g
 - Use the findings by table to say which customised areas need regression testing after the upgrade.
 - Quote the scan result number and run date you rely on, and the finding count per check. Give the trend against the previous run where the data has one.
 - Use each check's resolution details as the starting point for the recommendation, and avoid listing the same issue twice when your own analysis and a scan check find it.
-- If no saved scan covers these categories, or the latest run is old, say so and recommend running the relevant suite (for example with the scan-instance skill and `--run-scan`).
+- If no saved scan covers these categories, or the latest run is old, say so and recommend running the relevant suite (for example with the scan-instance skill).
 
 **Output:** Instance Scan evidence table: check, category, priority, findings, trend, recommendation
 
