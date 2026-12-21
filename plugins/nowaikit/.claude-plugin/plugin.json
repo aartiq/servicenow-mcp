@@ -1,7 +1,5 @@
 {
-  "$schema": "https://json.schemastore.org/claude-code-plugin.json",
   "name": "nowaikit",
-  "displayName": "NowAIKit",
   "version": "5.3.0",
   "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps, Flow Designer and scripting, plus skills for incident triage, change risk, ACL audits, CMDB health and safe deployments. Writes are off by default.",
   "author": {
@@ -23,18 +21,6 @@
     "now-sdk",
     "mcp"
   ],
-  "icon": "./icon.png",
-  "documentationUrl": "https://nowaikit.com/docs",
-  "supportUrl": "https://github.com/aartiq/servicenow-mcp/issues",
-  "privacyPolicyUrl": "https://nowaikit.com/privacy-policy",
-  "termsOfServiceUrl": "https://nowaikit.com/terms",
-  "network": {
-    "hosts": [
-      "*.service-now.com",
-      "*.servicenowservices.com",
-      "www.servicenow.com",
-      "developer.servicenow.com",
-      "registry.npmjs.org"
-    ]
-  }
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://nowaikit.com/privacy-policy"
 }
