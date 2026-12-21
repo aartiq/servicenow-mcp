@@ -28,6 +28,14 @@ npx nowaikit setup
 
 Setup detects Claude Code, Claude Desktop and other AI tools, and connects them to your instance. Full guide: https://nowaikit.com/docs
 
+## Data and privacy
+
+- These skills are instructions. The plugin itself contains no code, stores nothing and sends nothing anywhere.
+- When a skill runs, Claude calls tools on the NowAIKit MCP server that you connect separately. That server talks only to your own ServiceNow instance, signed in as you, and is read-only unless you turn writes on.
+- The records it reads can include personal data held in ServiceNow, such as user names and email addresses on users and incidents. Nothing is kept by the plugin.
+- Run locally (`npx nowaikit setup`), the MCP server runs on your computer and no data passes through NowAIKit or AARTIQ.
+- Full details: https://nowaikit.com/privacy-policy
+
 ## Links
 
 - Website: https://nowaikit.com
