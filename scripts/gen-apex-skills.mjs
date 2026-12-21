@@ -18,7 +18,7 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     ? '\n## Inputs\n\nAsk the user for these if they did not give them:\n\n' + c.arguments.map((a) => `- **${a.name}**${a.required ? ' (required)' : ''}: ${a.description}`).join('\n') + '\n'
     : '';
   const tools = (c.recommendedTools || []).length ? `\n## NowAIKit tools this skill uses\n\n${c.recommendedTools.map((t) => '`' + t + '`').join(', ')}\n` : '';
-  const body = `---\nname: nowaikit-${c.name}\ndescription: "${c.title}. ${desc}. Uses the NowAIKit MCP server for live ServiceNow data."\n---\n\n# ${c.title}\n\nThis skill needs the NowAIKit MCP server connected to a ServiceNow instance (run \`npx nowaikit setup\` once). It works read-only unless the user has enabled writes.\n${argLines}${tools}\n## Instructions\n\n${text.replace(/^# Capability: [^\n]*\n+/, '')}\n`;
+  const body = `---\nname: nowaikit-${c.name}\ndescription: "${c.title}. ${desc}. Uses the NowAIKit MCP server for live ServiceNow data."\n---\n\n# ${c.title}\n\nThis skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.\n${argLines}${tools}\n## Instructions\n\n${text.replace(/^# Capability: [^\n]*\n+/, '')}\n`;
   const clean = (t) => t.replace(/(\d)\s*\u2013\s*(\d)/g, '$1 to $2').replace(/\s+\u2014\s+/g, ', ').replace(/\u2014/g, ', ').replace(/\s+\u2013\s+/g, ', ').replace(/\u2013/g, ' to ');
   const d = `${OUT}/nowaikit-${c.name}`; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/SKILL.md`, clean(body));
   rows.push(`${c.category.padEnd(7)} ${c.name.padEnd(26)} ${String(body.length).padStart(6)} chars`);

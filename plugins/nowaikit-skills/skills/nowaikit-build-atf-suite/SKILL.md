@@ -5,7 +5,7 @@ description: "Generate ATF Test Suite. AI-generates runnable ATF test suites fro
 
 # Generate ATF Test Suite
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## Inputs
 

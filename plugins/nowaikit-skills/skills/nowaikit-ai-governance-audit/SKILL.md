@@ -5,7 +5,7 @@ description: "AI Governance Audit. AI governance audit: AI Control Tower assets 
 
 # AI Governance Audit
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## NowAIKit tools this skill uses
 

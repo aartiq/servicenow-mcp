@@ -5,7 +5,7 @@ description: "Field Service Triage. Field service dispatch check: work order tas
 
 # Field Service Triage
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## Inputs
 

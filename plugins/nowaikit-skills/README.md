@@ -20,20 +20,16 @@ ServiceNow skills from the NowAIKit team, packaged on their own so you can add t
 
 ## Use them with live ServiceNow data
 
-The skills tell Claude how to do the work, and they call NowAIKit MCP tools to read your instance. Connect the NowAIKit MCP server to use them. It's free, source available and read-only by default:
-
-```bash
-npx nowaikit setup
-```
-
-Setup detects Claude Code, Claude Desktop and other AI tools, and connects them to your instance. Full guide: https://nowaikit.com/docs
+The skills tell Claude how to do the work, and they call NowAIKit tools to read your instance. To use them, connect
+the NowAIKit connector or the NowAIKit plugin from the Claude directory, then sign in to your ServiceNow instance.
+Each skill works read-only unless you turn writes on. Setup guide: https://nowaikit.com/docs
 
 ## Data and privacy
 
 - These skills are instructions. The plugin itself contains no code, stores nothing and sends nothing anywhere.
-- When a skill runs, Claude calls tools on the NowAIKit MCP server that you connect separately. That server talks only to your own ServiceNow instance, signed in as you, and is read-only unless you turn writes on.
+- When a skill runs, Claude calls tools from the NowAIKit connector or plugin that you connect separately. That server talks only to your own ServiceNow instance, signed in as you, and is read-only unless you turn writes on.
 - The records it reads can include personal data held in ServiceNow, such as user names and email addresses on users and incidents. Nothing is kept by the plugin.
-- Run locally (`npx nowaikit setup`), the MCP server runs on your computer and no data passes through NowAIKit or AARTIQ.
+- With the NowAIKit plugin, the server runs on your computer and no data passes through NowAIKit or AARTIQ.
 - Full details: https://nowaikit.com/privacy-policy
 
 ## Links

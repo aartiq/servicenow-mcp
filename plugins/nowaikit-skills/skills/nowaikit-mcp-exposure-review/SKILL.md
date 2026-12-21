@@ -5,7 +5,7 @@ description: "MCP and A2A Exposure Review. What the instance exposes to outside 
 
 # MCP and A2A Exposure Review
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## NowAIKit tools this skill uses
 

@@ -5,7 +5,7 @@ description: "Code Review. Deep code review for ANY ServiceNow script, security,
 
 # Code Review
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## Inputs
 

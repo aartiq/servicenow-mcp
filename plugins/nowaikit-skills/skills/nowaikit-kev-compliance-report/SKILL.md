@@ -5,7 +5,7 @@ description: "KEV Compliance Report. CISA KEV (BOD 22-01) compliance: KEV vulner
 
 # KEV Compliance Report
 
-This skill needs the NowAIKit MCP server connected to a ServiceNow instance (run `npx nowaikit setup` once). It works read-only unless the user has enabled writes.
+This skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.
 
 ## Inputs
 
