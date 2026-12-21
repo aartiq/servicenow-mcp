@@ -3,6 +3,7 @@
 # Plugin formats only load files inside the plugin folder (no ../ paths, no symlinks),
 # so each package carries a copy. Run this after editing anything in skills/.
 #   plugins/nowaikit/skills               Claude Code, Codex, Cursor, VS Code, Kiro (exact copy)
+#   plugins/nowaikit-skills/skills        Claude directory skills-only plugin (exact copy)
 #   clients/antigravity/nowaikit/skills   Antigravity (canonical skills plus its own extras,
 #                                         such as servicenow-workspace, which are kept)
 # The Gemini CLI extension reads skills/ at the repo root directly, so it needs no copy.
@@ -24,4 +25,5 @@ copy_skills() {
 }
 
 copy_skills plugins/nowaikit/skills exact
+copy_skills plugins/nowaikit-skills/skills exact
 copy_skills clients/antigravity/nowaikit/skills merge
