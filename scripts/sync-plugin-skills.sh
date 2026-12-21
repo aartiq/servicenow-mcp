@@ -3,7 +3,9 @@
 # Plugin formats only load files inside the plugin folder (no ../ paths, no symlinks),
 # so each package carries a copy. Run this after editing anything in skills/.
 #   plugins/nowaikit/skills               Claude Code, Codex, Cursor, VS Code, Kiro (exact copy)
-#   plugins/nowaikit-skills/skills        Claude directory skills-only plugin (exact copy)
+#   plugins/nowaikit-skills/skills        Claude directory skills-only plugin: the 40 Apex skills generated from
+#                                         src/prompts/capabilities (needs a build) plus the curated skills with no
+#                                         Apex equivalent (flow debugger, update set review)
 #   clients/antigravity/nowaikit/skills   Antigravity (canonical skills plus its own extras,
 #                                         such as servicenow-workspace, which are kept)
 # The Gemini CLI extension reads skills/ at the repo root directly, so it needs no copy.
@@ -25,5 +27,9 @@ copy_skills() {
 }
 
 copy_skills plugins/nowaikit/skills exact
-copy_skills plugins/nowaikit-skills/skills exact
+rm -rf plugins/nowaikit-skills/skills && mkdir -p plugins/nowaikit-skills/skills
+node scripts/gen-apex-skills.mjs plugins/nowaikit-skills/skills >/dev/null
+for d in servicenow-flow-debugger servicenow-update-set-review; do cp -R "skills/$d" plugins/nowaikit-skills/skills/; done
+find plugins/nowaikit-skills -name .DS_Store -delete
+echo "Synced skills into plugins/nowaikit-skills/skills ($(ls plugins/nowaikit-skills/skills | wc -l | tr -d ' ') folders)"
 copy_skills clients/antigravity/nowaikit/skills merge
