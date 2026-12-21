@@ -1,5 +1,6 @@
 {
   "name": "nowaikit-skills",
+  "displayName": "NowAIKit Skills",
   "version": "5.3.0",
   "description": "NowAIKit skills for ServiceNow: incident triage, change risk review before CAB, ACL audits, CMDB health, update set review, safe deployment, upgrade readiness, flow debugging, ATF coverage, what runs when, AI governance, field service and CPQ price book changes. They use the NowAIKit MCP server for live instance data.",
   "author": {
@@ -20,5 +21,8 @@
     "nowaikit"
   ],
   "icon": "./.claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://nowaikit.com/privacy-policy"
+  "privacyPolicyUrl": "https://nowaikit.com/privacy-policy",
+  "supportUrl": "https://github.com/aartiq/servicenow-mcp/issues",
+  "documentationUrl": "https://nowaikit.com/docs",
+  "termsOfServiceUrl": "https://nowaikit.com/terms"
 }
