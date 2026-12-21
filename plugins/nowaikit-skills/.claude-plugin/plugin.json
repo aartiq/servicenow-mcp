@@ -23,6 +23,5 @@
   "icon": "./.claude-plugin/icon.png",
   "privacyPolicyUrl": "https://nowaikit.com/privacy-policy",
   "supportUrl": "https://github.com/aartiq/servicenow-mcp/issues",
-  "documentationUrl": "https://nowaikit.com/docs",
   "termsOfServiceUrl": "https://nowaikit.com/terms"
 }
