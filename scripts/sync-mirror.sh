@@ -40,7 +40,11 @@ printf '%s\n' "$discovery" > README.md
 git add README.md
 git commit -q -m "docs: discovery README for the servicenow-mcp npm package"
 git push snmcp "HEAD:main" --force
-git push snmcp --force --tags
+# Tags: push only tags the mirror doesn't have yet. Never force: a release tag on the mirror points at
+# the mirror's own commit (with the discovery README), and listings such as awesome-copilot pin it.
+for t in $(git tag); do
+  git ls-remote --exit-code --tags snmcp "refs/tags/$t" >/dev/null 2>&1 || git push -q snmcp "refs/tags/$t"
+done
 git checkout -q main
 git branch -qD "$tmp" 2>/dev/null || true
 
