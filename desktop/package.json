@@ -1,6 +1,6 @@
 {
   "name": "nowaikit-desktop",
-  "version": "3.1.0",
+  "version": "5.4.1",
   "description": "NowAIKit Desktop — visual setup wizard, dashboard, tool browser, and audit log viewer",
   "main": "dist/main/index.js",
   "author": {

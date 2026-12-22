@@ -1,7 +1,7 @@
 {
   "name": "nowaikit",
   "mcpName": "io.github.aartiq/nowaikit",
-  "version": "5.4.0",
+  "version": "5.4.1",
   "description": "The #1 AI App for ServiceNow. 500+ tools and 40 AI skills for Claude, ChatGPT, Copilot, Cursor and any MCP client. Governed: your roles, your approvals, full audit log.",
   "main": "dist/server.js",
   "types": "dist/server.d.ts",

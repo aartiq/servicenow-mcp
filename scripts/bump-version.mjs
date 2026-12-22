@@ -41,7 +41,7 @@ function walk(dir, out = []) {
 }
 
 const files = [
-  pkgPath, join(root, 'server.json'), join(root, 'gemini-extension.json'),
+  pkgPath, join(root, 'desktop', 'package.json'), join(root, 'server.json'), join(root, 'gemini-extension.json'),
   ...walk(join(root, 'plugins')), ...walk(join(root, 'clients')),
   ...walk(join(root, '.claude-plugin')), ...walk(join(root, '.cursor-plugin')), ...walk(join(root, '.agents')),
 ].filter(existsSync);

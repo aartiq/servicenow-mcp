@@ -1,7 +1,7 @@
 {
   "name": "nowaikit-skills",
   "displayName": "NowAIKit Skills",
-  "version": "5.4.0",
+  "version": "5.4.1",
   "description": "42 ServiceNow skills from NowAIKit that work across the whole platform. Assess any instance for health, security, upgrades, CMDB and AI governance, review code and configuration, build apps and automation the right way, run day-to-day operations and deployments, and write the documentation. Claude follows the same steps an experienced ServiceNow team would, using live instance data through the NowAIKit MCP server.",
   "author": {
     "name": "NowAIKit",

@@ -1,6 +1,6 @@
 {
   "name": "nowaikit",
-  "version": "5.4.0",
+  "version": "5.4.1",
   "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps, field service and Flow Designer, plus skills for incident triage, change risk, ACL audits, CMDB health and safe deployments. Writes are off by default.",
   "author": { "name": "NowAIKit" },
   "homepage": "https://nowaikit.com",

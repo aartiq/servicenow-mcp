@@ -2,7 +2,7 @@
   "mcpServers": {
     "nowaikit": {
       "command": "npx",
-      "args": ["-y", "nowaikit@5.4.0"],
+      "args": ["-y", "nowaikit@5.4.1"],
       "env": { "MCP_TOOL_DISCOVERY": "lean" }
     }
   }

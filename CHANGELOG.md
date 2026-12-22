@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.4.1] - 2026-12-22
+
+Minor fixes and enhancements.
+
 ## [5.4.0] - 2026-12-22
 
 ### Added

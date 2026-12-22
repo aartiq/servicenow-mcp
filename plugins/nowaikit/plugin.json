@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nowaikit",
-  "version": "5.4.0",
+  "version": "5.4.1",
   "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps, Flow Designer and scripting, plus skills for triage, change risk, ACL audits and safe deployments.",
   "author": {
     "name": "NowAIKit",
