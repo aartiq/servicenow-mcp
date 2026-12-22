@@ -40,7 +40,7 @@ const REWORD = [
   [/quote lines on open quotes and similar/g, 'lines on active quotes and similar'],
   [/offer it as a file/g, 'offer to save it for the user'],
   [/confirm=true/g, 'confirm set to true'],
-  [/setTimeout with string arguments/g, 'setTimeout given a string'],
+  [/`?setTimeout`? with string arguments/g, 'setTimeout given a string'],
   [/Change prices on (\{price_list\}): (\{change\})/g, 'Change prices on $1 by applying $2'],
 
   // Java class paths read as web addresses.

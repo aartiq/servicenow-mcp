@@ -145,7 +145,7 @@ ALL client-side scriptable artifact types:
 - **DOM manipulation:** direct DOM access that may break across UI versions
 - **Excessive GlideAjax:** multiple synchronous server calls in a single script
 - **Console logging:** console.log(), jslog() exposing internal data
-- **Eval usage:** the eval function, the Function constructor, setTimeout with string arguments
+- **Eval usage:** the eval function, the Function constructor, setTimeout given a string
 
 **Output per finding:**
 | Finding ID | Severity | Artifact Type | Name | Pattern Found | Evidence | Recommendation |
