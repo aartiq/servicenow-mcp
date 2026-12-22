@@ -26,7 +26,6 @@ const capability: CapabilityDefinition = {
     'list_atf_suites',
     'list_atf_tests',
     'run_atf_suite',
-    'run_atf_test',
     'get_atf_failure_insight',
     'get_table_schema',
     'query_records',

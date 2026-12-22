@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
+import { directorySafe, findRefused } from '../scripts/lib/directory-safe.mjs';
 
 const dir = join(__dirname, '..', 'plugins', 'nowaikit-skills', 'skills');
 const capDir = join(__dirname, '..', 'src', 'prompts', 'capabilities');
@@ -23,16 +24,39 @@ describe('skills-only plugin (Claude directory)', () => {
     }
   });
 
-  // The Claude plugin directory refuses install steps, package manager names, command-line options, template or
-  // shell variables, settings-file names and character codes in any plugin file (directory policy check).
-  it('keeps every plugin file free of text the directory policy check refuses', () => {
-    const root = join(__dirname, '..', 'plugins', 'nowaikit-skills');
-    const files = ['README.md', ...skills.map((s) => join('skills', s, 'SKILL.md'))];
-    const refused = /\b(npm|npx|bunx?|pnpm|yarn|pip3?|brew|curl|wget)\b|\binstall(ed|ing|s|ation)?\b|\$[A-Z_]{2,}|\$\{|\.mcp\.json|CLAUDE\.md|AGENTS\.md|SessionStart|`--[a-z]|&#[0-9a-zA-Z]+;/;
-    for (const f of files) {
-      const t = readFileSync(join(root, f), 'utf8');
-      const hit = t.split('\n').find((line) => refused.test(line));
-      expect(hit, `${f}: ${hit}`).toBeUndefined();
+  // The Claude plugin directory refuses files with commands or web addresses. Every skill file is checked
+  // against the full rule set, and the README (which must link to the site) against the wording rules.
+  it('keeps every skill file free of install wording, commands, variables, code spans, character codes and web addresses', () => {
+    expect(skills).toHaveLength(42);
+    for (const s of skills) {
+      const hits = findRefused(readFileSync(join(dir, s, 'SKILL.md'), 'utf8'));
+      expect(hits.map((h) => `${s}:${h.line} [${h.rule}] ${h.text}`)).toEqual([]);
     }
+  });
+
+  it('keeps the README free of commands and install wording', () => {
+    const hits = findRefused(readFileSync(join(dir, '..', 'README.md'), 'utf8')).filter((h) => h.rule !== 'web address');
+    expect(hits).toEqual([]);
+  });
+
+  it.each([
+    ['Run `npm i -g x`', 'package manager or shell command'],
+    ['Installed (1)', 'install wording'],
+    ['Use $scope.data', 'variable'],
+    ['Needs WRITE_ENABLED=true', 'variable'],
+    ['call ${gs.getMessage}', 'template expression'],
+    ['the {price_list} list', 'template expression'],
+    ['call `query_records`', 'code span'],
+    ['a &#36; sign', 'character code'],
+    ['see https://nowaikit.com/docs', 'web address'],
+    ['use --run-scan', 'command-line option'],
+  ])('the check refuses %j', (text, rule) => {
+    expect(findRefused(text).map((h) => h.rule)).toContain(rule);
+  });
+
+  it('rewording keeps the meaning: tool names, inputs and samples survive', () => {
+    const cpq = readFileSync(join(dir, 'nowaikit-cpq-price-book-change', 'SKILL.md'), 'utf8');
+    for (const t of ['cpq_pricing_model', 'cpq_preview_price_change', 'cpq_apply_price_change', '[price_list]', 'rollback list']) expect(cpq).toContain(t);
+    expect(directorySafe('Use `get_flow` on {scope}:\n```js\nvar a = 1;\n```')).toBe('Use get_flow on [scope]:\n    var a = 1;');
   });
 });

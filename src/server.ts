@@ -19,7 +19,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/server';
 import { instanceManager } from './servicenow/instances.js';
-import { getTools, getAppToolsFor, getCatalogTool, isLeanDiscovery, destructiveConfirmation, resolveToolCall, selectedInstance } from './tools/index.js';
+import { getTools, getCallableTools, getAppToolsFor, getCatalogTool, getDiscoveredTool, isDiscoveredToolName, isLeanDiscovery, destructiveConfirmation, resolveToolCall, selectedInstance } from './tools/index.js';
 import { confirmTokenFor, contextFor, precheck, writeConfirmationReason } from './tools/gate.js';
 import { serverInstructions } from './server-instructions.js';
 import { clientSupportsApps, getAppResources, isAppResourceUri, readAppResource } from './apps/index.js';
@@ -31,7 +31,7 @@ import { logger } from './utils/logging.js';
 import { ServiceNowError } from './utils/errors.js';
 import { connectTransport, getTransportType } from './transport/index.js';
 import { enableLocalFileAccess } from './utils/local-files.js';
-import { getDelegatedAuth, strictDelegationViolation } from './utils/request-context.js';
+import { getDelegatedAuth, isDelegatedAuthEnabled, strictDelegationViolation } from './utils/request-context.js';
 import { VERSION, SERVER_NAME } from './utils/version.js';
 import { isLongRunningTool, runLongRunningTool, startToolJob, type ToolExecutor } from './tools/jobs.js';
 import {
@@ -125,7 +125,8 @@ export function createServer(options: CreateServerOptions = {}): Server {
     }
   );
 
-  const tools = getTools();
+  // What may be called by name: the listed tools plus the ones that are no longer advertised.
+  const tools = getCallableTools();
 
   // ─── Tools ──────────────────────────────────────────────────────────────────
 
@@ -140,11 +141,27 @@ export function createServer(options: CreateServerOptions = {}): Server {
   const discovered = new Set<string>();
   const MAX_DISCOVERED = 60;
 
+  // Tools discover_table generated in this session, as "<instance host> <tool name>". A session lists and
+  // calls only its own: on a shared server the schema cache also holds tables other people discovered.
+  // A per-request server has no session. There a generated tool is callable by name (the call runs with the
+  // caller's own rights), and it is listed only when the whole server has a single identity.
+  const generated = new Set<string>();
+  const MAX_GENERATED = 200;
+  const targetHost = (): string => {
+    const url = getDelegatedAuth()?.instanceUrl ?? instanceManager.info()?.url;
+    try { return url ? new URL(url).host.toLowerCase() : ''; } catch { return ''; }
+  };
+  const generatedToolsFor = (host: string) => {
+    if (!host) return [];
+    if (options.perRequest) return isDelegatedAuthEnabled() ? [] : getTools({ instanceHost: host }).filter((t) => isDiscoveredToolName(t.name));
+    return [...generated].filter((k) => k.startsWith(`${host} `)).map((k) => getDiscoveredTool(k.slice(host.length + 1), host)).filter((t): t is NonNullable<typeof t> => !!t);
+  };
+
   server.setRequestHandler('tools/list', async (_request, ctx) => {
     const listed = getTools();
     const have = new Set(listed.map((t) => t.name));
     const extra = [...discovered].filter((n) => !have.has(n)).map((n) => getCatalogTool(n)).filter((t): t is NonNullable<typeof t> => !!t);
-    const all = [...listed, ...extra];
+    const all = [...listed, ...extra, ...generatedToolsFor(targetHost())];
     // Tool definitions are plain JSON-schema literals; the SDK types them as the spec Tool shape.
     const withApps = appsEnabled(ctx) ? [...all, ...getAppToolsFor(all)] : all;
     return { tools: withApps as unknown as Tool[] };
@@ -159,7 +176,10 @@ export function createServer(options: CreateServerOptions = {}): Server {
       const tool = tools.find(t => t.name === name)
         || getAppToolsFor(tools).find(t => t.name === name)
         || (discovered.has(name) || (options.perRequest && isLeanDiscovery()) ? getCatalogTool(name) : undefined);
-      if (!tool) {
+      // run_tool is only listed in lean mode, but it also reaches whatever this connection could call directly.
+      const viaWrapper = !tool && name === 'run_tool' ? resolveToolCall(name, args as Record<string, unknown> | undefined).tool : undefined;
+      const known = tool || isDiscoveredToolName(name) || (viaWrapper !== undefined && (isDiscoveredToolName(viaWrapper) || tools.some((t) => t.name === viaWrapper)));
+      if (!known) {
         throw new ServiceNowError(`Unknown tool: ${name}`, 'UNKNOWN_TOOL');
       }
 
@@ -206,6 +226,9 @@ export function createServer(options: CreateServerOptions = {}): Server {
       // names the instance this call will really hit, not whichever one is "current".
       const realCall = resolveToolCall(name, toolArgs);
       const target = contextFor(client, realCall.tool);
+      if (isDiscoveredToolName(realCall.tool) && !options.perRequest && !generated.has(`${target.instanceHost} ${realCall.tool}`)) {
+        throw new ServiceNowError(`"${realCall.tool}" has not been generated on this connection for ${target.instanceHost || 'this instance'}. Run discover_table for the table first.`, 'TOOL_NOT_DISCOVERED');
+      }
       const targetLabel = target.instanceHost && target.instanceHost !== target.instanceName
         ? `${target.instanceName} (${target.instanceHost})`
         : target.instanceName;
@@ -325,6 +348,19 @@ export function createServer(options: CreateServerOptions = {}): Server {
             (result as Record<string, unknown>).hint = 'These tools are now available to call directly. If your client does not refresh its tool list, call them through run_tool { name, arguments }.';
           }
         }
+      }
+
+      // discover_table: the tools it generated join this session's list and can be called from now on.
+      if (realCall.tool === 'discover_table' && result && typeof result === 'object') {
+        const names = (result as { available_tools?: string[] }).available_tools ?? [];
+        const before = generated.size;
+        for (const n of names) if (generated.size < MAX_GENERATED) generated.add(`${target.instanceHost} ${n}`);
+        if (!options.perRequest && generated.size > before) {
+          try {
+            await server.sendToolListChanged();
+          } catch { /* client may not support list_changed */ }
+        }
+        (result as Record<string, unknown>).hint = 'Call these tools directly, or through run_tool { name, arguments } if your client only calls tools it has listed. query_records, create_record and update_record work on this table too.';
       }
 
       // Structured output: include the raw object so capable clients get typed

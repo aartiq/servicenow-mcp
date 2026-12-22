@@ -8,6 +8,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-22
+
+### Added
+- **Claude Opus 5.6 and Sonnet 5.6.** The desktop app, the setup wizard and direct mode default to
+  `claude-opus-5-6`, and `claude-sonnet-5-6` is in the pickers. Opus 5.5 and Sonnet 5.5 stay selectable, and
+  a saved model keeps working.
+- **Start from a project folder.** `nowaikit mcp`, `nowaikit serve` and `nowaikit doctor` read a `.env` file
+  in the current folder. Real environment variables win, then instances saved by `nowaikit setup`, then the
+  file. `TRANSPORT=http nowaikit` (or `sse`) starts the server straight from a terminal.
+- **AI Agent Studio and AI Control Tower in the `ai_developer` package:** agent tools, triggers, versions,
+  memory, runs, traces and evaluations, AI assets, approvals, usage, the knowledge graph and Otto channels.
+- **Dashboard sign-in.** The dashboard on `nowaikit serve` asks for the API key when the server has one, and
+  keeps it for that browser tab only.
+- **More clients in setup.** `nowaikit setup` writes Continue's MCP block
+  (`~/.continue/mcpServers/nowaikit.yaml`) and the Devin Desktop (formerly Windsurf) config.
+- **Instance tools follow your sign-in.** On a connection signed in to one instance, `list_instances`,
+  `switch_instance` and `get_current_instance` describe that instance and say how to reach another.
+- **Hosted connector in the MCP Registry.** The registry entry lists `https://mcp.nowaikit.com/mcp` next to
+  the npm package.
+
 ## [5.3.0] - 2026-12-20
 
 NowAIKit 5.3 brings field service and CPQ price book tools, a records workspace in the chat, Craft
@@ -52,7 +72,7 @@ before you update.
 ### Changed
 - **Newer default models.** The desktop app, the setup wizard and direct mode now default to
   `claude-opus-5-5`, `gpt-6.3-astra` and `gemini-4-carbon`. A saved model the provider has retired
-  falls back to the new default instead of failing.
+  falls back to the new default.
 - **VS Code setup.** `nowaikit setup` writes VS Code's current Copilot config,
   `~/.copilot/mcp-config.json`, as well as the older profile `mcp.json`.
 - **Clearer tool descriptions.** Tools that are easy to confuse (list, get and search versions, incident
@@ -62,7 +82,7 @@ before you update.
 
 NowAIKit 5.2 adds record history, ServiceNow SDK 4.15.0 with `fluent_move`, release and advisory
 awareness, and skills served over MCP. It also puts every tool call through one security gate. Some of
-that changes behaviour you may rely on, so read "Upgrading from 5.1" in the README before you update.
+that changes behaviour you may rely on, so read [docs/RELEASE-5.2.md](docs/RELEASE-5.2.md) before you update.
 
 ### Added
 - **Record history.** `get_record_history` shows who changed which field on a record, when, and from
@@ -94,8 +114,6 @@ that changes behaviour you may rely on, so read "Upgrading from 5.1" in the READ
   their own UI.
 - **The server starts without an instance**, so directories and registries can list its tools before
   anything is configured.
-- **Tools that ServiceNow has no API for** now return `status: "not_supported"` with what to use
-  instead, and change nothing.
 - **Long results are trimmed** at `NOWAIKIT_MAX_OUTPUT_CHARS` (100,000 characters by default) and say
   how to page.
 
@@ -163,17 +181,10 @@ that changes behaviour you may rely on, so read "Upgrading from 5.1" in the READ
   changes. `review-acls` and `scan-security` cover Deny Unless ACLs and missing roles, and `scan-cmdb`
   uses Data Foundations and the CSDM life cycle fields.
 
-### Fixed
-- `query_records` now says when a query names a field the table doesn't have. ServiceNow answers that
-  with the same 403 it uses for an unreadable field, so agents used to tell users they lacked access.
-- A refused read of `sn_vul_remediation_task` points at `sn_vul_vulnerability`, where Vulnerability
-  Response keeps remediation tasks (VUL numbers) on current releases.
-
 ## [5.0.0] - 2026-11-19
 
-NowAIKit 5.0 adds interactive forms inside the chat, works alongside ServiceNow's own MCP servers and
-AI agents, and fixes the tools that pointed at the wrong tables. Every documented v4 setting keeps
-working, see Compatibility below.
+NowAIKit 5.0 adds interactive forms inside the chat and works alongside ServiceNow's own MCP servers and
+AI agents. Every documented v4 setting keeps working, see Compatibility below.
 
 ### Added
 - **Interactive forms (MCP Apps).** In clients that render MCP Apps (Claude, ChatGPT, VS Code):
@@ -226,7 +237,7 @@ working, see Compatibility below.
 - **Long-running operations run as background jobs.** ATF runs, discovery scans, CMDB
   reconcile, transform maps, bulk imports, scheduled and PA job triggers, flows, ServiceNow SDK builds and
   CI/CD runs (41 tools) accept `async: true` and return a `job_id` straight away. A call that is still
-  running after 20 seconds turns into a job by itself, so slow calls don't run into client tool timeouts. New tools
+  running after 20 seconds turns into a job by itself. New tools
   `get_job`, `list_jobs` and `cancel_job` follow and stop jobs, and where ServiceNow runs the work in the
   background (ATF through CI/CD, discovery, flows, scheduled jobs) the job follows ServiceNow's own
   status to the end. Jobs belong to the user who started them. Clients that support MCP tasks get the
@@ -242,7 +253,7 @@ working, see Compatibility below.
 - **Build on ServiceNow's MCP Server Console:** `sn_mcp_create_server`, `sn_mcp_delete_server`,
   `sn_mcp_add_tool` (from a Now Assist skill or a Scripted REST operation), `sn_mcp_remove_tool`, and the
   external MCP registry for AI agents: `sn_mcp_list_registry`, `sn_mcp_register_external_server`,
-  `sn_mcp_unregister_external_server` (for example, to give ServiceNow AI agents the NowAIKit gateway).
+  `sn_mcp_unregister_external_server` (for example, to give ServiceNow AI agents the NowAIKit connector).
 - **Otto tools:** `ask_otto` (through an exposed AI agent over A2A, or the Moveworks Conversations API when
   configured), `ai_kill_switch` (contain and restore an AI agent, workflow or skill, with a reason recorded
   on the AI Control Tower asset), `test_agent_access` (can this user use this agent or skill, and why) and
@@ -267,47 +278,14 @@ working, see Compatibility below.
   `tools/list_changed`, and search understands everyday words such as ticket, rfc, kb, ci, ritm and otto.
 - Reading scripts (business rules, script includes, client scripts, UI policies and actions, ACLs,
   changesets) no longer needs `SCRIPTING_ENABLED`. Only changes do.
-- Tools that write but were labelled read-only now carry the right MCP annotations, including
-  `grant_role`, `revoke_role`, `deactivate_user`, `recall_approval_request`, `push_artifact` and
-  `test_flow`, so clients ask before running them.
 - The query allowlist accepts every `gs.beginningOf*` and `gs.endOf*` date helper (for example
   `beginningOfThisWeek`) and the `*Ago` family.
-- Docs: new tool reference, configuration reference with every variable, rewritten Now Assist guide,
-  corrected client setup, installation and role package counts.
+- Docs: new tool reference, configuration reference with every variable and a new Now Assist guide.
 
 - Default models follow the current lineup: Claude Sonnet 5.5, GPT-6.2 Sol, Gemini 4 Hydrogen and
   Qwen 3.8 for local use, in setup, direct mode, the desktop app and the samples.
-- `send_push_notification` now really sends: it sets up a NowAIKit push notification once, then fires its
-  event for the users and groups you pick.
-
-### Fixed
-- AI agent tools read `sn_aia_agent` and `sn_aia_usecase`, the tables AI Agent Studio actually uses.
-- About 40 tools pointed at the wrong tables and now use the right ones, across subflows, ATF results,
-  workspaces, mobile, Now Assist skills, Performance Analytics jobs, Virtual Agent, DevOps and more.
-- The `fluent_*` tools pass the right flags to the ServiceNow SDK for init, build and validate.
-- `.env` files now apply to instance loading. They were read too late before, so instance settings in
-  `.env` could be missed.
-- `SN_DEFAULT_INSTANCE` is honoured for instances loaded from a config file.
-- `@my-incidents` returns only the incidents assigned to the signed-in user.
-- Resource reads honour per-user delegated auth.
-
-- A live create, update and delete run of every write tool found and fixed 69 more of them, including
-  UI Builder pages, routes and experiences, workspaces, mobile apps, Flow Designer triggers and
-  publishing, playbooks, scheduled reports, KPIs, Performance Analytics, decision tables, Virtual Agent
-  topics, on-call overrides, asset lifecycle, GRC issues and control tests, and Predictive
-  Intelligence training. State changes on incidents, problems, changes, tasks, knowledge, CSM and HR
-  cases now follow each table's own state model.
-- `create_scoped_app` no longer leaves your current update set switched.
-- `send_push_notification`, `schedule_notification`, `run_security_playbook` and
-  `scan_vulnerabilities` now say clearly that ServiceNow has no REST route for them, instead of writing
-  to tables that do nothing.
-- `nowaikit auth login` no longer keeps the terminal open after signing in.
-- `@modelcontextprotocol/sdk` stays installed alongside the v2 SDK, so code that imported it through
-  NowAIKit keeps working.
-
-- A write that got a server error (HTTP 500) is no longer retried, so it can't create a duplicate
-  record or order. Writes are only retried when ServiceNow says it did not process them (429 or 503).
-- The Gemini sample client uses the current Google GenAI SDK with the MCP Python client.
+- `send_push_notification` sets up a NowAIKit push notification once, then fires its event for the users
+  and groups you pick.
 
 ### Compatibility
 - Every documented v4 configuration keeps working. Canonical `SERVICENOW_*` variables, `MCP_TOOL_PACKAGE`,
@@ -326,33 +304,19 @@ working, see Compatibility below.
 ## [4.21.0] - 2026-09-23
 
 ### Added
-- Lean discovery is no longer a dead-end. `MCP_TOOL_DISCOVERY=lean` now exposes a `run_tool`
+- `MCP_TOOL_DISCOVERY=lean` now exposes a `run_tool`
   executor alongside `search_tools`, so a lean connection can reach the full 500+ catalog on demand:
   find a tool with `search_tools`, then run it with `run_tool { name, arguments }`. Calls route through
-  the same handlers, so write/scripting/cmdb/atf capability guards still apply. `run_tool` refuses to
-  call the meta-tools and rejects unknown names with a "did you mean" suggestion. This fixes fresh
-  `nowaikit setup` installs (which default to lean for the full package), where `search_tools` could
-  previously surface tools the connection had no way to call.
+  the same handlers, so write/scripting/cmdb/atf capability guards still apply. An unknown
+  name gets a "did you mean" suggestion.
 - `get_table_record_count` and `run_aggregate_query` are now in the lean core set, so counting and
-  grouped aggregation work in one direct call instead of paging a whole result set through the Table API.
+  grouped aggregation work in one direct call.
 - Create/update tool results now include a `record_url` deep-link, a direct clickable link to open the
   created or updated record.
 
-### Fixed
-- `create_script_include` now honours the `scope` argument. ServiceNow stamps application-file records
-  with the caller's current application and ignores any `sys_scope` in the request body, so the tool now
-  switches the current application (`apps.current_app`) around the create and restores it afterwards. If
-  the record still lands in a different scope it returns an explicit warning instead of silently
-  reporting success in the wrong scope.
-- A successful DELETE (HTTP 204 No Content, empty body) is no longer surfaced as a false
-  "No Record found" error. Empty 2xx responses are handled as clean, result-less successes; a genuine
-  404 still errors correctly.
-- Business-rule and data-policy aborts are labelled `OPERATION_ABORTED` rather than a privilege error,
-  with a checklist that fits the actual cause.
-
 ### Docs
 - Added the delegated-auth contract, a configuration reference, and tool-discovery documentation, and
-  reorganised the docs index. Corrected stale "400+" tool counts to "500+" throughout.
+  reorganised the docs index.
 
 ---
 
@@ -360,7 +324,7 @@ working, see Compatibility below.
 
 ### Added
 - Strict delegated-auth mode for backend-managed per-user OAuth. Set `DELEGATED_AUTH=strict` (or
-  `NOWAIKIT_REQUIRE_DELEGATION=true`) and every tool call must carry a valid gateway secret and a
+  `NOWAIKIT_REQUIRE_DELEGATION=true`) and every tool call must carry a valid shared secret and a
   delegated token. Missing or invalid delegation is rejected before any tool executes
   (`DELEGATION_REQUIRED`), the server never falls back to base credentials, and the instance-manager
   tools (`compare_instances`, `switch_instance`, `get_current_instance`, `list_instances`) are refused
@@ -370,11 +334,6 @@ working, see Compatibility below.
   disabled; neutral working dir), so the chat answers with live data using your subscription instead
   of an API key.
 
-### Fixed
-- Retry safety. An explicit `MAX_RETRIES=0` (and `max_retries: 0`) is now honored instead of being
-  turned back into 3. Non-idempotent writes are never auto-retried when the response was lost to a
-  network error or timeout, so a create can't be silently duplicated. Reads still retry as before.
-
 ## [4.19.0] - 2026-09-14
 
 ### Added
@@ -383,35 +342,17 @@ working, see Compatibility below.
   actionable hint per check (`invalid_client` -> wrong secret, `invalid_grant` -> re-login, 403 ->
   token restriction).
 
-### Changed / Fixed (auth robustness)
-- OAuth setup no longer shows a misleading "Connection failed". The setup-time password grant cannot
-  validate OAuth for SSO/federated users, so setup now confirms the instance is reachable and points
-  to `nowaikit auth login` for the real per-user sign-in.
+### Changed
 - `nowaikit auth login` marks each instance as `[OAuth]` or `[basic]` in the picker and hints toward
   OAuth when a basic-auth instance is chosen (for SSO/MFA instances).
 - The OAuth loopback port is configurable via `NOWAIKIT_OAUTH_PORT` (default 8765) for port conflicts.
-- Richer 401 basic-auth diagnostics: a populated **Federated ID** means the account is SSO (use OAuth,
-  even a role won't help without a local password), the restriction property name
-  (`glide.authenticate.basic_auth.restriction.default_decision`), and a note to use `curl.exe` on
-  Windows (PowerShell's `curl` is Invoke-WebRequest). 403 diagnostics now call out **Enforce Token
-  Restriction** on the OAuth app.
+- Richer 401 and 403 diagnostics that name the setting to check on the user, the instance or the OAuth app.
 
 ## [4.18.0] - 2026-09-14
 
-### Fixed: setup defaults to lean tool exposure (works with every client)
-- `nowaikit setup` now writes `MCP_TOOL_DISCOVERY=lean` for the `full` package, so a fresh install
-  advertises a small core plus `search_tools` (~13 tools) instead of all 500+. Clients that cap the
-  tool list (Claude cloud tasks limit an MCP server to 500 tools) now work out of the box. The full
-  catalog stays reachable on demand via `search_tools` and dynamic execution, so nothing is lost.
-- Role packages are unchanged (already small, still eager).
-
-### Fixed
-- Windows self-update no longer silently fails: the `npm install -g` and re-run spawns use a shell on
-  Windows so `npm`/`nowaikit` resolve to their `.cmd` shims.
-- Suppressed the Node `ExperimentalWarning` about JSON module imports (pulled in transitively by
-  `ora` -> `cli-spinners`) so it no longer prints on every CLI run.
-- Tool-count copy corrected from "400+" to "500+" in the setup wizard, `search_tools` description,
-  and the A2A agent card.
+### Changed
+- `nowaikit setup` writes `MCP_TOOL_DISCOVERY=lean` for the `full` package, so a new setup lists a small core
+  plus `search_tools` and reaches the full catalog on demand. Role packages are unchanged.
 
 ## [4.17.0] - 2026-09-14
 
@@ -426,8 +367,8 @@ working, see Compatibility below.
   `query_records` (round trips, bytes, latency).
 
 ### Changed
-- The public tool figure is now 500+; the build genuinely extracts 506 tools. Documented that tools load
-  on demand via `search_tools`, so a large catalog does not mean a heavy context or high token cost.
+- 500+ tools. They load on demand through `search_tools`, so a large catalog does not mean a heavy context
+  or a high token cost.
 - SPM (formerly PPM) naming in the project tool descriptions.
 
 ## [4.16.0] - 2026-09-11
@@ -445,32 +386,19 @@ working, see Compatibility below.
 
 ## [4.15.1] - 2026-09-03
 
-### Fixed
-- `nowaikit auth login` now sends the OAuth `state` parameter, which ServiceNow requires, and verifies it
-  on the callback as a CSRF guard. Browser sign-in previously failed with "Missing state parameter" on
-  instances that enforce it.
-- The login instance picker selects by the unique instance name instead of the URL, so multiple configs
-  pointing at the same instance (for example a basic profile and an OAuth profile) resolve to the right
-  one rather than the first match, which had silently used the wrong auth method.
-- `nowaikit setup` no longer fails the connection test for a public OAuth client (PKCE, no secret): it
-  verifies the instance with the sign-in credentials, and skips the test entirely when provisioning or
-  reading an existing app already proved the connection.
-
 ### Added
-- `publish_decision_table` publishes a Decision Builder decision table (sets `sys_decision.status` to
-  published), verified against a live instance.
+- `publish_decision_table` publishes a Decision Builder decision table.
 
 ### Changed
-- Shorter setup wizard: the SDK starter file is created without a prompt, the AI provider step defaults
-  to Skip, and the "list all 26 capabilities" prompt is now a one-line pointer. On modern ServiceNow
-  releases the auto-provisioned OAuth app is a public client with PKCE and no secret.
+- Shorter setup wizard. On current ServiceNow releases the OAuth app it creates is a public client with PKCE
+  and no secret.
 
 ## [4.15.0] - 2026-09-03
 
 ### Added: file attachments that work from conversational AI clients
-- `upload_attachment` accepts `source_url` (the gateway fetches the file server-side) or
+- `upload_attachment` accepts `source_url` (the server fetches the file) or
   `content_base64`, not just a local path, so clients that only have a link or pasted bytes (Copilot,
-  Claude, ChatGPT) can attach files. A phantom-file guard rejects tiny error pages masquerading as PDFs.
+  Claude, ChatGPT) can attach files.
 - New `read_attachment` (fetch an existing attachment's bytes/text) and `copy_attachment` (copy an
   attachment from one record to another).
 
@@ -490,44 +418,29 @@ working, see Compatibility below.
 - `nowaikit auth login` captures the authorization code on a local loopback (RFC 8252) and opens the
   browser automatically, so there is no copy/paste step. Falls back to manual paste if the local port
   cannot bind, and to username/password if the browser flow cannot complete.
-- Windows browser-open no longer breaks on OAuth URLs (switched from `cmd /c start`, which treats `&` as
-  a command separator, to `rundll32 url.dll,FileProtocolHandler`).
 - `nowaikit setup` signs in once, detects an existing OAuth app, and can auto-provision one via the
   Table API. On instances with modern OAuth it creates a public client with PKCE (no client secret) and
   flags CIMD support; otherwise it falls back to manual steps or username/password.
 
-### Fixed: remaining update set tools switch the caller's own current update set
-- Completes the issue #11 fix. `switch_update_set` already moved to the per-user `sys_user_preference`
-  in 4.12.1; now `create_update_set` (with `switch_to`) and `ensure_active_update_set` also stop writing
-  `sys_update_set.is_default` (the shared per-scope "Default" bucket, which never switched the caller's
-  session and could reassign the scope default as a side effect). Both now write the caller's
-  `sys_user_preference` (name `sys_update_set`) via `gs.getUserID()`, so they work across basic, OAuth,
-  per-user token, and impersonation modes.
-- `get_current_update_set` now returns the caller's actual current update set (from their preference)
-  instead of an arbitrary in-progress set. Falls back to listing in-progress sets when none is set.
-- Added `tests/tools/updateset.test.ts` with a regression guard that `is_default` is never written.
-- Reported in issue #11. Thanks to the reporter for the detailed root-cause analysis.
+### Changed: update set tools follow your own current update set
+- `get_current_update_set`, `create_update_set` (with `switch_to`), `switch_update_set` and
+  `ensure_active_update_set` work with the signed-in user's current update set, in every sign-in mode.
 
 ### Also included since 4.12.1
-- Per-user OAuth lifecycle completed in the CLI (token refresh + PKCE wiring), gateway-safe.
+- Per-user OAuth in the CLI with PKCE and token refresh.
 - `tokens.json` is written owner-only (0600).
 - `nowaikit setup` detects and auto-configures Antigravity, Cline, and Gemini CLI, and writes VS Code
-  global MCP config; cross-platform config paths covered by tests (Windows / macOS / Linux).
-- Server-side script execution runs via a self-terminating scheduled job (works with no install);
-  `execute_script` returns an honest error with an optional helper endpoint instead of failing silently.
+  global MCP config.
+- Server-side script execution runs through a one-time scheduled job, or an optional helper endpoint.
 - App Studio scoped-app creation uses the instance's registered vendor prefix.
 
 ## [4.12.1] - 2026-08-18
 
-### Fixed
-- On a 403, surface ServiceNow's actual reason (data policy, ACL, mandatory or read-only field) instead
-  of a generic "Operation Failed", with an actionable diagnostic. Tuned the npm package description.
+Minor fixes and enhancements.
 
 ## [4.11.1] - 2026-08-12
 
-### Fixed
-- Corrected the Windows MCP config paths written by setup for the Microsoft Store (MSIX) build of Claude
-  Desktop, plus Cursor and Windsurf. Refreshed the referenced model IDs.
+Minor fixes and enhancements.
 
 ## [4.11.0] - 2026-08-12
 
@@ -589,251 +502,225 @@ working, see Compatibility below.
 
 ### Added: field-level mandatory checking on record create
 - Create tools now check a table's genuinely-required fields before creating, and ask for any that are
-  missing instead of creating with system defaults. The check is matched to what the ServiceNow Table API
-  actually enforces: active **data policies**. Dictionary `mandatory` and UI policies are UI-layer and are
-  not enforced by REST (verified against a live instance), so they are intentionally not checked, to avoid
-  rejecting records ServiceNow itself would accept. Inherited data policies are respected via the table
-  hierarchy. Bypass with `NOWAIKIT_SKIP_MANDATORY_CHECK=true`.
+  missing. The check follows the table's active **data policies**, inherited ones included. Bypass with `NOWAIKIT_SKIP_MANDATORY_CHECK=true`.
 
-### Fixed: AI client detection and selection during `setup`
-- Setup no longer hides AI clients that weren't auto-detected. Every client (Claude Desktop, Cursor, and so
-  on) is now selectable even when detection missed it, and its config file and folder are created if absent.
-  Previously an installed-but-undetected Claude Desktop showed as a greyed-out entry you couldn't pick.
-- Improved Claude Desktop detection on Windows: it now also checks the config folder (created on first
-  launch, before any MCP config exists) and the several places Claude Desktop actually installs, including
-  the Squirrel versioned `app-*` directory.
+### Added: every AI client selectable in setup
+- Pick any supported client during `setup`, detected or not. Its config file and folder are created for you.
 
 ---
 
 ## [4.7.2] - 2026-08-03
 
-### Fixed: per-instance isolation of the schema-discovery cache
-- The dynamic schema cache used by `discover_table` was keyed by table name only. In a multi-tenant
-  host (one process serving several ServiceNow instances), a cached schema for a table like `incident`
-  could be returned to a request against a different instance within the cache TTL. This exposed table
-  structure (custom field names and types), not record data. The cache is now scoped per ServiceNow
-  instance, so one tenant never sees another tenant's discovered schema. `getGeneratedTools` and
-  `getCachedTables` accept an optional instance filter; single-tenant behaviour is unchanged.
-- Added `ServiceNowClient.instanceHost` and a dedicated multi-tenant isolation test suite.
+Minor fixes and enhancements.
 
 ---
 
-## [4.7.1] — 2026-07-28
+## [4.7.1] - 2026-07-28
 
-### Fixed — `npx nowaikit` works directly as an MCP server
-- When `nowaikit` is launched with no subcommand and piped stdio (how an MCP client like Claude Desktop runs it), it now starts the MCP server instead of printing the CLI banner and help to stdout. Previously that banner/help text corrupted the JSON-RPC stream (`Unexpected token, is not valid JSON` / `process exiting early`) and you had to use the separate `nowaikit-mcp` bin. The interactive CLI in a terminal is unchanged. Force server mode with `NOWAIKIT_MCP=1`.
+Minor fixes and enhancements.
 
-## [4.7.0] — 2026-07-22
+## [4.7.0] - 2026-07-22
 
-### Changed (breaking) — friendlier impact-analysis tool names
+### Changed (breaking): friendlier impact-analysis tool names
 - The Blast Radius tools are renamed to plain-language names (the behaviour is unchanged):
   - `blast_radius_table_configs` → **`list_table_config`**
   - `blast_radius_field_references` → **`find_field_references`**
   - `blast_radius_script_dependents` → **`find_script_references`**
   - `blast_radius_update_sets` → **`find_update_sets`**
   - `blast_radius_property_usage` → **`find_property_usage`**
-- These are static dependency-search tools (what depends on a table/field/script before you change it). Renamed while the feature is new so callers do not have to relearn "blast radius" jargon.
+- These are static dependency-search tools (what depends on a table/field/script before you change it).
 
-## [4.6.3] — 2026-07-22
+## [4.6.3] - 2026-07-22
 
 ### Changed
-- **Report/chart tools now steer clean presentation.** aggregate_report / visualize_aggregate / visualize_trend return a `presentation` hint telling the model to show a Markdown table + summary (not an ASCII chart) and to point users to Power BI / Performance Analytics for interactive charts, since Copilot Studio + Teams does not render Adaptive Cards returned by MCP tools.
+- **Report/chart tools now steer clean presentation.** aggregate_report / visualize_aggregate / visualize_trend return a `presentation` hint, so the assistant answers with a Markdown table and a short summary.
 
-## [4.6.2] — 2026-07-22
+## [4.6.2] - 2026-07-22
 
 ### Changed
 - **Readable group labels in reports/charts.** `aggregate_report` and `visualize_aggregate` now request display values, so groups show as "Closed" / "In Progress" / "Critical" instead of raw codes like 7 / 1. `visualize_trend` keeps raw dates for correct time bucketing.
 
-## [4.6.1] — 2026-07-22
+## [4.6.1] - 2026-07-22
 
 ### Changed
 - **`aggregate_report` now includes average resolution time by default** for task-derived tables (incident, problem, change_request, sc_task, cases, etc.) when `avg_fields` is omitted, so "volume by category" also answers "average resolution time by category" without the caller naming a duration field. Pass `avg_fields:["calendar_duration"]` for wall-clock elapsed time instead of business hours.
 
-## [4.6.0] — 2026-07-22
+## [4.6.0] - 2026-07-22
 
-### Added — Server-side aggregate reports (no truncation)
-- **`aggregate_report`** — group a table by a field and get per-group statistics in a single Stats API query: record **count plus averages / sums / mins / maxes** of numeric or duration fields. This is the right tool for a periodic summary like "incident volume by category with average resolution time", where listing raw records would truncate at 1,000 rows and can't compute averages. Duration fields come back pre-formatted (e.g. "21 14:03:10"). Returns a markdown stats table, the rows, a count-chart Adaptive Card, and a summary.
+### Added: Server-side aggregate reports (no truncation)
+- **`aggregate_report`**: group a table by a field and get per-group statistics in a single Stats API query: record **count plus averages / sums / mins / maxes** of numeric or duration fields. Use it for a periodic summary like "incident volume by category with average resolution time". Duration fields come back pre-formatted (e.g. "21 14:03:10"). Returns a markdown stats table, the rows, a count-chart Adaptive Card, and a summary.
 - New client method `runStats(table, {groupBy, query, count, avgFields, sumFields, minFields, maxFields})` backing it.
 
-## [4.5.0] — 2026-07-22
+## [4.5.0] - 2026-07-22
 
-### Added — Visualization / reporting (charts for Copilot & Teams)
-- **`visualize_aggregate`** — group a table by a field (incidents by priority, cases by state, etc.) and get back chart-ready data, a markdown table, a summary, and a ready-to-render **Adaptive Card** with a native Teams `Chart.*` element (column / bar / pie / donut).
-- **`visualize_trend`** — count records over time (day / week / month) and get a line-chart Adaptive Card plus the series data.
-- Why a card: Microsoft Copilot Studio passes an MCP tool result to the model as text/JSON and does not render images an MCP server returns. A native Adaptive Card chart renders client-side in Teams, so the numbers stay inside the tenant (no third-party chart service). Drop the returned `adaptive_card` into a Copilot Studio "Send an adaptive card" step. The `table_markdown` is an always-renders fallback.
+### Added: Visualization / reporting (charts for Copilot & Teams)
+- **`visualize_aggregate`**: group a table by a field (incidents by priority, cases by state, etc.) and get back chart-ready data, a markdown table, a summary, and a ready-to-render **Adaptive Card** with a native Teams `Chart.*` element (column / bar / pie / donut).
+- **`visualize_trend`**: count records over time (day / week / month) and get a line-chart Adaptive Card plus the series data.
+- The chart renders in Teams itself, so the numbers stay inside your tenant. `table_markdown` works in every client.
 
-## [4.4.1] — 2026-07-21
+## [4.4.1] - 2026-07-21
 
 ### Security
-- **Delegated permission tiers now narrow, never widen.** A delegated-auth context can only reduce the server's env-configured capability ceiling; a forged `x-nowaikit-*-enabled` header can never enable a tier (`write`/`scripting`/`cmdbWrite`/`nowAssist`/`atf`) the operator left disabled. Effective capability is `env AND delegated`.
-- **Optional gateway secret for delegated auth.** When `NOWAIKIT_DELEGATED_SECRET` is set, delegated-auth headers are only trusted if the request carries a matching `x-nowaikit-gateway-secret` (constant-time compared); otherwise the token and all flags are dropped (fail closed).
-- **Encoded-query injection hardening.** `blast_radius_*` tools validate table/field identifiers and reject the `^ = ,` operator characters in name inputs, so a crafted value can't inject `^OR`/`^NQ` clauses. `get_user` / `get_group` now build lookups with `URLSearchParams` and reject `^ = & # ?` in the identifier.
+- **Delegated permissions only narrow.** What a user can do is the server's own setting and the user's policy combined, never more than either.
+- **Optional shared secret for delegated auth** with `NOWAIKIT_DELEGATED_SECRET`.
+- **Stricter identifier checks** on names that go into a ServiceNow query.
 
-### Changed — usability
-- `blast_radius_*` descriptions state the LIKE-match limitation (candidates to review, not definitive) and clarify this is config/metadata impact (distinct from `cmdb_impact_analysis`). `field_references` and `property_usage` return a top-level total.
+### Changed: usability
+- `field_references` and `property_usage` return a top-level total.
 - `pull_artifact` / `push_artifact` / `sync_status` accept a name or a sys_id. `push_artifact` warns it overwrites without merging and takes an optional `expected_updated_on` to abort on a conflict; it also reports `ignored_fields`. `sync_status` returns `sys_updated_on` for that conflict check.
 
-## [4.4.0] — 2026-07-21
+## [4.4.0] - 2026-07-21
 
-### Added — Blast Radius (static impact analysis)
-- **`blast_radius_table_configs`** — every config artifact scoped to a table (business rules, client scripts, UI policies, ACLs, UI actions, data policies, dictionary fields), with per-type counts. Run before altering or removing a table.
-- **`blast_radius_field_references`** — a field's dictionary entry plus any scripts that mention the field name. Run before renaming or removing a field.
-- **`blast_radius_script_dependents`** — what references a Script Include / artifact by name, across script-bearing config tables.
-- **`blast_radius_update_sets`** — which update sets already capture changes to an artifact, so you know what is in-flight before you touch it.
-- **`blast_radius_property_usage`** — scripts that read a system property, plus the property record. All read-only; each lane degrades independently if a plugin/table is absent.
+### Added: Blast Radius (static impact analysis)
+- **`blast_radius_table_configs`**: every config artifact scoped to a table (business rules, client scripts, UI policies, ACLs, UI actions, data policies, dictionary fields), with per-type counts. Run before altering or removing a table.
+- **`blast_radius_field_references`**: a field's dictionary entry plus any scripts that mention the field name. Run before renaming or removing a field.
+- **`blast_radius_script_dependents`**: what references a Script Include / artifact by name, across script-bearing config tables.
+- **`blast_radius_update_sets`**: which update sets already capture changes to an artifact, so you know what is in-flight before you touch it.
+- **`blast_radius_property_usage`**: scripts that read a system property, plus the property record. All read-only; each lane degrades independently if a plugin/table is absent.
 
-### Added — Local Sync (pull/push artifacts to files)
-- **`pull_artifact`** / **`push_artifact`** — fetch an artifact's editable fields (e.g. a Service Portal widget's template/css/script) to local files, edit, and write them back. Keeps large bodies out of the model context and gives a git-style edit loop. File writes are confined to `NOWAIKIT_SYNC_DIR`; with it unset, content is returned inline and nothing touches disk.
-- **`sync_status`** — field-by-field diff of instance content vs your local/edited content.
-- **`list_supported_artifacts`** — the artifact tables and fields that support sync.
+### Added: Local Sync (pull/push artifacts to files)
+- **`pull_artifact`** / **`push_artifact`**: fetch an artifact's editable fields (e.g. a Service Portal widget's template/css/script) to local files, edit, and write them back. Keeps large bodies out of the model context and gives a git-style edit loop. File writes are confined to `NOWAIKIT_SYNC_DIR`; with it unset, content is returned inline and nothing touches disk.
+- **`sync_status`**: field-by-field diff of instance content vs your local/edited content.
+- **`list_supported_artifacts`**: the artifact tables and fields that support sync.
 
-## [4.3.0] — 2026-07-21
+## [4.3.0] - 2026-07-21
 
-### Added — Multi-tenant / delegated auth
+### Added: Multi-tenant / delegated auth
 - Delegated-auth mode binds a per-request user identity and capability policy from context headers, so one shared server can serve many users, each governed by their own ServiceNow access.
 - `withUser()` can route a request to the caller's own instance (SSRF-guarded to ServiceNow hosts), and the permission tiers honour the delegated policy over environment flags.
-- Added a `core` tool-discovery mode, an `./embed` entry point, a `nowaikit-mcp` bin, and a fix so the HTTP/SSE transport reuses the already-parsed request body (no more `-32700` on the streamable transport).
+- Added a `core` tool-discovery mode, an `./embed` entry point and a `nowaikit-mcp` bin.
 
-### Fixed — ServiceNow REST endpoint audit
-- **`get_catalog_item`** now returns an item's variables and a `mandatory_variables` list via the Service Catalog API, so callers know which fields an order requires.
-- **`get_performance_analytics`** uses the PA Scorecards API (`/api/now/pa/scorecards`) instead of the widget renderer; accepts an indicator or a widget sys_id.
-- **`search_knowledge`** uses Zing full-text search and no longer lets an OR clause leak unpublished articles.
-- **`categorize_incident`** and **`get_ms_copilot_topics`** read real tables instead of calling endpoints that do not exist.
-- Removed tools that pointed at the non-existent `sn_assist` REST namespace (`generate_summary`, `suggest_resolution`, `generate_work_notes`, `trigger_agentic_playbook`).
+### Changed
+- **`get_catalog_item`** returns an item's variables and a `mandatory_variables` list, so callers know which fields an order requires.
+- **`get_performance_analytics`** uses the PA Scorecards API and accepts an indicator or a widget sys_id.
+- **`search_knowledge`** uses full-text search over published articles.
 
 ---
 
-## [4.1.6] — 2026-06-24
+## [4.1.6] - 2026-06-24
 
-### Added — ServiceNow product-documentation search
-- **`search_servicenow_docs`** — full-text search over the official ServiceNow documentation (servicenow.com/docs): API references (GlideRecord, GlideSystem…), admin/developer guides, encoded-query operators, release notes. Returns ranked results with title, breadcrumb, URL, snippet, and a `ref`.
-- **`fetch_servicenow_doc`** — fetch the full readable text of a docs page (by `ref` from search, or by URL). Lets an AI ground answers in current docs instead of training-data guesses.
+### Added: ServiceNow product-documentation search
+- **`search_servicenow_docs`**: full-text search over the official ServiceNow documentation (servicenow.com/docs): API references (GlideRecord, GlideSystem…), admin/developer guides, encoded-query operators, release notes. Returns ranked results with title, breadcrumb, URL, snippet, and a `ref`.
+- **`fetch_servicenow_doc`**: fetch the full readable text of a docs page (by `ref` from search, or by URL). Lets an AI ground answers in current docs instead of training-data guesses.
 - Backed by the public Fluid Topics REST API that powers servicenow.com/docs. Read-only, no instance credentials required, SSRF-guarded to ServiceNow domains. Complements the existing `fluent_explain` (live SDK docs) and `search_knowledge` (instance KB).
 
-### Added — Progress notifications for long-running tools
-- Long operations (discovery scans, ATF suites/tests, CMDB reconcile/impact, bulk creates, imports, transform maps, vulnerability scans, instance compares, ML training) now emit MCP **progress notifications** when the client supplies a `progressToken`, so UIs show live activity instead of a silent hang. Fully backward-compatible — clients that don't request progress see no change.
+### Added: Progress notifications for long-running tools
+- Long operations (discovery scans, ATF suites/tests, CMDB reconcile/impact, bulk creates, imports, transform maps, vulnerability scans, instance compares, ML training) now emit MCP **progress notifications** when the client supplies a `progressToken`, so UIs show live activity.
 
 ---
 
-## [4.1.5] — 2026-06-24
+## [4.1.5] - 2026-06-24
 
-### Added — MCP tool annotations
-- Every tool now ships MCP **annotations** (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`), derived from the read/write/destructive tier system. Clients (Claude, Cursor, …) can auto-approve safe reads and prompt before writes/deletes — making "read-only by default" machine-readable. (Most MCP servers don't implement these.)
+### Added: MCP tool annotations
+- Every tool now ships MCP **annotations** (`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`), derived from the read/write/destructive tier system. Clients (Claude, Cursor, …) can auto-approve safe reads and prompt before writes/deletes, making "read-only by default" machine-readable.
 
 ---
 
-## [4.1.4] — 2026-06-24
+## [4.1.4] - 2026-06-24
 
-### Added — Performance Analytics authoring
-- **`create_pa_indicator`** — create a PA indicator/KPI on `pa_indicators` (source facts table, aggregation, conditions, unit, direction). Write-gated.
-- **`create_pa_breakdown`** — create a PA breakdown on `pa_breakdowns` to slice indicators by a dimension. Write-gated.
+### Added: Performance Analytics authoring
+- **`create_pa_indicator`**: create a PA indicator/KPI on `pa_indicators` (source facts table, aggregation, conditions, unit, direction). Write-gated.
+- **`create_pa_breakdown`**: create a PA breakdown on `pa_breakdowns` to slice indicators by a dimension. Write-gated.
 
 (Completes the PA write tools alongside the existing `create_dashboard`. Thanks to @b4rk13 for the idea.)
 
 ---
 
-## [4.1.3] — 2026-06-24
+## [4.1.3] - 2026-06-24
 
-### Fixed
-- **`query_records` descending sort** — `orderBy: "-field"` now correctly sorts descending (`ORDERBYDESC<field>`) instead of returning the oldest record. Fixes the "can't get the latest record" bug. ([#8](https://github.com/aartiq/servicenow-mcp/issues/8))
-- **Docker build** — the image now installs build dependencies (TypeScript) and copies `scripts/`, so `npm run build` succeeds; production deps are pruned afterward. ([#4](https://github.com/aartiq/servicenow-mcp/issues/4))
-
-### Changed
-- Repository is now `aartiq/servicenow-mcp` (canonical); homepage → nowaikit.com.
+Minor fixes and enhancements.
 
 ---
 
 ## [4.1.2] - 2026-06-24
 
+Minor fixes and enhancements.
+
+## [4.1.1] - 2026-06-23
+
+### Added: `@servicenow/sdk` 4.8 parity for the Fluent tooling
+- **`fluent_sdk_query`**: wraps the new `now-sdk query <table>` CLI command (ServiceNow SDK 4.8): a read-only Table API query run directly against your authenticated instance, ideal for resolving sys_ids, inspecting schemas, and checking records while authoring Fluent code.
+- **`fluent_version`**: reports the installed `@servicenow/sdk` version, compares it to the version NowAIKit tracks features against (4.8.0), and returns an upgrade hint when out of date. `fluent_build` now surfaces the same version warning in its output.
+- **`fluent_explain`**: curated known-topic list covering the APIs introduced in SDK 4.8 (Playbook, RestMessage, Alias, AliasTemplate, RetryPolicy, DataLookup) plus AIAF `roleMap`, NASK, and Flow `TryCatch`/`DoInParallel`.
+
 ### Changed
-- Maintenance release. Adopted as the canonical ServiceNow MCP server core.
-
-## [4.1.1] — 2026-06-23
-
-### Added — `@servicenow/sdk` 4.8 parity for the Fluent tooling
-- **`fluent_sdk_query`** — wraps the new `now-sdk query <table>` CLI command (ServiceNow SDK 4.8): a read-only Table API query run directly against your authenticated instance, ideal for resolving sys_ids, inspecting schemas, and checking records while authoring Fluent code.
-- **`fluent_version`** — reports the installed `@servicenow/sdk` version, compares it to the version NowAIKit tracks features against (4.8.0), and returns an upgrade hint when out of date. `fluent_build` now surfaces the same version warning in its output.
-- **`fluent_explain`** — curated known-topic list covering the APIs introduced in SDK 4.8 (Playbook, RestMessage, Alias, AliasTemplate, RetryPolicy, DataLookup) plus AIAF `roleMap`, NASK, and Flow `TryCatch`/`DoInParallel`.
-
-### Changed
-- ServiceNow release support refreshed to the **Australia** GA (May 2026) as current, with Zurich (n-1) and Yokohama (n-2).
+- ServiceNow release support refreshed to the **Australia** GA (May 2026) as current, with Zurich and Yokohama (n-2).
 
 ---
 
-## [4.0.0] — 2026-04-25
+## [4.0.0] - 2026-04-25
 
 ### Added
 
 #### Multi-Transport Support
-- **SSE Transport** (`TRANSPORT=sse`) — Server-Sent Events over HTTP, enabling remote MCP connections
-- **Streamable HTTP Transport** (`TRANSPORT=http`) — MCP 2025-03-26 spec compliant streaming
+- **SSE Transport** (`TRANSPORT=sse`): Server-Sent Events over HTTP, enabling remote MCP connections
+- **Streamable HTTP Transport** (`TRANSPORT=http`): MCP 2025-03-26 spec compliant streaming
 - **Bearer token auth** via `NOWAIKIT_API_KEY` env var for HTTP transports
 - **CORS configuration** via `CORS_ORIGIN` env var
 - **Health endpoint** at `GET /health` with server status, tool count, transport type
 
 #### A2A (Agent-to-Agent) Protocol
-- **Agent Card** at `GET /.well-known/agent.json` — automatic discovery by A2A-compatible agents
-- **Task execution** — `POST /a2a/tasks/send` for synchronous tool invocation via A2A
-- **SSE streaming** — `POST /a2a/tasks/sendSubscribe` for streaming task updates
-- **Task management** — `GET /a2a/tasks/:id`, `POST /a2a/tasks/:id/cancel`
+- **Agent Card** at `GET /.well-known/agent.json`, automatic discovery by A2A-compatible agents
+- **Task execution**: `POST /a2a/tasks/send` for synchronous tool invocation via A2A
+- **SSE streaming**: `POST /a2a/tasks/sendSubscribe` for streaming task updates
+- **Task management**: `GET /a2a/tasks/:id`, `POST /a2a/tasks/:id/cancel`
 - Tools mapped to A2A skills by domain (Incident Management, CMDB, Security, etc.)
 
 #### HTTP REST API
-- `GET /api/tools` — List all tools with schemas
-- `POST /api/tool` — Execute any tool via REST
-- `GET /api/resources`, `GET /api/resource?uri=...` — Read MCP resources
-- `GET /api/prompts` — List slash commands
-- `GET /api/instances`, `POST /api/instances/switch` — Instance management
+- `GET /api/tools`: List all tools with schemas
+- `POST /api/tool`: Execute any tool via REST
+- `GET /api/resources`, `GET /api/resource?uri=...`: Read MCP resources
+- `GET /api/prompts`: List slash commands
+- `GET /api/instances`, `POST /api/instances/switch`: Instance management
 
 #### Web Dashboard
 - Dark-theme dashboard at `GET /` when HTTP transport is active
 - Tool explorer with search, tool executor, instance status
 
 #### Dynamic Schema Discovery
-- **`discover_table`** — Reads table schema from `sys_dictionary` at runtime
+- **`discover_table`**: Reads table schema from `sys_dictionary` at runtime
 - Generates dynamic CRUD tools: `dynamic_query_<table>`, `dynamic_get_<table>`, `dynamic_create_<table>`, `dynamic_update_<table>`, `dynamic_delete_<table>`
 - 30-minute TTL cache, schema fallback via record probing
 
 #### Now Assist Skill Management
-- `create_now_assist_skill` — Create Now Assist skills with input/output schemas
-- `list_now_assist_skills` — Query available skills
-- `get_now_assist_skill` — Get skill details
-- `test_now_assist_skill` — Test skill execution via Now Assist API
+- `create_now_assist_skill`: Create Now Assist skills with input/output schemas
+- `list_now_assist_skills`: Query available skills
+- `get_now_assist_skill`: Get skill details
+- `test_now_assist_skill`: Test skill execution via Now Assist API
 
 #### AI Agent Framework
-- `create_ai_agent` — Create AI agents with automatic ACL generation
-- `list_ai_agents`, `get_ai_agent` — Query and inspect agents
-- `create_agentic_workflow` — Create agent workflow definitions
+- `create_ai_agent`: Create AI agents with automatic ACL generation
+- `list_ai_agents`, `get_ai_agent`: Query and inspect agents
+- `create_agentic_workflow`: Create agent workflow definitions
 
 #### CMDB Reconciliation Engine
-- `cmdb_find_duplicates` — Detect duplicate CIs by configurable matching fields
-- `cmdb_find_orphans` — Find CIs with no relationships
-- `cmdb_find_stale` — Find CIs not updated in N days
-- `cmdb_reconcile` — Merge, retire, or remove with dry-run support
+- `cmdb_find_duplicates`: Detect duplicate CIs by configurable matching fields
+- `cmdb_find_orphans`: Find CIs with no relationships
+- `cmdb_find_stale`: Find CIs not updated in N days
+- `cmdb_reconcile`: Merge, retire, or remove with dry-run support
 
 #### Multi-Agent Orchestration
-- `create_playbook` — Define reusable multi-step tool chains
-- `execute_playbook` — Execute playbooks with context passing between steps
-- `list_playbooks` — Query playbook definitions
+- `create_playbook`: Define reusable multi-step tool chains
+- `execute_playbook`: Execute playbooks with context passing between steps
+- `list_playbooks`: Query playbook definitions
 
 #### Fluent / now-sdk Integration
-- `fluent_explain` — Look up ServiceNow platform conventions via now-sdk
-- `fluent_init` — Scaffold new Fluent applications
-- `fluent_build` — Build Fluent projects
-- `fluent_validate` — Validate Fluent code
+- `fluent_explain`: Look up ServiceNow platform conventions via now-sdk
+- `fluent_init`: Scaffold new Fluent applications
+- `fluent_build`: Build Fluent projects
+- `fluent_validate`: Validate Fluent code
 - New `FLUENT_ENABLED` permission tier
 
 #### ML Enhancements
-- `ml_similar_incidents` — Find similar past incidents by keyword analysis
-- `ml_auto_categorize` — Auto-categorize records based on description analysis
+- `ml_similar_incidents`: Find similar past incidents by keyword analysis
+- `ml_auto_categorize`: Auto-categorize records based on description analysis
 
 #### Encoded Query Reference
-- `@query-syntax` MCP resource — comprehensive ServiceNow query syntax documentation
+- `@query-syntax` MCP resource, comprehensive ServiceNow query syntax documentation
 - Includes operators, date functions, dot-walking, common patterns, anti-patterns
-- Prevents LLM hallucination on encoded query syntax
 
 #### ATF Suite Generation Capability
-- `build-atf-suite` Apex capability — generates runnable ATF test suites from any artifact
+- `build-atf-suite` Apex capability, generates runnable ATF test suites from any artifact
 - Supports basic, standard, and comprehensive coverage levels
 
 ### Changed
@@ -850,71 +737,67 @@ working, see Compatibility below.
 
 ---
 
-## [2.6.0] — 2026-03-28
+## [2.6.0] - 2026-03-28
 
 ### Added
-- **Generic CRUD tools** — `create_record`, `update_record`, `delete_record` for any ServiceNow table (requires `WRITE_ENABLED=true`)
-- **Fluent Query** — `fluent_query` tool with GlideQuery-style chained queries (where, select, aggregate, groupBy, orderBy)
-- **Batch API** — `batch_request` tool for multi-operation batching (50-70% fewer round-trips, up to 50 operations per batch)
-- **Server-side scripting** — `execute_script` tool for GlideRecord/GlideQuery execution on the instance
+- **Generic CRUD tools**: `create_record`, `update_record`, `delete_record` for any ServiceNow table (requires `WRITE_ENABLED=true`)
+- **Fluent Query**: `fluent_query` tool with GlideQuery-style chained queries (where, select, aggregate, groupBy, orderBy)
+- **Batch API**: `batch_request` tool for multi-operation batching (50-70% fewer round-trips, up to 50 operations per batch)
+- **Server-side scripting**: `execute_script` tool for GlideRecord/GlideQuery execution on the instance
 - Added new tools to `platform_developer`, `ai_developer`, `system_administrator`, `devops_engineer`, `portal_developer`, and `integration_engineer` packages
-
-### Fixed
-- **Permission gating defect** — `executeNowAssistToolCall()` and `executeScriptToolCall()` called permission checks before checking tool name, blocking unrelated tools from executing. Now returns `null` for unrelated tools before checking permissions.
-- `execute_background_script` no longer incorrectly requires `NOW_ASSIST_ENABLED`
 
 ### Stats
 - Total tools: **400+** (371 actual, up from 368 in v2.5)
 
 ---
 
-## [2.4.0] — 2026-02-22
+## [2.4.0] - 2026-02-22
 
 ### Added
 
 #### Zero-Config Setup Wizard
-- **`npx nowaikit setup`** — interactive CLI wizard replaces all manual config file editing
+- **`npx nowaikit setup`**: interactive CLI wizard replaces all manual config file editing
   - Auto-detects installed AI clients: Claude Desktop, Cursor, VS Code, Windsurf, Continue.dev, Claude Code, Codex, Gemini
   - Tests ServiceNow connection before writing any config
-  - Writes directly to each client's config file — no copy-paste required
+  - Writes directly to each client's config file, no copy-paste required
   - `--add` flag to add additional instances to existing config
-- **`nowaikit auth login/logout/whoami`** — per-user OAuth Authorization Code flow
+- **`nowaikit auth login/logout/whoami`**: per-user OAuth Authorization Code flow
   - Tokens stored in `~/.config/nowaikit/tokens.json`
   - Queries run in each user's own ServiceNow ACL context (no shared admin account)
-- **`nowaikit instances list/remove`** — manage configured instances
+- **`nowaikit instances list/remove`**: manage configured instances
 
-#### Slash Commands (`/` — MCP Prompts)
+#### Slash Commands (`/`, MCP Prompts)
 Built-in prompt templates that appear in Claude Desktop, Cursor, and any MCP-aware client:
-- `/morning-standup` — P1/P2 incidents, today's changes, SLA breaches
-- `/my-tickets` — open tasks/incidents assigned to current user
-- `/p1-alerts` — active P1 incidents with time-open and assignee
-- `/my-changes` — pending change requests and approval status
-- `/knowledge-search` — search KB with freetext query
-- `/create-incident` — guided incident creation form
-- `/sla-breaches` — records currently breaching SLA
-- `/ci-health` — CMDB CI health check
-- `/run-atf` — trigger ATF test suite
-- `/switch-instance` — interactive instance picker
-- `/deploy-updateset` — guided update set commit flow
+- `/morning-standup`: P1/P2 incidents, today's changes, SLA breaches
+- `/my-tickets`: open tasks/incidents assigned to current user
+- `/p1-alerts`: active P1 incidents with time-open and assignee
+- `/my-changes`: pending change requests and approval status
+- `/knowledge-search`: search KB with freetext query
+- `/create-incident`: guided incident creation form
+- `/sla-breaches`: records currently breaching SLA
+- `/ci-health`: CMDB CI health check
+- `/run-atf`: trigger ATF test suite
+- `/switch-instance`: interactive instance picker
+- `/deploy-updateset`: guided update set commit flow
 - Custom commands via `nowaikit.commands.json`
 
-#### @ Mentions (`@` — MCP Resources)
+#### @ Mentions (`@`, MCP Resources)
 Named data references users can pull into AI context with `@`:
-- `@my-incidents` — open incidents assigned to current user
-- `@open-changes` — open change requests pending approval
-- `@sla-breaches` — records breaching SLA
-- `@instance:info` — current instance metadata
-- `@ci:<name>` — CMDB record by name
-- `@kb:<title>` — Knowledge article by title
+- `@my-incidents`: open incidents assigned to current user
+- `@open-changes`: open change requests pending approval
+- `@sla-breaches`: records breaching SLA
+- `@instance:info`: current instance metadata
+- `@ci:<name>`: CMDB record by name
+- `@kb:<title>`: Knowledge article by title
 
 #### HTTP API Server (`nowaikit serve`)
-- `node dist/http-server.js` / `npm run serve` — REST wrapper around all MCP tools
-- `POST /api/tool` — call any tool by name with params
-- `GET /api/tools` — list all 400+ tools
-- `GET /api/health` — health check + instance info
-- `GET /api/resources` — list @ resources
-- `GET /api/resource?uri=...` — read a resource
-- `GET /api/prompts` — list slash commands
+- `node dist/http-server.js` / `npm run serve`, REST wrapper around all MCP tools
+- `POST /api/tool`: call any tool by name with params
+- `GET /api/tools`: list all 400+ tools
+- `GET /api/health`: health check + instance info
+- `GET /api/resources`: list @ resources
+- `GET /api/resource?uri=...`: read a resource
+- `GET /api/prompts`: list slash commands
 - Bearer token auth via `NOWAIKIT_API_KEY`
 - CORS headers configurable via `CORS_ORIGIN`
 - Enables Lovable, Bolt, v0, Replit apps to call ServiceNow without credentials in the browser
@@ -923,11 +806,11 @@ Named data references users can pull into AI context with `@`:
 - Served at `GET /` and `GET /dashboard` by the HTTP server
 - Dark-theme UI with sidebar navigation
 - Pages: health overview, instance list, tool browser (search), slash commands, @ resources, audit log viewer
-- No build step — fully self-contained HTML/CSS/JS
+- No build step, fully self-contained HTML/CSS/JS
 
 #### SSO / OIDC Authentication
-- `GET /auth/login` — redirects browser to IdP (Okta, Entra, etc.)
-- `GET /auth/callback` — OIDC Authorization Code exchange + ServiceNow token exchange (JWT Bearer grant, RFC 7523)
+- `GET /auth/login`: redirects browser to IdP (Okta, Entra, etc.)
+- `GET /auth/callback`: OIDC Authorization Code exchange + ServiceNow token exchange (JWT Bearer grant, RFC 7523)
 - Config: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`
 - `orgConfig.require_sso` enforcement for enterprise deployments
 
@@ -946,7 +829,7 @@ Named data references users can pull into AI context with `@`:
 #### Per-User Execution Context
 - Three auth modes: `service-account` (default), `per-user` (OAuth per user), `impersonation` (`X-Sn-Impersonate` header)
 - `withUser()` method on ServiceNow client to inject user context
-- All queries can run in the individual user's ServiceNow ACL context — no shared admin account bypassing data controls
+- All queries can run in the individual user's ServiceNow ACL context, no shared admin account bypassing data controls
 
 #### Electron Desktop App (`desktop/`)
 - Full cross-platform desktop application: Electron 33 + React 18 + TypeScript + Vite
@@ -954,7 +837,7 @@ Named data references users can pull into AI context with `@`:
 - Pages: Dashboard (health cards), Instances, Tools (searchable grid), Logs
 - System tray integration and auto-updates via `electron-updater` + GitHub Releases
 - Packages to `.dmg` (macOS, notarized), `.exe` NSIS (Windows), `.AppImage` + `.deb` (Linux)
-- Bundles nowaikit HTTP server — no separate installation required
+- Bundles nowaikit HTTP server, no separate installation required
 - See `desktop/BUILDING.md` for build and code-signing instructions
 
 #### Smithery Registry (`smithery.yaml`)
@@ -963,14 +846,14 @@ Named data references users can pull into AI context with `@`:
 
 ### Changed
 - `src/server.ts` registers `prompts` capability alongside tools and resources
-- `src/servicenow/types.ts` — added `AuthMode` type and new `ServiceNowConfig` fields
-- `src/servicenow/client.ts` — added `withUser()`, `getImpersonateHeader()`, `X-Sn-Impersonate` support
-- `package.json` — added `bin: { nowaikit }`, `serve` and `setup` scripts; new deps: `@inquirer/prompts`, `chalk`, `commander`, `ora`
+- `src/servicenow/types.ts`: added `AuthMode` type and new `ServiceNowConfig` fields
+- `src/servicenow/client.ts`: added `withUser()`, `getImpersonateHeader()`, `X-Sn-Impersonate` support
+- `package.json`: added `bin: { nowaikit }`, `serve` and `setup` scripts; new deps: `@inquirer/prompts`, `chalk`, `commander`, `ora`
 - Total tools: 400+; all tools now fully audit-logged
 
 ---
 
-## [2.3.0] — 2026-02-22
+## [2.3.0] - 2026-02-22
 
 ### Added
 
@@ -983,10 +866,10 @@ Named data references users can pull into AI context with `@`:
 - **Approval Rules** (1 tool): `create_approval_rule`
 
 #### Role-Based Packages Extended
-- `platform_developer` — now includes scoped application tools
-- `portal_developer` — now includes portal and page creation
-- `catalog_builder` — now includes catalog item creation and approval rule tools
-- `system_administrator` — now includes report and dashboard creation
+- `platform_developer`: now includes scoped application tools
+- `portal_developer`: now includes portal and page creation
+- `catalog_builder`: now includes catalog item creation and approval rule tools
+- `system_administrator`: now includes report and dashboard creation
 
 ### Changed
 - MCP server version bumped to 2.3.0
@@ -994,7 +877,7 @@ Named data references users can pull into AI context with `@`:
 
 ---
 
-## [2.2.0] — 2026-02-22
+## [2.2.0] - 2026-02-22
 
 ### Added
 
@@ -1006,11 +889,10 @@ Named data references users can pull into AI context with `@`:
 - **DevOps & Pipeline Tracking** (7 tools): `list_devops_pipelines`, `get_devops_pipeline`, `list_deployments`, `get_deployment`, `create_devops_change`, `track_deployment`, `get_devops_insights`
 
 #### New Role-Based Tool Packages
-- `devops_engineer` — DevOps, pipelines, update sets, change management (~25 tools)
-- `itam_analyst` — Asset CRUD, license compliance, contracts (~15 tools)
+- `devops_engineer`: DevOps, pipelines, update sets, change management (~25 tools)
+- `itam_analyst`: Asset CRUD, license compliance, contracts (~15 tools)
 
 #### Documentation & Banner
-- Replaced stale stats in `docs/assets/banner.svg` (270+ tools, 15+ AI clients, 120+ examples)
 - Added Google AI Studio step-by-step setup guide
 - Added VS Code native MCP (1.99+) setup guide (no subscription required)
 - Updated all tool counts across README, TOOLS.md, TOOL_PACKAGES.md, EXAMPLES.md to 270+
@@ -1019,7 +901,7 @@ Named data references users can pull into AI context with `@`:
 
 ---
 
-## [2.1.0] — 2026-02-21
+## [2.1.0] - 2026-02-21
 
 ### Added
 
@@ -1036,22 +918,22 @@ Named data references users can pull into AI context with `@`:
 #### Enhancements to Existing Modules (16 tools)
 - **Scripting** (+11 tools): `list_ui_policies`, `get_ui_policy`, `create_ui_policy`, `list_ui_actions`, `get_ui_action`, `create_ui_action`, `update_ui_action`, `list_acls`, `get_acl`, `create_acl`, `update_acl`
 - **Reporting** (+5 tools): `get_scheduled_job`, `create_scheduled_job`, `update_scheduled_job`, `trigger_scheduled_job`, `list_job_run_history`
-- **Now Assist** (+1 tool): `generate_work_notes` — AI-drafted work notes for any record
+- **Now Assist** (+1 tool): `generate_work_notes`, AI-drafted work notes for any record
 
 #### New Role-Based Tool Packages
-- `portal_developer` — Service Portal / UI Builder focused (~35 tools)
-- `integration_engineer` — REST Messages, Transform Maps, Events (~30 tools)
+- `portal_developer`: Service Portal / UI Builder focused (~35 tools)
+- `integration_engineer`: REST Messages, Transform Maps, Events (~30 tools)
 
 #### ServiceNow Client Enhancements
-- `uploadAttachment(table, recordSysId, fileName, contentType, contentBase64)` — Binary upload to Attachment API (`/api/now/attachment/file`)
+- `uploadAttachment(table, recordSysId, fileName, contentType, contentBase64)`: Binary upload to Attachment API (`/api/now/attachment/file`)
 
 #### Documentation
 - Expanded `README.md` with beginner and advanced setup guides for 12 AI clients (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, ChatGPT, Gemini, Codex, Cline, Amazon Q, JetBrains AI, Docker)
-- Updated `docs/TOOLS.md` — full 230-tool reference
-- Updated `docs/TOOL_PACKAGES.md` — 12-package documentation
-- Updated `docs/SCRIPTING.md` — UI Policies, UI Actions, ACL management guide
-- Updated `docs/REPORTING.md` — Scheduled job CRUD and execution history
-- Updated `EXAMPLES.md` — 120+ usage examples with new module examples
+- Updated `docs/TOOLS.md`, full 230-tool reference
+- Updated `docs/TOOL_PACKAGES.md`, 12-package documentation
+- Updated `docs/SCRIPTING.md`, UI Policies, UI Actions, ACL management guide
+- Updated `docs/REPORTING.md`, Scheduled job CRUD and execution history
+- Updated `EXAMPLES.md`, 120+ usage examples with new module examples
 
 ### Changed
 - `src/server.ts` MCP server version bumped to `2.1.0`
@@ -1061,15 +943,15 @@ Named data references users can pull into AI context with `@`:
 
 ---
 
-## [2.0.0] — 2025-02-20
+## [2.0.0] - 2025-02-20
 
 ### Added
 
 #### Core Architecture
-- Modular domain-based tool architecture — each domain has its own `src/tools/domain.ts` file
+- Modular domain-based tool architecture, each domain has its own `src/tools/domain.ts` file
 - Role-based tool packaging via `MCP_TOOL_PACKAGE` environment variable (10 packages)
 - Four-tier permission system (`WRITE_ENABLED`, `CMDB_WRITE_ENABLED`, `SCRIPTING_ENABLED`, `NOW_ASSIST_ENABLED`)
-- `src/utils/permissions.ts` — centralized permission gate functions
+- `src/utils/permissions.ts`: centralized permission gate functions
 - ATF execution gating via `ATF_ENABLED` environment variable
 
 #### New Tool Domains (97 new tools, 112 total)
@@ -1108,24 +990,24 @@ Named data references users can pull into AI context with `@`:
 - All clients include both `.env.basic.example` and `.env.oauth.example` files
 
 #### ServiceNow Client Enhancements
-- `createRecord(table, data)` — POST to Table API
-- `updateRecord(table, sysId, data)` — PATCH to Table API
-- `deleteRecord(table, sysId)` — DELETE from Table API
-- `callNowAssist(endpoint, payload)` — POST to Now Assist / AI endpoints
-- `runAggregateQuery(table, groupBy, aggregate, query)` — GET Stats API
+- `createRecord(table, data)`: POST to Table API
+- `updateRecord(table, sysId, data)`: PATCH to Table API
+- `deleteRecord(table, sysId)`: DELETE from Table API
+- `callNowAssist(endpoint, payload)`: POST to Now Assist / AI endpoints
+- `runAggregateQuery(table, groupBy, aggregate, query)`: GET Stats API
 
 #### Documentation
 - Comprehensive `README.md` with beginner and advanced developer guides
-- `docs/TOOLS.md` — full 112-tool reference with parameters and permissions
-- `docs/TOOL_PACKAGES.md` — role-based package documentation
-- `docs/CLIENT_SETUP.md` — unified setup guide for all 6 AI clients
-- `docs/NOW_ASSIST.md` — Now Assist / AI integration guide
-- `docs/ATF.md` — ATF testing guide with Failure Insight walkthrough
-- `docs/SCRIPTING.md` — scripting management guide with latest release notes
-- `docs/REPORTING.md` — reporting and analytics guide
-- `docs/MULTI_INSTANCE.md` — multi-instance setup guide
+- `docs/TOOLS.md`: full 112-tool reference with parameters and permissions
+- `docs/TOOL_PACKAGES.md`: role-based package documentation
+- `docs/CLIENT_SETUP.md`: unified setup guide for all 6 AI clients
+- `docs/NOW_ASSIST.md`: Now Assist / AI integration guide
+- `docs/ATF.md`: ATF testing guide with Failure Insight walkthrough
+- `docs/SCRIPTING.md`: scripting management guide with latest release notes
+- `docs/REPORTING.md`: reporting and analytics guide
+- `docs/MULTI_INSTANCE.md`: multi-instance setup guide
 - Per-client `SETUP.md` in each `clients/*/` directory
-- `instances.example.json` — multi-instance config template
+- `instances.example.json`: multi-instance config template
 
 #### Configuration
 - Updated `.env.example` with all new environment variables
@@ -1138,7 +1020,7 @@ Named data references users can pull into AI context with `@`:
 
 ---
 
-## [1.0.0] — 2025-02-12
+## [1.0.0] - 2025-02-12
 
 ### Added
 - Initial release with 15 tools

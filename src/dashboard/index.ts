@@ -67,6 +67,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
   <span class="version" id="transport"></span>
 </div>
 <div class="container">
+  <form class="card" id="key-form" style="margin-bottom:1.5rem;display:none" onsubmit="saveKey(event)">
+    <h2>API key</h2>
+    <p class="tool-desc" id="key-note" style="margin-bottom:1rem">This server asks for a key. Enter the NOWAIKIT_API_KEY it was started with. It stays in this browser tab.</p>
+    <input class="tool-search" id="key" type="password" autocomplete="off" placeholder="API key" aria-label="API key">
+    <button class="btn" type="submit">Connect</button>
+  </form>
   <div class="grid">
     <div class="card"><div class="stat" id="tool-count">—</div><div class="stat-label">Available Tools</div></div>
     <div class="card"><div class="stat" id="resource-count">—</div><div class="stat-label">Resources</div></div>
@@ -82,13 +88,33 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 <script>
 let allTools=[];
+let apiKey='';
+try{apiKey=sessionStorage.getItem('nowaikit_key')||'';}catch(e){}
+async function api(path){
+  const r=await fetch(path,apiKey?{headers:{Authorization:'Bearer '+apiKey}}:{});
+  if(r.status===401||r.status===403){const e=new Error('key');e.needsKey=true;throw e;}
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+function saveKey(ev){
+  ev.preventDefault();
+  apiKey=document.getElementById('key').value.trim();
+  init();
+}
+function askForKey(){
+  document.getElementById('health-status').innerHTML='<span class="status-ok">Key needed</span>';
+  if(apiKey)document.getElementById('key-note').textContent='That key was not accepted. Check NOWAIKIT_API_KEY on the server and try again.';
+  apiKey='';
+  try{sessionStorage.removeItem('nowaikit_key');}catch(e){}
+  document.getElementById('key-form').style.display='block';
+}
 async function init(){
   try{
     const[h,t,r,p]=await Promise.all([
       fetch('/health').then(r=>r.json()),
-      fetch('/api/tools').then(r=>r.json()),
-      fetch('/api/resources').then(r=>r.json()),
-      fetch('/api/prompts').then(r=>r.json()),
+      api('/api/tools'),
+      api('/api/resources'),
+      api('/api/prompts'),
     ]);
     document.getElementById('health-status').innerHTML='<span class="status-ok">Online</span>';
     document.getElementById('transport').textContent='Transport: '+h.transport;
@@ -96,7 +122,11 @@ async function init(){
     document.getElementById('resource-count').textContent=r.count;
     document.getElementById('prompt-count').textContent=p.count;
     allTools=t.tools;renderTools(allTools);
-  }catch(e){document.getElementById('health-status').innerHTML='<span class="status-err">Error</span>';}
+    document.getElementById('key-form').style.display='none';
+    if(apiKey)try{sessionStorage.setItem('nowaikit_key',apiKey);}catch(e){}
+  }catch(e){
+    if(e.needsKey)return askForKey();
+    document.getElementById('health-status').innerHTML='<span class="status-err">Error</span>';}
 }
 function renderTools(tools){
   const el=document.getElementById('tools');

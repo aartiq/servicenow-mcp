@@ -24,6 +24,7 @@ import path from 'path';
 import { addInstance, loadConfig } from './config-store.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
+import { skillGroups } from './skill-list.js';
 import type { InstanceConfig, IntegrationMode } from './config-store.js';
 import { DEFAULT_MODELS } from '../direct/llm-client.js';
 import type { LlmProvider } from '../direct/llm-client.js';
@@ -1234,18 +1235,12 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   console.log('');
 
   if (apexEnabled) {
-    console.log(`  ${accent('▸')} ${white('27 AI Capabilities')} ${dim('— run directly from terminal (no MCP client needed)')}`);
+    const skills = skillGroups();
+    const skillCount = skills.reduce((n, g) => n + g.names.length, 0);
+    console.log(`  ${accent('▸')} ${white(`${skillCount} AI skills`)} ${dim('(run directly from the terminal, no MCP client needed)')}`);
     console.log('');
-    const capCategories = [
-      { icon: '🔍', label: 'Scan & Monitor', items: ['health', 'security', 'debt', 'upgrade', 'cmdb', 'automation'] },
-      { icon: '📋', label: 'Review & Audit', items: ['code', 'acls', 'scripts', 'flows'] },
-      { icon: '🔨', label: 'Build & Generate', items: ['business-rule', 'client-script', 'test-plan', 'app', 'flow', 'portal', 'uib', 'catalog', 'rest-api'] },
-      { icon: '⚡', label: 'Operations', items: ['triage', 'deploy', 'risk'] },
-      { icon: '📄', label: 'Documentation', items: ['app', 'release', 'runbook', 'script'] },
-    ];
-    for (const cat of capCategories) {
-      const cmds = cat.items.map(i => brand('/' + cat.label.split(' ')[0].toLowerCase() + '-' + i)).join(dim(', '));
-      console.log(`    ${cat.icon} ${white(cat.label)}: ${cmds}`);
+    for (const { label, names } of skills) {
+      console.log(`    ${white(label)}: ${names.map((n) => brand('/' + n)).join(dim(', '))}`);
     }
     console.log('');
     console.log(dim('  Run any capability with: ') + brand('npx nowaikit run <capability>'));
@@ -1254,7 +1249,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     console.log(dim('  Supports: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Ollama') + dim(' (BYOK — bring your own key)'));
     console.log('');
 
-    console.log(dim('  See all 27 in detail any time: ') + brand('npx nowaikit capabilities'));
+    console.log(dim('  See them all in detail any time: ') + brand('npx nowaikit capabilities'));
     console.log('');
   } else {
     console.log(`  ${dim('▸')} ${dim('Apex AI Skills disabled, capabilities not loaded.')}`);

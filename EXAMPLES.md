@@ -369,10 +369,9 @@ nowaikit instances remove dev
 | **ATF Testing** | | | | |
 | list_atf_suites | ATF | List test suites | No | query, limit |
 | get_atf_suite | ATF | Get suite details | No | sys_id_or_name |
-| run_atf_suite | ATF | Run a test suite | ATF | suite_sys_id |
+| run_atf_suite | ATF | Run a test suite | ATF | sys_id |
 | list_atf_tests | ATF | List ATF tests | No | query, limit |
 | get_atf_test | ATF | Get test details | No | sys_id_or_name |
-| run_atf_test | ATF | Run a single test | ATF | test_sys_id |
 | get_atf_suite_result | ATF | Get suite run results | No | result_sys_id |
 | list_atf_test_results | ATF | List test results | No | suite_result_sys_id |
 | get_atf_failure_insight | ATF | ATF Failure Insight details | No | test_result_sys_id |
@@ -3176,15 +3175,15 @@ For complex filters, pass an encoded ServiceNow query string directly:
 
 ---
 
-### Example 91: Run a Specific ATF Test
+### Example 91: Run an ATF Suite as a Background Job
 
-**Use Case:** Run a single ATF test in isolation after a code change.
+**Use Case:** Run a suite after a code change and follow it to the end with `get_job`.
 
 **Tool Call:**
 ```json
 {
-  "tool": "run_atf_test",
-  "arguments": { "test_sys_id": "test001abc" }
+  "tool": "run_atf_suite",
+  "arguments": { "sys_id": "suite001abc", "async": true }
 }
 ```
 

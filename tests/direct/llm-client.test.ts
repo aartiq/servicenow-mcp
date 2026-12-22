@@ -27,7 +27,7 @@ describe('llm-client BYOK', () => {
 
 describe('model defaults and retired ids', () => {
   it('defaults to the current flagship of each provider', () => {
-    expect(resolveModel('anthropic')).toBe('claude-opus-5-5');
+    expect(resolveModel('anthropic')).toBe('claude-opus-5-6');
     expect(resolveModel('openai')).toBe('gpt-6.3-astra');
     expect(resolveModel('gemini')).toBe('gemini-4-carbon');
   });
@@ -45,7 +45,7 @@ describe('model defaults and retired ids', () => {
   });
 
   it('keeps any current model the user picked', () => {
-    for (const m of ['claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']) expect(resolveModel('anthropic', m)).toBe(m);
+    for (const m of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2', 'claude-haiku-5-5']) expect(resolveModel('anthropic', m)).toBe(m);
     for (const m of ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-6.1-terra']) expect(resolveModel('openai', m)).toBe(m);
     for (const m of ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash']) expect(resolveModel('gemini', m)).toBe(m);
     expect(resolveModel('ollama', 'gpt-oss:20b')).toBe('gpt-oss:20b');

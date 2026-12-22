@@ -9,7 +9,7 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **name** (required): application name
 - **description** (required): what the app does
@@ -17,13 +17,13 @@ Ask the user for these if they did not give them:
 
 ## NowAIKit tools this skill uses
 
-`create_scoped_app`, `create_business_rule`, `create_script_include`, `create_client_script`, `create_ui_policy`, `create_ui_action`, `create_acl`, `create_catalog_item`, `create_update_set`, `run_atf_suite`
+create_scoped_app, create_business_rule, create_script_include, create_client_script, create_ui_policy, create_ui_action, create_acl, create_catalog_item, create_update_set, run_atf_suite
 
 ## Instructions
 
-Build a complete scoped application: **{name}**
-**Description:** {description}
-**Scope:** {scope}
+Build a complete scoped application: **[name]**
+**Description:** [description]
+**Scope:** [scope]
 
 Execute all 7 phases below. After each phase, summarize what was created (name, sys_id, key configuration) before proceeding to the next.
 
@@ -32,9 +32,9 @@ Execute all 7 phases below. After each phase, summarize what was created (name, 
 ## Phase 1, App Setup
 
 1. **Create the scoped application** using **create_scoped_app** with:
-   - Name: "{name}"
-   - Scope: "{scope}"
-   - Description: "{description}"
+   - Name: "[name]"
+   - Scope: "[scope]"
+   - Description: "[description]"
 2. **Create an update set** using **create_update_set** to track all artifacts.
 3. Set the update set as current so all subsequent artifacts are captured.
 4. Document the application metadata: sys_id, scope, version (start at 1.0.0).
@@ -43,7 +43,7 @@ Execute all 7 phases below. After each phase, summarize what was created (name, 
 
 ## Phase 2, Data Model
 
-Analyze the description ("{description}") and design the data model:
+Analyze the description ("[description]") and design the data model:
 
 1. **Identify tables** needed. For each table:
    - Define fields with types, max lengths, default values, and reference targets.
@@ -67,7 +67,7 @@ Use **create_business_rule** for each:
 - **Before insert/update:** field validation, default value population, calculated fields.
 - **After insert/update:** cascading updates to related records, event generation, notification triggers.
 - **Async:** heavy operations (web service calls, batch processing).
-- Apply recursion guards on after rules, `setAbortAction` on validation rules.
+- Apply recursion guards on after rules, setAbortAction on validation rules.
 
 ### Script Includes
 Use **create_script_include** for each:
@@ -109,7 +109,7 @@ Use **create_ui_action** for each:
 Design a comprehensive security model:
 
 ### Roles
-Define application roles (e.g., {scope}.user, {scope}.admin, {scope}.manager):
+Define application roles (e.g., [scope].user, [scope].admin, [scope].manager):
 - Document what each role grants access to.
 - Map roles to user personas.
 
@@ -140,7 +140,7 @@ Test each ACL mentally: "Can user X with role Y perform operation Z on this reco
 Create a catalog item so end-users can request/interact with the application:
 
 1. **Catalog Item** using **create_catalog_item**:
-   - Name: "Request {name}"
+   - Name: "Request [name]"
    - Category: choose the appropriate category.
    - Description: user-facing explanation of what they are requesting.
 
@@ -163,10 +163,10 @@ Create a catalog item so end-users can request/interact with the application:
 
 ### Code Review
 Review ALL artifacts created in Phases 2 to 6:
-- No hardcoded sys_ids (use `gs.getProperty()` or reference qualifiers).
+- No hardcoded sys_ids (use gs.getProperty() or reference qualifiers).
 - No N+1 query patterns in business rules or script includes.
-- No `eval()` or dynamic script execution.
-- Consistent naming convention: `<scope>_table_name`, `<scope>.RoleName`.
+- No the eval function or dynamic script execution.
+- Consistent naming convention: [scope]_table_name, [scope].RoleName.
 - All scripts have JSDoc comment blocks.
 - Client scripts do not expose sensitive logic (security checks are server-side).
 
@@ -184,7 +184,7 @@ Use **run_atf_suite** to execute the suite and report results.
 ### Update Set Packaging
 Ensure the update set contains ALL artifacts. Provide:
 - Complete artifact inventory (table: name → sys_id).
-- Installation instructions.
+- Deployment instructions.
 - Configuration guide (properties to set, roles to assign).
 - Known limitations or prerequisites.
 
@@ -208,4 +208,4 @@ After completing all 7 phases, provide a summary report:
 | ATF Tests | N | pass/fail |
 | Update Set | sys_id | name |
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.

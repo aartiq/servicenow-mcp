@@ -2,18 +2,24 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.aartiq/nowaikit",
   "title": "NowAIKit: MCP server for ServiceNow",
-  "description": "AI toolkit for ServiceNow: 500+ tools for Claude, ChatGPT, Copilot and any MCP client.",
-  "version": "5.3.0",
+  "description": "The #1 AI App for ServiceNow. 500+ tools and 40 AI skills for Claude, Copilot and any MCP client.",
+  "version": "5.4.0",
   "websiteUrl": "https://nowaikit.com",
   "repository": {
     "url": "https://github.com/aartiq/servicenow-mcp",
     "source": "github"
   },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.nowaikit.com/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
       "identifier": "nowaikit",
-      "version": "5.3.0",
+      "version": "5.4.0",
       "transport": {
         "type": "stdio"
       },

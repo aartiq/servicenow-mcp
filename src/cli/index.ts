@@ -10,10 +10,12 @@
  *   nowaikit auth whoami     — show current authenticated user
  *   nowaikit instances list  — list configured instances
  *   nowaikit instances remove <name>  — remove an instance
- *   nowaikit capabilities    — list all 27 Apex capabilities
+ *   nowaikit capabilities    — list all Apex capabilities
  *   nowaikit run <capability> — run a capability in direct mode (BYOK)
  */
 import './suppress-warnings.js'; // must be first: installs the warning filter before ora/cli-spinners load
+import './load-env.js'; // before anything that loads the instance manager
+import { startsServer } from './launch.js';
 import { configureProxy } from '../utils/proxy.js';
 import { Command } from 'commander';
 import chalk from 'chalk';
@@ -31,7 +33,6 @@ const __pkgJson = JSON.parse(readFileSync(path.resolve(__cliDir, '..', '..', 'pa
 const CLI_VERSION: string = __pkgJson.version;
 import { runShortcuts } from './shortcuts.js';
 import { runDoctor } from './doctor.js';
-import { isServerFlag } from '../utils/compat.js';
 
 // Brand colors (matches nowaitkit.com — teal/navy palette)
 // Terminal-adaptive: white/subtle/dim use chalk built-ins so text stays visible
@@ -143,16 +144,11 @@ async function maybePromptUpdate(latest: string | null): Promise<void> {
 
 // If launched with no subcommand and stdio is piped (not a TTY), an MCP client such as Claude
 // Desktop is running `nowaikit` and expects a JSON-RPC server on stdout. Start the MCP server
-// instead of the interactive CLI, so `npx nowaikit` works directly as an MCP command. Force with
-// NOWAIKIT_MCP=1. In this mode we skip the update check and CLI parsing so stdout stays clean.
+// instead of the interactive CLI, so `npx nowaikit` works directly as an MCP command. TRANSPORT=http
+// or sse starts it from a terminal too, and NOWAIKIT_MCP=1 forces it (see launch.ts). In this mode we
+// skip the update check and CLI parsing so stdout stays clean.
 const LAUNCH_ARGS = process.argv.slice(2);
-// A client may also pass server flags (`npx nowaikit --allow-write`); those still mean "start the server".
-const ONLY_SERVER_FLAGS = LAUNCH_ARGS.length > 0 && LAUNCH_ARGS[0]!.startsWith('--') &&
-  LAUNCH_ARGS.every((a, i) => isServerFlag(a) || (i > 0 && isServerFlag(LAUNCH_ARGS[i - 1]!) && !a.startsWith('--')));
-const MCP_MODE = process.env.NOWAIKIT_MCP === "1"
-  || LAUNCH_ARGS[0] === 'mcp'
-  || (!process.stdout.isTTY && !process.stdin.isTTY && (LAUNCH_ARGS.length === 0 || ONLY_SERVER_FLAGS))
-  || ONLY_SERVER_FLAGS;
+const MCP_MODE = startsServer(LAUNCH_ARGS, process.env, !process.stdout.isTTY && !process.stdin.isTTY);
 
 // HTTPS_PROXY / HTTP_PROXY / NO_PROXY apply to every CLI command (setup, auth, doctor, run), not only the server.
 await configureProxy();

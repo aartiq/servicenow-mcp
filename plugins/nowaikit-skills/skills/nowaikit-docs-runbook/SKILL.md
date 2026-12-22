@@ -9,13 +9,13 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **service** (required): service name, CI name, or application name
 
 ## NowAIKit tools this skill uses
 
-`search_cmdb_ci`, `get_cmdb_ci`, `list_relationships`, `query_records`, `search_knowledge`, `list_business_rules`, `list_scheduled_jobs`, `list_flows`
+search_cmdb_ci, get_cmdb_ci, list_relationships, query_records, search_knowledge, list_business_rules, list_scheduled_jobs, list_flows
 
 ## Instructions
 
@@ -27,7 +27,7 @@ CMDB, knowledge base, automation, and operational data.
 
 ### 1. Service Overview & Architecture
 
-Use `search_cmdb_ci`, `get_cmdb_ci`, and `query_records` to document:
+Use search_cmdb_ci, get_cmdb_ci, and query_records to document:
 - Service/CI name, class, operational status
 - Business criticality and tier (Tier 1/2/3)
 - Owner, support group, managed by
@@ -38,7 +38,7 @@ Use `search_cmdb_ci`, `get_cmdb_ci`, and `query_records` to document:
 
 ### 2. Key CIs & Dependencies
 
-Use `get_cmdb_ci` and `list_relationships` to map:
+Use get_cmdb_ci and list_relationships to map:
 
 **Upstream Dependencies (this service depends on):**
 - CI name, class, operational status
@@ -59,9 +59,9 @@ Output: Dependency diagram description (upstream -> service -> downstream)
 
 ### 3. Health Check Procedures
 
-Use `query_records`, `list_scheduled_jobs`, and `search_knowledge` to define:
+Use query_records, list_scheduled_jobs, and search_knowledge to define:
 
-| Check | Command/Procedure | Expected Result | Frequency |
+| Check | Procedure | Expected Result | Frequency |
 |-------|-------------------|-----------------|-----------|
 | Service availability | [how to check] | [expected response] | Every 5 min |
 | Database connectivity | [how to check] | [expected state] | Every 5 min |
@@ -73,30 +73,28 @@ Use `query_records`, `list_scheduled_jobs`, and `search_knowledge` to define:
 
 ### 4. Common Incidents & Troubleshooting
 
-Use `query_records` on `incident` (filtered by CI) and `search_knowledge` to compile:
+Use query_records on incident (filtered by CI) and search_knowledge to compile:
 
 For each common incident pattern:
 
-```
-INCIDENT: [Short description pattern]
-Frequency: [how often this occurs]
-Severity: [typical priority]
-Symptoms:
-  - [symptom 1]
-  - [symptom 2]
-Root Cause: [known cause]
-Resolution Steps:
-  1. [step with detail]
-  2. [step with detail]
-  ...
-Verification: [how to confirm resolution]
-Prevention: [how to avoid recurrence]
-KB Article: [link if available]
-```
+    INCIDENT: [Short description pattern]
+    Frequency: [how often this occurs]
+    Severity: [typical priority]
+    Symptoms:
+      - [symptom 1]
+      - [symptom 2]
+    Root Cause: [known cause]
+    Resolution Steps:
+      1. [step with detail]
+      2. [step with detail]
+      ...
+    Verification: [how to confirm resolution]
+    Prevention: [how to avoid recurrence]
+    KB Article: [link if available]
 
 ### 5. Escalation Matrix
 
-Use `query_records` on `sys_user_group`, `cmdb_ci_service`, and related tables:
+Use query_records on sys_user_group, cmdb_ci_service, and related tables:
 
 | Level | When to Escalate | Contact | Response Time |
 |-------|------------------|---------|---------------|
@@ -110,7 +108,7 @@ Include: on-call rotation information, bridge/war room procedures, vendor contac
 
 ### 6. Maintenance Windows & Procedures
 
-Use `query_records` and `list_scheduled_jobs` to document:
+Use query_records and list_scheduled_jobs to document:
 
 **Regular Maintenance:**
 - Scheduled window (day/time/timezone)
@@ -127,11 +125,11 @@ Use `query_records` and `list_scheduled_jobs` to document:
 
 ### 7. Recovery Procedures
 
-Use `search_knowledge` and `query_records` to compile:
+Use search_knowledge and query_records to compile:
 
 **Service Restart:**
 1. Pre-restart checks (save state, drain connections)
-2. Restart command/procedure
+2. Restart procedure
 3. Post-restart validation
 4. Expected recovery time
 
@@ -158,7 +156,7 @@ Use `search_knowledge` and `query_records` to compile:
 
 ### 8. Monitoring & Alerting
 
-Use `query_records` and `list_flows` to document:
+Use query_records and list_flows to document:
 
 | Metric | Threshold (Warning) | Threshold (Critical) | Alert Channel |
 |--------|---------------------|----------------------|---------------|
@@ -175,27 +173,25 @@ Use `query_records` and `list_flows` to document:
 
 ## Output Format
 
-```
-# Operational Runbook: [Service Name]
-## Version: [date]  |  Owner: [team]  |  Criticality: [tier]
+    # Operational Runbook: [Service Name]
+    ## Version: [date]  |  Owner: [team]  |  Criticality: [tier]
 
-### Table of Contents
-1. Service Overview & Architecture
-2. Key CIs & Dependencies
-3. Health Check Procedures
-4. Common Incidents & Troubleshooting
-5. Escalation Matrix
-6. Maintenance Windows & Procedures
-7. Recovery Procedures
-8. Monitoring & Alerting
+    ### Table of Contents
+    1. Service Overview & Architecture
+    2. Key CIs & Dependencies
+    3. Health Check Procedures
+    4. Common Incidents & Troubleshooting
+    5. Escalation Matrix
+    6. Maintenance Windows & Procedures
+    7. Recovery Procedures
+    8. Monitoring & Alerting
 
-[Each section fully populated with operational detail]
-```
+    [Each section fully populated with operational detail]
 
 ---
 
 Starting runbook generation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-{service}
+[service]

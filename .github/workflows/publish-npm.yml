@@ -1,0 +1,29 @@
+name: Publish to npm
+
+# Keyless: npm trusts this workflow through GitHub's OIDC token (npm trusted publishing). Run by hand after
+# the release commit is on main. The version comes from package.json, and an existing version is never replaced.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.repository == 'aartiq/servicenow-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm install -g npm@11.21.3
+      - run: npm ci
+      - name: Build the web dashboard
+        working-directory: desktop
+        run: npm ci && npm run build:web
+      - run: npm run build
+      - run: npm test
+      - run: npm publish

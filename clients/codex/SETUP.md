@@ -1,112 +1,52 @@
-# OpenAI Codex / GPT-6.2 Setup Guide
+# OpenAI Codex and OpenAI API setup
 
-Integrate the ServiceNow MCP server with OpenAI Codex or GPT-6.3 Astra (`gpt-6.3-astra`) using function calling.
+## Codex
 
-## How It Works
+Run `nowaikit setup` once to save your instance, then add NowAIKit:
 
-The Python client in this directory:
-1. Spawns the MCP server as a subprocess
-2. Fetches all tool definitions and converts them to OpenAI function schemas
-3. Sends your query to GPT-6.3 Astra with the tools available
-4. Executes any tool calls the model makes against the live MCP server
-5. Returns the final answer
+```bash
+codex mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+```
 
-## Prerequisites
+Codex saves this in `~/.codex/config.toml`. Or install the plugin, which brings the skills too:
 
-- Node.js 20+ and the server built (`npm install && npm run build` from repo root)
-- Python 3.9+
-- OpenAI API key
+```bash
+codex plugin marketplace add aartiq/servicenow-mcp
+```
 
-## Step 1: Install Python Dependencies
+Then start `codex`, enter `/plugins`, choose NowAIKit and select **Install plugin**. Start a new session
+before you use it.
+
+## Your own code with the OpenAI API
+
+`servicenow_openai_client.py` in this folder starts NowAIKit as a local MCP server, keeps it open for the
+conversation, offers its tools to GPT-6.3 Astra (`gpt-6.3-astra`) as function calls and runs the ones the
+model asks for.
+
+You need Node.js 20 or later, Python 3.9 or later and an OpenAI API key.
 
 ```bash
 cd clients/codex
 pip install openai python-dotenv
+cp .env.basic.example .env    # or .env.oauth.example
 ```
 
-## Step 2: Configure Credentials
-
-### Basic Auth
+Fill in `.env`, then ask something:
 
 ```bash
-cp .env.basic.example .env
+python servicenow_openai_client.py "List my top 5 open P1 incidents"
 ```
 
-Edit `.env`:
-```env
-SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com
-SERVICENOW_AUTH_METHOD=basic
-SERVICENOW_BASIC_USERNAME=your_username
-SERVICENOW_BASIC_PASSWORD=your_password
-WRITE_ENABLED=false
-OPENAI_API_KEY=your_openai_api_key
+The server lists a small core of tools and the model finds the rest with `search_tools`. Set
+`MCP_TOOL_PACKAGE` with `MCP_TOOL_DISCOVERY=full` for a role package instead, `WRITE_ENABLED=true` to allow
+changes and `OPENAI_MODEL` for another model.
 
-# Path to the built MCP server (relative to this directory)
-MCP_SERVER_PATH=../../dist/server.js
-```
-
-### OAuth
-
-```bash
-cp .env.oauth.example .env
-```
-
-Edit `.env`:
-```env
-SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com
-SERVICENOW_AUTH_METHOD=oauth
-SERVICENOW_OAUTH_CLIENT_ID=your_client_id
-SERVICENOW_OAUTH_CLIENT_SECRET=your_client_secret
-SERVICENOW_OAUTH_USERNAME=your_username
-SERVICENOW_OAUTH_PASSWORD=your_password
-WRITE_ENABLED=false
-OPENAI_API_KEY=your_openai_api_key
-MCP_SERVER_PATH=../../dist/server.js
-```
-
-## Step 3: Run
-
-```bash
-python servicenow_openai_client.py
-```
-
-The client will prompt you to enter a query, then use GPT-6.3 Astra with ServiceNow tools to answer it.
-
-## Example Queries
-
-```
-List my top 5 open P1 incidents
-Show me the last 10 change requests
-Search the knowledge base for password reset procedures
-Summarize incident INC0001234
-```
-
-## Enable Writes
-
-Set `WRITE_ENABLED=true` in `.env` to allow creating and updating records:
-
-```env
-WRITE_ENABLED=true
-```
-
-Then queries like the following will work:
-```
-Create a P3 incident: "Printer on floor 3 is not working"
-```
-
-## Tool Package Selection
-
-Set `MCP_TOOL_PACKAGE` in `.env` to load only role-relevant tools:
-
-```env
-MCP_TOOL_PACKAGE=service_desk
-```
+To run a build from this repository, set `NOWAIKIT_COMMAND="node ../../dist/server.js"` in your shell.
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---------|----------|
 | `ModuleNotFoundError` | Run `pip install openai python-dotenv` |
-| Server not found | Check `MCP_SERVER_PATH` in `.env`; run `npm run build` |
-| Auth errors | Verify instance URL and credentials |
-| No tool calls | Try a more specific question about ServiceNow records |
+| Authentication failed | Check the instance URL and credentials, then run `npx -y nowaikit doctor` in this folder |
+| No tool calls | Ask a more specific question about ServiceNow records |

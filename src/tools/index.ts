@@ -10,7 +10,7 @@
 import { withDescriptions } from './descriptions.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
+import { NOT_SUPPORTED_TOOLS, confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
 import { runGated } from './gate.js';
 import { instanceManager } from '../servicenow/instances.js';
 import { getDelegatedAuth } from '../utils/request-context.js';
@@ -128,7 +128,7 @@ import { getDiscoveryToolDefinitions, executeDiscoveryToolCall, executeDynamicTo
 import { getImpactAnalysisToolDefinitions, executeImpactAnalysisToolCall } from './impact-analysis.js';
 import { getLocalSyncToolDefinitions, executeLocalSyncToolCall } from './local-sync.js';
 import { getVisualizationToolDefinitions, executeVisualizationToolCall } from './visualization.js';
-import { schemaCache } from './schema-cache.js';
+import { dynamicToolTable, schemaCache } from './schema-cache.js';
 // Background jobs for long-running tools (get_job, list_jobs, cancel_job)
 import { getJobToolDefinitions, executeJobToolCall, isLongRunningTool, ASYNC_ARG_SCHEMA } from './jobs.js';
 // Craft Sharing Protocol (CSP): read verified crafts, draft new ones (off unless configured)
@@ -309,6 +309,14 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     // Providers, runtime metrics, inventory, Agent Studio teams and strategies, exposure
     'get_ai_model_providers', 'get_ai_runtime_metrics', 'list_ai_inventory_cis', 'get_mcp_exposure', 'get_agent_access_matrix',
     'list_agent_teams', 'list_agent_strategies', 'list_external_agent_runs',
+    'sn_mcp_domain_servers', 'sn_mcp_route_request', 'ai_gateway_status', 'ai_gateway_activity',
+    // AI Agent Studio: an agent's tools, triggers, versions, memory, runs, traces and evaluations
+    'list_agent_tools', 'attach_agent_tool', 'detach_agent_tool', 'list_agent_triggers', 'get_agent_versions', 'list_agent_memory',
+    'list_ai_agent_executions', 'get_ai_agent_execution', 'get_agent_execution_trace', 'list_agent_use_cases',
+    'list_agent_evaluations', 'get_evaluation_results', 'list_external_agents',
+    // AI Control Tower: assets, approvals, usage, changes made by AI, knowledge graph and Otto channels
+    'list_ai_assets', 'get_ai_asset', 'list_ai_approval_requests', 'get_ai_usage', 'list_ai_modified_records',
+    'list_kg_context_configs', 'describe_kg_schema', 'list_otto_channels', 'get_otto_status',
     'query_records', 'get_record', 'natural_language_search', 'create_record', 'update_record', 'delete_record',
     'nlq_query', 'ai_search', 'categorize_incident',
     'get_virtual_agent_topics', 'get_ms_copilot_topics', 'get_pi_models',
@@ -546,7 +554,7 @@ function searchTerms(query: string): string[] {
 export function searchTools(query: string, limit = 25): Array<{ name: string; description: string; score: number }> {
   const terms = searchTerms(query);
   const countIntent = /\b(count|how many|number of|total)\b/i.test(query);
-  const scored = ALL_TOOLS.map((t) => {
+  const scored = ALL_TOOLS.filter(isAdvertised).map((t) => {
     const name = t.name.toLowerCase();
     const parts = name.split('_');
     const desc = (t.description || '').toLowerCase();
@@ -566,7 +574,6 @@ export function searchTools(query: string, limit = 25): Array<{ name: string; de
   return scored.slice(0, limit);
 }
 
-/** Any catalog tool by name (lean sessions call tools that search_tools added to their list). */
 /**
  * The argument names of a catalog tool, required first, so a lean client that reaches the tool through
  * run_tool does not have to guess them (it only sees the name and description in search results).
@@ -579,14 +586,40 @@ export function parameterSummary(name: string): { required: string[]; optional: 
   return { required, optional: props.filter((p) => !required.includes(p)) };
 }
 
-/** How many tools the full catalog holds (for the server instructions). */
+/** How many tools the catalog offers (for the server instructions). */
 export function catalogSize(): number {
-  return ALL_TOOLS.length;
+  return ALL_TOOLS.filter(isAdvertised).length;
 }
 
+/** Any catalog tool by name (lean sessions call tools that search_tools added to their list). */
 export function getCatalogTool(name: string) {
   const t = ALL_TOOLS.find((x) => x.name === name);
   return t ? withAnnotations(t) : undefined;
+}
+
+/**
+ * A tool discover_table generated for one instance, by name. Lists and lookups are always scoped to an
+ * instance host: on a shared server one customer's table names must never reach another.
+ */
+export function getDiscoveredTool(name: string, instanceHost: string) {
+  const t = schemaCache.getGeneratedTool(name, instanceHost);
+  return t ? withAnnotations(t) : undefined;
+}
+
+/** True for a name that only discover_table can create (dynamic_query_<table> and friends). */
+export function isDiscoveredToolName(name: string): boolean {
+  return dynamicToolTable(name) !== undefined;
+}
+
+const UNSUPPORTED = new Set(NOT_SUPPORTED_TOOLS);
+
+/**
+ * Tools that only answer "not supported, use this instead" stay callable, so a saved prompt or script
+ * that names one still gets its answer, but they are not offered: an assistant should pick the tool
+ * that does the work. NOWAIKIT_LIST_UNSUPPORTED_TOOLS=true lists them again.
+ */
+function isAdvertised(tool: { name: string }): boolean {
+  return !UNSUPPORTED.has(tool.name) || process.env.NOWAIKIT_LIST_UNSUPPORTED_TOOLS === 'true';
 }
 
 /** True when the server runs with a reduced tool list that search_tools can grow at runtime. */
@@ -632,10 +665,24 @@ export function getAppToolsFor(listed: Array<{ name: string }>) {
     .map(withAnnotations);
 }
 
-export function getTools() {
+/**
+ * The tools a connection lists. With `instanceHost`, the tools discover_table generated for that
+ * instance are included; an MCP session adds only the ones it discovered itself (server.ts).
+ */
+export function getTools(options: { instanceHost?: string } = {}) {
+  const generated = options.instanceHost ? schemaCache.getGeneratedTools(options.instanceHost) : [];
+  return [...selectTools().filter(isAdvertised), ...generated].map(withAnnotations);
+}
+
+/** The tools a connection may call by name: what it lists, plus the ones that are no longer advertised. */
+export function getCallableTools() {
+  return selectTools().map(withAnnotations);
+}
+
+/** Apply MCP_TOOL_PACKAGE and MCP_TOOL_DISCOVERY to the catalog. */
+function selectTools() {
   const packageName = (process.env.MCP_TOOL_PACKAGE || 'full').toLowerCase();
   const discovery = (process.env.MCP_TOOL_DISCOVERY || '').toLowerCase();
-  const dynamicTools = schemaCache.getGeneratedTools();
 
   // Core discovery mode: expose ONLY the small core set (record CRUD, schema,
   // natural-language search) and NOT the search_tools meta-tool. This is for hosts
@@ -643,27 +690,27 @@ export function getTools() {
   // directly instead of first searching the catalog — no extra discovery round-trip.
   // The core tools work on any table, so they cover most read/write/troubleshoot work.
   if (discovery === 'core') {
-    return [...ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name)), ...dynamicTools].map(withAnnotations);
+    return ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name));
   }
 
   // Lean discovery mode: expose only a small core set + search_tools to keep
   // the tool list small; the model uses search_tools to find the rest.
   if (discovery === 'lean') {
-    return [SEARCH_TOOLS_DEF, RUN_TOOL_DEF, ...ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name)), ...dynamicTools].map(withAnnotations);
+    return [SEARCH_TOOLS_DEF, RUN_TOOL_DEF, ...ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name))];
   }
 
   if (packageName === 'full') {
-    return [SEARCH_TOOLS_DEF, ...ALL_TOOLS, ...dynamicTools].map(withAnnotations);
+    return [SEARCH_TOOLS_DEF, ...ALL_TOOLS];
   }
 
   const allowed = PACKAGE_TOOL_NAMES[packageName];
   if (!allowed) {
     console.error(`[WARN] Unknown MCP_TOOL_PACKAGE "${packageName}". Using "full".`);
-    return [SEARCH_TOOLS_DEF, ...ALL_TOOLS, ...dynamicTools].map(withAnnotations);
+    return [SEARCH_TOOLS_DEF, ...ALL_TOOLS];
   }
 
   const allowedSet = new Set(allowed);
-  return [SEARCH_TOOLS_DEF, ...ALL_TOOLS.filter(t => allowedSet.has(t.name)), ...dynamicTools].map(withAnnotations);
+  return [SEARCH_TOOLS_DEF, ...ALL_TOOLS.filter(t => allowedSet.has(t.name))];
 }
 
 /** The annotations a tool is listed with: its own when it declares them, else the name rules. */
@@ -694,21 +741,22 @@ export function resolveToolCall(name: string, args: Record<string, any> = {}): {
 export function instanceSelector(tool: string, args: Record<string, any> | undefined): string | undefined {
   const v = args?.['instance'];
   if (typeof v !== 'string' || !v.trim()) return undefined;
-  const def = ALL_TOOLS.find((t) => t.name === tool) as { inputSchema?: { properties?: Record<string, unknown> } } | undefined;
+  const def = (ALL_TOOLS.find((t) => t.name === tool) ?? (isDiscoveredToolName(tool) ? schemaCache.getGeneratedTools().find((t) => t.name === tool) : undefined)) as
+    { inputSchema?: { properties?: Record<string, unknown> } } | undefined;
   if (def?.inputSchema?.properties && 'instance' in def.inputSchema.properties) return undefined;
   return v.trim();
 }
 
-/**
- * Text of the confirmation to show before a destructive call, or null when none is needed. Works on
- * the real target of the call (run_tool unwrapped) and names the instance it will really hit.
- */
 /** Name of the configured instance a call selects through its `instance` argument, if any. */
 export function selectedInstance(name: string, args: Record<string, any> | undefined): string | undefined {
   const call = resolveToolCall(name, args || {});
   return (call.viaRunTool ? instanceSelector(call.tool, call.args) : undefined) ?? instanceSelector(name, args);
 }
 
+/**
+ * Text of the confirmation to show before a destructive call, or null when none is needed. Works on
+ * the real target of the call (run_tool unwrapped) and names the instance it will really hit.
+ */
 export function destructiveConfirmation(name: string, args: Record<string, any>, instanceName: string): string | null {
   const call = resolveToolCall(name, args);
   if (!call.tool) return null;
@@ -725,7 +773,8 @@ export async function executeTool(
     const target = String(args.name || '').trim();
     if (!target) throw new ServiceNowError('run_tool requires a "name" (the tool to run). Use search_tools to find it.', 'INVALID_REQUEST');
     if (target === 'run_tool' || target === 'search_tools') throw new ServiceNowError(`run_tool cannot call the meta-tool "${target}".`, 'INVALID_REQUEST');
-    if (!ALL_TOOLS.some((t) => t.name === target)) {
+    // A generated tool that is not (or no longer) discovered on this instance is refused by its own handler.
+    if (!ALL_TOOLS.some((t) => t.name === target) && !isDiscoveredToolName(target)) {
       const near = searchTools(target, 5).map((m) => m.name);
       throw new ServiceNowError(`Unknown tool "${target}".${near.length ? ` Did you mean: ${near.join(', ')}?` : ' Use search_tools to find the right name.'}`, 'INVALID_REQUEST');
     }

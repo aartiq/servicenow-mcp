@@ -179,8 +179,8 @@ Config file locations by client:
 | Claude Desktop (Linux) | `~/.config/Claude/claude_desktop_config.json` |
 | Cursor | `~/.cursor/mcp.json` |
 | VS Code | `.vscode/mcp.json` (use `"servers"` key + `"type": "stdio"`) |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
-| Continue.dev | `~/.continue/config.json` |
+| Windsurf (now Devin Desktop) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
+| Continue.dev | `~/.continue/mcpServers/nowaikit.yaml` |
 
 Full per-client guides: [CLIENT_SETUP.md](CLIENT_SETUP.md)
 

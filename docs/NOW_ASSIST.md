@@ -14,15 +14,17 @@ finds these tools whether you ask for Now Assist or Otto.
 
 | Area | Needs |
 |------|-------|
-| Now Assist APIs, skills, playbooks | `NOW_ASSIST_ENABLED=true` (or `--allow-agentic`) and the matching licence on the instance |
+| Now Assist APIs, skills and running playbooks | `NOW_ASSIST_ENABLED=true` (or `--allow-agentic`) and the matching licence on the instance. Testing a skill also needs `WRITE_ENABLED=true` and `SCRIPTING_ENABLED=true` |
 | AI agent reads, AI Control Tower, Knowledge Graph, Otto status | Nothing extra: these are read-only |
 | Anything that changes the instance (create skill or agent, attach tool, expose agent) | `WRITE_ENABLED=true` as well |
 | Action Fabric (`sn_mcp_*`, `sn_a2a_*`) | An OAuth sign-in with JWT tokens, see below |
 
 ```env
 NOW_ASSIST_ENABLED=true
-MCP_TOOL_PACKAGE=ai_developer   # or SN_PERSONA=ai
+MCP_TOOL_DISCOVERY=lean   # all 500+ tools, found on demand
 ```
+
+To list only the AI tools instead, use `MCP_TOOL_PACKAGE=ai_developer` (or `SN_PERSONA=ai`).
 
 ## Now Assist APIs
 
@@ -30,7 +32,7 @@ All of these need `NOW_ASSIST_ENABLED=true`.
 
 | Tool | What it does |
 |------|--------------|
-| `nlq_query` | Ask a plain-English question and get structured data back (ServiceNow NLQ API) |
+| `nlq_query` | Ask a plain-English question, answered with AI Search |
 | `ai_search` | Semantic search across knowledge, catalog and incidents (AI Search) |
 | `categorize_incident` | Suggest category, assignment group and priority from similar resolved incidents |
 | `get_virtual_agent_topics` | List Virtual Agent topics |
@@ -59,7 +61,7 @@ CI and related knowledge in one call, and `ml_similar_incidents` finds past inci
 |------|--------------|
 | `list_now_assist_skills`, `get_now_assist_skill` | Read skill definitions |
 | `create_now_assist_skill` | Create a draft skill (also needs `WRITE_ENABLED`) |
-| `test_now_assist_skill` | Run a skill with test input |
+| `test_now_assist_skill` | Run a skill with test input (also needs `WRITE_ENABLED` and `SCRIPTING_ENABLED`) |
 
 ## AI agents and AI Agent Studio
 
@@ -82,7 +84,7 @@ CI and related knowledge in one call, and `ml_similar_incidents` finds past inci
 |------|--------------|
 | `list_playbooks` | List playbook definitions |
 | `create_playbook` | Create a playbook that chains tool calls (`NOW_ASSIST_ENABLED` and `WRITE_ENABLED`) |
-| `execute_playbook` | Run a playbook step by step, with `dry_run` support (`NOW_ASSIST_ENABLED`) |
+| `execute_playbook` | Run a playbook step by step (`NOW_ASSIST_ENABLED`). It is a dry run unless you pass `dry_run=false` |
 
 ## AI Control Tower, Knowledge Graph and Otto status
 
@@ -108,11 +110,11 @@ ITSM, ITOM, CMDB and SPM servers) and talk to ServiceNow AI agents over A2A.
 | `sn_mcp_status` | Check endpoint health and whether your sign-in is ready (start here) |
 | `sn_mcp_list_servers` | MCP servers defined on the instance |
 | `sn_mcp_list_tools` | The tools a server exposes |
-| `sn_mcp_call_tool` | Call one of those tools |
+| `sn_mcp_call_tool` | Call one of those tools (tools that are not marked read-only need `WRITE_ENABLED`) |
 | `sn_mcp_activate_server` | Turn a server on or off and attach tools (`WRITE_ENABLED`) |
 | `sn_a2a_list_agents` | AI agents and whether each is exposed over A2A |
 | `sn_a2a_get_agent_card` | An agent's A2A card |
-| `sn_a2a_send_message`, `sn_a2a_get_task` | Talk to an agent and follow up on its task |
+| `sn_a2a_send_message`, `sn_a2a_get_task` | Talk to an agent and follow up on its task (sending needs `WRITE_ENABLED`) |
 | `sn_a2a_expose_agent` | Allow or block third-party access to an agent (`WRITE_ENABLED`) |
 
 **Sign-in.** ServiceNow's MCP and A2A endpoints only accept JWT access tokens from an OAuth sign-in.
@@ -121,7 +123,7 @@ ITSM, ITOM, CMDB and SPM servers) and talk to ServiceNow AI agents over A2A.
 the REST API, MCP and A2A. If you made the OAuth app yourself, set its **Token Format** to **JWT** and
 sign in again. Basic auth can't reach these endpoints.
 
-**A2A mode.** A2A works in both of the instance's modes: in synchronous mode the agent answers directly; in asynchronous mode (the default) NowAIKit registers a callback address that never resolves, so no data leaves the instance, and polls for the answer. Set NOWAIKIT_A2A_CALLBACK_URL to use your own callback endpoint instead.
+**A2A mode.** A2A works in both of the instance's modes: in synchronous mode the agent answers directly; in asynchronous mode (the default) NowAIKit registers a callback address that never resolves, so no data leaves the instance, and polls for the answer. Set `NOWAIKIT_A2A_CALLBACK_URL` to use your own callback endpoint instead.
 
 ### ServiceNow's domain MCP servers
 
@@ -161,10 +163,11 @@ SERVICENOW_OAUTH_CLIENT_ID=your_client_id
 SERVICENOW_OAUTH_CLIENT_SECRET=your_client_secret
 
 NOW_ASSIST_ENABLED=true
-MCP_TOOL_PACKAGE=ai_developer
+MCP_TOOL_DISCOVERY=lean
 ```
 
-Then run `nowaikit auth login` once, and `nowaikit doctor` to check it.
+To sign in as yourself, run `nowaikit setup`, choose OAuth, then run `nowaikit auth login` once.
+`nowaikit doctor` checks it.
 
 ## Notes
 

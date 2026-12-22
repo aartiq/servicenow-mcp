@@ -171,10 +171,12 @@ const PROVIDER_META: { id: AiProviderId; label: string }[] = [
 
 const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[]> = {
   anthropic: [
-    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+    { value: 'claude-opus-5-6', label: 'Claude Opus 5.6' },
     { value: 'claude-fable-5-2', label: 'Claude Fable 5.2' },
-    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+    { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
     { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
   ],
   openai: [
     { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
@@ -197,6 +199,7 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[
     { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B' },
   ],
   openrouter: [
+    { value: 'anthropic/claude-opus-5.6', label: 'Claude Opus 5.6' },
     { value: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5' },
     { value: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra' },
     { value: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon' },
@@ -507,7 +510,7 @@ function clearChatHistory(providerId: string) {
 
 export default function Chat({ settings, serverUrl, instances }: Props): React.ReactElement {
   const [provider,  setProvider]  = useState<AiProviderId>(settings.activeProvider || 'anthropic');
-  const [model,     setModel]     = useState(settings.model || 'claude-opus-5-5');
+  const [model,     setModel]     = useState(settings.model || 'claude-opus-5-6');
   const [messages,  setMessages]  = useState<ChatMessage[]>(() => loadChatHistory(settings.activeProvider || 'anthropic'));
   const [input,     setInput]     = useState('');
   const [loading,   setLoading]   = useState(false);

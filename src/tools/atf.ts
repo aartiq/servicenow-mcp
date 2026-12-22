@@ -146,8 +146,8 @@ export async function executeAtfToolCall(
     case 'run_atf_suite': {
       requireAtf();
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
-      // ATF runs are triggered through the CI/CD API (requires the CI/CD for
-      // Applications plugin, com.snc.cicd, active by default on modern instances).
+      // ATF runs are triggered through the CI/CD API (role
+      // sn_cicd.sys_ci_automation).
       // The old /api/now/atf/runner/* path does not exist and returns
       // "Requested URI does not represent any resource".
       try {
@@ -157,7 +157,7 @@ export async function executeAtfToolCall(
         const msg = e instanceof Error ? e.message : String(e);
         throw new ServiceNowError(
           `Could not start ATF suite ${args.sys_id} via the CI/CD API (/api/sn_cicd/testsuite/run): ${msg}. ` +
-          `This needs the CI/CD for Applications plugin (com.snc.cicd) and the sn_cicd role. If unavailable, run the suite from the ATF UI.`,
+          `The account needs the sn_cicd.sys_ci_automation role, and the instance needs the CI/CD API (Continuous Integration and Continuous Delivery) and test execution turned on in the ATF properties. You can also run the suite from the ATF UI.`,
           'ATF_RUN_FAILED'
         );
       }

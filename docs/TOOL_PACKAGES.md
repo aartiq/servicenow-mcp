@@ -37,16 +37,16 @@ picks the package for you.
 
 | Package | `SN_PERSONA` | Target role | Tools |
 |---------|--------------|-------------|------:|
-| `full` | `full` | All roles (default) | 583 |
+| `full` | `full` | All roles (default) | 597 |
 | `service_desk` | `itsm` | IT help desk agent | 27 |
 | `change_coordinator` | `change` | Change manager | 21 |
 | `knowledge_author` | `knowledge` | KB content creator | 14 |
 | `catalog_builder` | `catalog` | Catalog administrator | 17 |
 | `system_administrator` | `admin` | System administrator | 96 |
-| `platform_developer` | `developer` | Platform developer | 79 |
+| `platform_developer` | `developer` | Platform developer | 78 |
 | `itom_engineer` | `itom` | ITOM and CMDB engineer | 28 |
 | `agile_manager` | `agile` | Agile team lead | 14 |
-| `ai_developer` | `ai` | Otto (Now Assist) and AI agent developer | 69 |
+| `ai_developer` | `ai` | Otto (Now Assist) and AI agent developer | 95 |
 | `portal_developer` | `portal` | Service Portal and UI Builder developer | 38 |
 | `integration_engineer` | `integration` | Integration specialist | 35 |
 | `devops_engineer` | `devops` | DevOps and pipeline engineer | 28 |
@@ -77,7 +77,7 @@ npx -y nowaikit --persona itsm
 ## Package definitions
 
 ### full
-All 583 tools. Default when `MCP_TOOL_PACKAGE` is not set.
+All 500+ tools. Default when `MCP_TOOL_PACKAGE` is not set.
 
 ### service_desk
 Tools for IT help desk agents handling incidents, requests, and approvals.
@@ -208,6 +208,9 @@ Includes:
 - Now Assist skills (create, list, get, test)
 - AI agents, agentic workflows and playbooks
 - ServiceNow Action Fabric: the instance's MCP servers (`sn_mcp_*`) and A2A agents (`sn_a2a_*`)
+- AI Agent Studio: an agent's tools, triggers, versions, memory, runs, traces, evaluations and external agents
+- AI Control Tower: AI assets, approvals, usage, records changed by AI, Knowledge Graph and Otto channels
+- AI Gateway status and activity
 - AI governance reads: model provider per skill, runtime metrics, who can run each agent, agent teams and strategies, external agent runs and MCP exposure
 - Predictive Intelligence tools
 - Fluent query and batch tools, ServiceNow documentation search

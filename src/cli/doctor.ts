@@ -14,6 +14,7 @@ import { runWithToolCall } from '../utils/call-context.js';
 import { isAtfEnabled, isCmdbWriteEnabled, isScriptingEnabled, isWriteEnabled } from '../utils/permissions.js';
 import type { AdvisoryCheck } from '../servicenow/release.js';
 import { MIN_RECOMMENDED_SDK } from '../tools/fluent.js';
+import { envFileResult, type EnvFileResult } from '../utils/env-file.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -167,6 +168,15 @@ export function networkCheck(proxy: ProxyStatus, ca: { set: boolean; path?: stri
   return { id: 'network', title: 'Proxy and certificates', status, detail: parts.join('; '), fix };
 }
 
+/** The .env file in this folder, when there is one: names only, never values. */
+export function envFileCheck(r: EnvFileResult | undefined): CheckResult[] {
+  if (!r?.path) return [];
+  const parts = [r.applied.length ? `read ${r.path} (${r.applied.length} setting${r.applied.length === 1 ? '' : 's'})` : `${r.path} added nothing new`];
+  if (r.skippedConnection.length) parts.push('its connection settings were not used, because instances saved by `nowaikit setup` come first');
+  if (r.refused.length) parts.push(`${r.refused.join(', ')} can only be set in the environment`);
+  return [{ id: 'env_file', title: '.env file', status: 'info', detail: parts.join('; ') }];
+}
+
 async function versionCheck(offline?: boolean): Promise<CheckResult> {
   if (offline) return { id: 'version', title: 'NowAIKit version', status: 'info', detail: VERSION };
   try {
@@ -182,11 +192,21 @@ async function versionCheck(offline?: boolean): Promise<CheckResult> {
   }
 }
 
+/** The server entry of a Continue MCP block (the YAML `nowaikit setup` writes, or a copy of clients/continue). */
+function continueBlock(raw: string): { mcpServers: Record<string, unknown> } {
+  const scalar = (s: string) => { const t = s.trim(); return t.startsWith('"') ? (JSON.parse(t) as string) : t; };
+  const command = /^\s*command:\s*(.+)$/m.exec(raw)?.[1];
+  if (!command) return { mcpServers: {} };
+  const args = [...raw.matchAll(/^\s*-\s+(?!name:)(.+)$/gm)].map((m) => scalar(m[1]!));
+  const env = Object.fromEntries([...raw.matchAll(/^\s*([A-Z][A-Z0-9_]+):\s*(.+)$/gm)].map((m) => [m[1]!, scalar(m[2]!)]));
+  return { mcpServers: { nowaikit: { command: scalar(command), args, env } } };
+}
+
 /** Find a nowaikit entry in an MCP client config and check that what it launches exists. */
 export function inspectClientConfig(raw: string, configKey: string): { found: boolean; problem?: string; launch?: string; fullToolList?: boolean } {
   let json: any;
   try {
-    json = JSON.parse(raw);
+    json = configKey === 'yaml' ? continueBlock(raw) : JSON.parse(raw);
   } catch {
     return { found: false, problem: 'The config file is not valid JSON, so the client ignores every server in it.' };
   }
@@ -205,13 +225,14 @@ export function inspectClientConfig(raw: string, configKey: string): { found: bo
   return { found: true, launch, fullToolList };
 }
 
-function clientChecks(): CheckResult[] {
+export function clientChecks(): CheckResult[] {
   const out: CheckResult[] = [];
   for (const c of detectClients()) {
-    if (!existsSync(c.configPath)) continue;
+    // The .env file is a setup choice, not a client: envFileCheck() reports it.
+    if (c.writeMethod === 'env' || !existsSync(c.configPath)) continue;
     let raw = '';
     try { raw = readFileSync(c.configPath, 'utf8'); } catch { continue; }
-    const r = inspectClientConfig(raw, c.configKey);
+    const r = inspectClientConfig(raw, c.writeMethod === 'yaml-continue' ? 'yaml' : c.configKey);
     if (!r.found && !r.problem) continue;
     // Claude Code loads MCP tools on demand, so a full list costs it little.
     const heavy = !r.problem && r.fullToolList && c.id !== 'claude-code';
@@ -403,7 +424,7 @@ export async function runDoctorChecks(opts: DoctorOptions = {}): Promise<CheckRe
   if (!proxyStatus().configured) await configureProxy();
   const results: CheckResult[] = [nodeCheck(), networkCheck(proxyStatus(), extraCaStatus())];
   const [version, instance, sdk] = await Promise.all([versionCheck(opts.offline), instanceChecks(opts), sdkCheck(opts.offline)]);
-  results.push(version, ...instance, ...clientChecks(), sdk);
+  results.push(version, ...envFileCheck(envFileResult()), ...instance, ...clientChecks(), sdk);
   return results;
 }
 

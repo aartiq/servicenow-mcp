@@ -6,7 +6,7 @@ NowAIKit reads crafts from your stores while it works on ServiceNow, and drafts 
 
 ## Turn it on
 
-CSP is off until you set one of these:
+CSP is off until you set `NOWAIKIT_CSP_STORES` or `NOWAIKIT_CSP_DRAFTS`:
 
 | Variable | What it does |
 |----------|--------------|
@@ -58,19 +58,19 @@ It writes an authored `CRAFT.md` with no `id`, `provenance` or digest, in the ca
 
 ```sh
 csp craft create ~/.nowaikit/csp/drafts/<name>-<time>
-csp craft audit <craft URI>
-csp craft publish <craft URI> --approved-revision <digest>
+csp craft clean <craft URI> --store <store URI>
+csp craft audit <prepared folder>
+csp craft publish <prepared folder> --store <store URI> --approved-revision <digest>
 ```
 
 The redaction is a safety net, not a review. Read the draft before you share it, and keep customer data, logs and credentials out of the body.
 
 ## Conformance
 
-`tests/csp/conformance.test.ts` runs the official 0.19.0 conformance cases that apply to a read-only consumer: canonical JSON, index digests, canonical Craft documents, revision and content verification, metadata, parsing, index history, revision ancestry and manifest diffs. All 93 pass. The JSON Schema suites and the writable backend suites are not run: NowAIKit does not ship a full JSON Schema validator for CSP and does not act as a store backend.
+`tests/csp/conformance.test.ts` runs the official 0.19.0 conformance cases that apply to a read-only consumer: canonical JSON, index digests, canonical Craft documents, revision and content verification, metadata, parsing, index history, revision ancestry and manifest diffs. All 93 pass.
 
-## Limits
+## How stores are read
 
-- Reads stores in the standard file layout directly, from a local folder or a GitHub repository. It does not start CSP backends over stdio, so other backends and GitHub Enterprise hosts are not supported yet.
-- The YAML reader rejects multi-line plain and quoted scalars and multi-line flow collections. Craft documents written by CSP publishers use none of these.
-- Accepted index state lasts for the life of the NowAIKit process, not across restarts.
-- On local stores, NowAIKit checks every path component for symbolic links and opens files without following links, but Node.js has no `openat`, so a folder swapped at the same moment by another process is not fully excluded.
+- Stores in the standard file layout are read directly, from a local folder or a GitHub repository.
+- Accepted index state lasts for the life of the NowAIKit process.
+- On local stores, NowAIKit checks every path component for symbolic links and opens files without following links.

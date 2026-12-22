@@ -78,8 +78,9 @@ class SchemaCache {
   }
 
   /**
-   * Get all dynamically generated tool definitions. When an instance is given, only that
-   * instance's tables are returned; passing no instance returns every scope (single-tenant use).
+   * Get the generated tool definitions, limited to the operations each table was discovered with.
+   * When an instance is given, only that instance's tables are returned; passing no instance returns
+   * every scope, so never list that to a caller on a shared server.
    */
   getGeneratedTools(instance?: string): DynamicToolDefinition[] {
     this.evictExpired();
@@ -88,9 +89,17 @@ class SchemaCache {
 
     for (const [, schema] of this.cache) {
       if (scope && schema.instance !== scope) continue;
-      tools.push(...buildDynamicTools(schema));
+      tools.push(...buildDynamicTools(schema).filter((t) => schema.generatedToolNames.includes(t.name)));
     }
     return tools;
+  }
+
+  /** One generated tool of one instance, while its table's schema is cached. */
+  getGeneratedTool(name: string, instance?: string): DynamicToolDefinition | undefined {
+    const table = dynamicToolTable(name);
+    const schema = table ? this.get(table, instance) : undefined;
+    if (!schema || !schema.generatedToolNames.includes(name)) return undefined;
+    return buildDynamicTools(schema).find((t) => t.name === name);
   }
 
   /** Get cached table names, optionally scoped to one instance. */
@@ -113,6 +122,11 @@ class SchemaCache {
       if (entry.instance === scope) this.cache.delete(key);
     }
   }
+}
+
+/** The table a generated tool works on (dynamic_query_u_foo gives u_foo), or undefined for any other tool. */
+export function dynamicToolTable(name: string): string | undefined {
+  return /^dynamic_(?:query|get|create|update|delete)_([a-z0-9_]+)$/i.exec(name)?.[1];
 }
 
 /** Build dynamic tool definitions from a cached schema. */

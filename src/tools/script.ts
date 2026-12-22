@@ -179,7 +179,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'publish_changeset',
-      description: 'Publish/export an update set to XML for deployment (requires SCRIPTING_ENABLED=true)',
+      description: 'Mark an update set complete, so another instance can retrieve it or it can be exported from its form in ServiceNow. It creates no XML file. Use preview_update_set first to check for problems, and export_update_set to list what the set contains (requires SCRIPTING_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -524,7 +524,11 @@ export async function executeScriptToolCall(
     case 'publish_changeset': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const result = await client.updateRecord('sys_update_set', args.sys_id, { state: 'complete' });
-      return { ...result, summary: `Published changeset ${args.sys_id}` };
+      return {
+        ...result,
+        summary: `Marked update set ${args.sys_id} complete`,
+        next_step: 'Retrieve it from the target instance (Retrieved Update Sets), or open it in ServiceNow and use Export to XML.',
+      };
     }
     // ── Client Script CRUD ───────────────────────────────────────────────────
     case 'create_client_script': {

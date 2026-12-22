@@ -290,13 +290,13 @@ export function getFluentToolDefinitions() {
     },
     {
       name: 'execute_script',
-      description: 'Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can\'t express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). Write output with gs.print() or gs.info(). It runs through the configured script endpoint or a one-time scheduled job, and there is no rollback. Use fluent_exec when the run should be recorded in Script Execution History with rollback, run_fix_script for a saved fix script, and execute_background_script for a compact action and output result. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
+      description: 'Run server-side JavaScript on the instance and return the raw execution result, for logic the REST API can\'t express (GlideRecord, GlideAggregate, GlideQuery and other server APIs). The value the script returns is the output, so end with a return statement; gs.print() and gs.info() only write to the system log. It runs through the configured script endpoint or a one-time scheduled job, and there is no rollback. Use fluent_exec when the run should be recorded in Script Execution History with rollback, run_fix_script for a saved fix script, and execute_background_script for a compact action and output result. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           script: {
             type: 'string',
-            description: 'Server-side JavaScript to execute. Use gs.print() or gs.info() for output.',
+            description: 'Server-side JavaScript to execute. Finish with return <value>, for example return gr.getRowCount(); objects and arrays come back as JSON.',
           },
           scope: {
             type: 'string',

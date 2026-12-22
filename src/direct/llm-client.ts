@@ -44,7 +44,7 @@ export interface LlmResponse {
 export type OnToken = (delta: string) => void;
 
 export const DEFAULT_MODELS: Record<LlmProvider, string> = {
-  anthropic: 'claude-opus-5-5',
+  anthropic: 'claude-opus-5-6',
   openai: 'gpt-6.3-astra',
   gemini: 'gemini-4-carbon',
   ollama: 'qwen3.8',

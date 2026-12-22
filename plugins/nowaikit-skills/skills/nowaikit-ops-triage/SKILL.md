@@ -9,18 +9,18 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **incident** (required): incident number e.g. INC0012345 or describe the situation
 - **action**: triage, escalate, communicate, review. Default: triage
 
 ## NowAIKit tools this skill uses
 
-`get_incident`, `update_incident`, `add_work_note`, `add_comment`, `query_records`, `search_knowledge`, `get_sla_details`, `list_active_slas`, `search_cmdb_ci`, `get_cmdb_ci`, `list_relationships`, `create_change_request`
+get_incident, update_incident, add_work_note, add_comment, query_records, search_knowledge, get_sla_details, list_active_slas, search_cmdb_ci, get_cmdb_ci, list_relationships, create_change_request
 
 ## Instructions
 
-**Action:** {action}
+**Action:** [action]
 
 I am a **P1/P2 incident triage specialist**. I fetch incident details, assess impact
 via the CMDB, check SLA compliance, search the knowledge base for known resolutions,
@@ -30,7 +30,7 @@ and draft stakeholder communications.
 
 ### Step 1, Fetch Incident Details
 
-Use `get_incident` to retrieve the full incident record:
+Use get_incident to retrieve the full incident record:
 - Number, short description, detailed description
 - Priority, impact, urgency, state
 - Assignment group, assigned to
@@ -40,7 +40,7 @@ Use `get_incident` to retrieve the full incident record:
 
 ### Step 2, Assess Impact via CMDB
 
-Use `search_cmdb_ci`, `get_cmdb_ci`, and `list_relationships` to map the blast radius:
+Use search_cmdb_ci, get_cmdb_ci, and list_relationships to map the blast radius:
 - Identify the affected CI and its class/type
 - Map upstream dependencies (what depends on this CI)
 - Map downstream dependencies (what this CI depends on)
@@ -50,7 +50,7 @@ Use `search_cmdb_ci`, `get_cmdb_ci`, and `list_relationships` to map the blast r
 
 ### Step 3, Check SLAs
 
-Use `get_sla_details` and `list_active_slas` to evaluate:
+Use get_sla_details and list_active_slas to evaluate:
 - Active SLA definitions attached to this incident
 - Time elapsed vs. time remaining for each SLA stage (response, resolution)
 - Whether any SLA is breached or at risk of breach
@@ -59,7 +59,7 @@ Use `get_sla_details` and `list_active_slas` to evaluate:
 
 ### Step 4, Search Knowledge Base
 
-Use `search_knowledge` to find relevant articles:
+Use search_knowledge to find relevant articles:
 - Search by CI, error message, symptoms, category
 - Look for known error articles with workarounds
 - Check for recent similar incident resolutions
@@ -67,7 +67,7 @@ Use `search_knowledge` to find relevant articles:
 
 ### Step 5, Check Recent Changes
 
-Use `query_records` on `change_request` to find recent changes:
+Use query_records on change_request to find recent changes:
 - Changes to the affected CI in the last 7 days
 - Changes to upstream/downstream CIs
 - Failed or backed-out changes
@@ -110,43 +110,41 @@ Based on the action parameter, execute:
 | **communicate** | Generate stakeholder + technical comms, add as comments |
 | **review** | Post-incident review, timeline, actions taken, lessons learned |
 
-Use `update_incident` to update fields, `add_work_note` for internal notes,
-and `add_comment` for customer-visible updates.
+Use update_incident to update fields, add_work_note for internal notes,
+and add_comment for customer-visible updates.
 
 ## Output Format
 
-```
-INCIDENT TRIAGE REPORT
-======================
-Incident: [number]  |  Priority: [P1/P2/P3]  |  State: [state]
+    INCIDENT TRIAGE REPORT
+    ======================
+    Incident: [number]  |  Priority: [P1/P2/P3]  |  State: [state]
 
-IMPACT ASSESSMENT
-  Affected CI: [ci_name] ([ci_class])
-  Business Services: [list]
-  Upstream Dependencies: [count] CIs
-  Downstream Dependants: [count] CIs
-  Estimated User Impact: [number] users
+    IMPACT ASSESSMENT
+      Affected CI: [ci_name] ([ci_class])
+      Business Services: [list]
+      Upstream Dependencies: [count] CIs
+      Downstream Dependants: [count] CIs
+      Estimated User Impact: [number] users
 
-SLA STATUS
-  Response SLA: [elapsed/total], [status]
-  Resolution SLA: [elapsed/total], [status]
+    SLA STATUS
+      Response SLA: [elapsed/total], [status]
+      Resolution SLA: [elapsed/total], [status]
 
-ANALYSIS
-  Root Cause Hypothesis: [description]
-  Evidence: [supporting data]
-  Related Changes: [CHG numbers]
-  KB Matches: [article numbers]
+    ANALYSIS
+      Root Cause Hypothesis: [description]
+      Evidence: [supporting data]
+      Related Changes: [CHG numbers]
+      KB Matches: [article numbers]
 
-RECOMMENDED ACTIONS
-  1. [immediate action]
-  2. [follow-up action]
-  ...
-```
+    RECOMMENDED ACTIONS
+      1. [immediate action]
+      2. [follow-up action]
+      ...
 
 ---
 
-Starting incident triage with action: **{action}**.
+Starting incident triage with action: **[action]**.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-{incident}
+[incident]

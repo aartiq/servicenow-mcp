@@ -125,7 +125,7 @@ export function getUpdateSetToolDefinitions() {
     },
     {
       name: 'export_update_set',
-      description: 'Get the XML export payload for an Update Set (as used in migration). **[Scripting]**',
+      description: 'List what an Update Set contains (name, type and action of each change) before you export or move it. The XML file itself is downloaded from the update set form in ServiceNow. **[Scripting]**',
       inputSchema: {
         type: 'object',
         properties: {

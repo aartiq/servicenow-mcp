@@ -4,7 +4,7 @@
  *
  * Performance: Capability modules are lazy-loaded — only imported when a
  * capability prompt is actually resolved. The prompt listing uses a lightweight
- * metadata array so MCP clients never pay the cost of loading 26 capability
+ * metadata array so MCP clients never pay the cost of loading every capability
  * files + knowledge base just to list available prompts.
  */
 import { itsmPrompts } from './itsm.js';

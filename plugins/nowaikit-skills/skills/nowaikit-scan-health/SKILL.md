@@ -9,17 +9,17 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **scope**: Health scan scope: "full" (default), "plugins", "jobs", or "logs"
 
 ## NowAIKit tools this skill uses
 
-`query_records`, `get_sys_log`, `list_scheduled_jobs`, `get_scheduled_job`, `get_system_property`, `list_system_properties`, `check_table_completeness`, `get_table_record_count`, `get_instance_scan_findings`
+query_records, get_sys_log, list_scheduled_jobs, get_scheduled_job, get_system_property, list_system_properties, check_table_completeness, get_table_record_count, get_instance_scan_findings
 
 ## Instructions
 
-**Scope:** Scoped health scan: {scope}
+**Scope:** Scoped health scan: [scope]
 
 This capability performs a comprehensive health assessment of the ServiceNow instance.
 Each section gathers data, analyzes it against best-practice thresholds, and produces
@@ -27,19 +27,19 @@ findings with severity ratings.
 
 ## 1. System Properties & Instance Info
 
-Use `list_system_properties` and `get_system_property` to collect:
-- Instance version and build tag (`glide.buildtag`, `glide.war`)
+Use list_system_properties and get_system_property to collect:
+- Instance version and build tag (glide.buildtag, glide.war)
 - Instance name and environment type (dev/test/prod)
 - Time zone and locale settings
-- Licensing info (`glide.product.*`)
-- Node configuration (`glide.cluster.*`)
+- Licensing info (glide.product.*)
+- Node configuration (glide.cluster.*)
 - Key feature flags and toggles
 
 **Output:** Instance identity card with version, environment, and config summary
 
 ## 2. Plugin Status
 
-Use `query_records` on `v_plugin` and `sys_plugins` to check:
+Use query_records on v_plugin and sys_plugins to check:
 - Count of active vs inactive plugins
 - Plugins in "demo" status that should not be active in production
 - Version mismatches between related plugin families
@@ -51,7 +51,7 @@ Use `query_records` on `v_plugin` and `sys_plugins` to check:
 
 ## 3. Scheduled Job Health
 
-Use `list_scheduled_jobs` and `get_scheduled_job` to assess:
+Use list_scheduled_jobs and get_scheduled_job to assess:
 - Jobs in "error" or "cancelled" state
 - Jobs that have not run in their expected window (overdue)
 - Long-running jobs (last execution time > 2x average)
@@ -64,7 +64,7 @@ Use `list_scheduled_jobs` and `get_scheduled_job` to assess:
 
 ## 4. System Log Analysis
 
-Use `get_sys_log` and `query_records` on `syslog`, `syslog_transaction`, and `sys_email_log` to analyze:
+Use get_sys_log and query_records on syslog, syslog_transaction, and sys_email_log to analyze:
 - Error and warning frequency over the last 24h/7d
 - Top 10 error sources (by script/table/source field)
 - Recurring error patterns (same message repeating)
@@ -77,7 +77,7 @@ Use `get_sys_log` and `query_records` on `syslog`, `syslog_transaction`, and `sy
 
 ## 5. Table Health
 
-Use `check_table_completeness`, `get_table_record_count`, and `query_records` to evaluate:
+Use check_table_completeness, get_table_record_count, and query_records to evaluate:
 - Record counts for core tables (incident, task, cmdb_ci, sys_audit, syslog)
 - Tables with abnormal growth (>10% increase in 30 days)
 - Attachment table size and orphaned attachments
@@ -89,20 +89,20 @@ Use `check_table_completeness`, `get_table_record_count`, and `query_records` to
 
 ## 6. Queue Sizes & Backlogs
 
-Use `query_records` and `get_table_record_count` to inspect:
-- Event queue depth (`sysevent`, unprocessed events)
-- Email queue (`sys_email`, ready/send-failed counts)
-- Import set queue (`sys_import_set_row`, pending rows)
-- Scheduled job queue (`sys_trigger`, pending triggers)
-- ECC queue depth (`ecc_queue`, pending input/output)
+Use query_records and get_table_record_count to inspect:
+- Event queue depth (sysevent, unprocessed events)
+- Email queue (sys_email, ready/send-failed counts)
+- Import set queue (sys_import_set_row, pending rows)
+- Scheduled job queue (sys_trigger, pending triggers)
+- ECC queue depth (ecc_queue, pending input/output)
 - Transform queue backlog
-- Workflow context queue (`wf_context`, active/waiting)
+- Workflow context queue (wf_context, active/waiting)
 
 **Output:** Queue status table with current depth, trend direction, and risk level
 
 ## 7. Performance Indicators
 
-Use `query_records` and `list_system_properties` to gather:
+Use query_records and list_system_properties to gather:
 - Transaction response time properties and thresholds
 - Semaphore and concurrency settings
 - Cache hit/miss ratios (if available via properties)
@@ -114,11 +114,11 @@ Use `query_records` and `list_system_properties` to gather:
 
 ## 8. Node & Cluster Status
 
-Use `query_records` on `sys_cluster_state` and `list_system_properties` for:
+Use query_records on sys_cluster_state and list_system_properties for:
 - Number of active application nodes
 - Node roles and load distribution
 - Last heartbeat times per node
-- MID Server connectivity (`ecc_agent`, status, last run)
+- MID Server connectivity (ecc_agent, status, last run)
 - Cluster replication lag
 - Node-specific errors or warnings
 
@@ -128,41 +128,39 @@ Use `query_records` on `sys_cluster_state` and `list_system_properties` for:
 
 Compile all findings into a structured report:
 
-```
-INSTANCE HEALTH REPORT
-======================
-Instance: [name]  |  Version: [version]  |  Scan scope: [scope]
-Scan date: [current date]
+    INSTANCE HEALTH REPORT
+    ======================
+    Instance: [name]  |  Version: [version]  |  Scan scope: [scope]
+    Scan date: [current date]
 
-EXECUTIVE SUMMARY
-- Critical issues: X
-- Warnings: X
-- Informational: X
-- Overall health: [Healthy / Degraded / Critical]
+    EXECUTIVE SUMMARY
+    - Critical issues: X
+    - Warnings: X
+    - Informational: X
+    - Overall health: [Healthy / Degraded / Critical]
 
-FINDINGS BY CATEGORY
---------------------
-Each finding includes:
-  [SEVERITY] CATEGORY, Description
-  Evidence: [data/metric that triggered the finding]
-  Impact: [what happens if ignored]
-  Recommendation: [actionable fix]
+    FINDINGS BY CATEGORY
+    --------------------
+    Each finding includes:
+      [SEVERITY] CATEGORY, Description
+      Evidence: [data/metric that triggered the finding]
+      Impact: [what happens if ignored]
+      Recommendation: [actionable fix]
 
-SEVERITY LEGEND
-  CRITICAL, Immediate action required; service impact likely
-  HIGH, Action needed within 24-48 hours
-  MEDIUM, Plan remediation within 1-2 weeks
-  LOW, Housekeeping; address during next maintenance window
-  INFO, No action required; noted for awareness
+    SEVERITY LEGEND
+      CRITICAL, Immediate action required; service impact likely
+      HIGH, Action needed within 24-48 hours
+      MEDIUM, Plan remediation within 1-2 weeks
+      LOW, Housekeeping; address during next maintenance window
+      INFO, No action required; noted for awareness
 
-TREND INDICATORS
-  Improving / Stable / Degrading
-```
+    TREND INDICATORS
+      Improving / Stable / Degrading
 
 ---
 
-Starting health scan with scope: **{scope}**.
+Starting health scan with scope: **[scope]**.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-Run a {scope} health scan on my ServiceNow instance. Give me a structured report with severity ratings.
+Run a [scope] health scan on my ServiceNow instance. Give me a structured report with severity ratings.

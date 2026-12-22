@@ -35,11 +35,11 @@ export interface InstanceConfig {
   mcpEnabled?: boolean;
   /** TypeScript SDK enabled — import NowAIKit in your code */
   sdkEnabled?: boolean;
-  /** Apex AI Skills: enable 26 scan/review/build/ops/docs capabilities */
+  /** Apex AI Skills: enable the 40 scan/review/build/ops/docs capabilities */
   apexEnabled?: boolean;
   /** AI provider for direct mode capabilities */
   aiProvider?: LlmProvider;
-  /** AI model name (e.g. 'claude-opus-5-5', 'qwen3.8') */
+  /** AI model name (e.g. 'claude-opus-5-6', 'qwen3.8') */
   aiModel?: string;
   /** API key for cloud providers (Anthropic/OpenAI) */
   aiApiKey?: string;

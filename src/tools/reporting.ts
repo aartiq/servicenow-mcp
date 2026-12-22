@@ -8,6 +8,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { buildPaIndicatorPayload } from './performance.js';
+import { contextFor } from './gate.js';
 
 export function getReportingToolDefinitions() {
   return [
@@ -299,6 +300,13 @@ export function getReportingToolDefinitions() {
   ];
 }
 
+/** The instance name for a report cover: the configured name, or the first part of the host (acme). */
+function reportInstanceName(client: ServiceNowClient): string {
+  const { instanceName } = contextFor(client, 'generate_report');
+  if (instanceName !== 'default' && !instanceName.includes('.')) return instanceName;
+  return (client.instanceHost || '').split('.')[0] || 'instance';
+}
+
 export async function executeReportingToolCall(
   client: ServiceNowClient,
   name: string,
@@ -561,7 +569,7 @@ export async function executeReportingToolCall(
       const reportResult = await generateReport(combinedContent, args.format, {
         title: args.title,
         instanceUrl: (client as any).baseUrl || '',
-        instanceName: capabilityName,
+        instanceName: reportInstanceName(client),
         capability: capabilityName,
       });
       const sectionCount = args.sections ? args.sections.length : 1;
@@ -571,7 +579,7 @@ export async function executeReportingToolCall(
         size_bytes: reportResult.sizeBytes,
         format: args.format,
         sections: sectionCount,
-        message: `Report saved to ${reportResult.filePath} (${Math.round(reportResult.sizeBytes / 1024)} KB, ${sectionCount} capability${sectionCount > 1 ? 'ies' : ''})`,
+        message: `Report saved to ${reportResult.filePath} (${Math.round(reportResult.sizeBytes / 1024)} KB, ${sectionCount} ${sectionCount === 1 ? 'section' : 'sections'})`,
       };
     }
     default:

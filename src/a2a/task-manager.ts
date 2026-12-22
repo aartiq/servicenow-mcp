@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'crypto';
 import type { Task, SendTaskRequest, SendTaskResponse, Message, Artifact, TextPart, DataPart } from './types.js';
-import { getTools, executeTool } from '../tools/index.js';
+import { getCallableTools, getTools, executeTool, isDiscoveredToolName } from '../tools/index.js';
 import { instanceManager } from '../servicenow/instances.js';
 import { logger } from '../utils/logging.js';
 
@@ -111,7 +111,7 @@ class TaskManager {
     for (const part of dataParts) {
       if (part.data && typeof part.data === 'object') {
         const data = part.data as Record<string, any>;
-        if (data.tool_name && tools.find(t => t.name === data.tool_name)) {
+        if (data.tool_name && (getCallableTools().some(t => t.name === data.tool_name) || isDiscoveredToolName(String(data.tool_name)))) {
           return { toolName: data.tool_name, toolArgs: data.arguments || {} };
         }
       }

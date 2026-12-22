@@ -13,7 +13,7 @@ Orchestrate build, verify and promote through NowAIKit MCP tools. Use `search_to
 
 1. **Capture scope.** Ensure an active update set: `ensure_active_update_set` (or create one). Confirm the target instance with `get_current_instance`. Never assume prod.
 2. **Build.** Create artifacts (`create_business_rule`, `create_script_include`, `create_flow`, `create_catalog_item` and so on). For raw table writes, preview with `dry_run: true` and show the payload/diff before applying.
-3. **Verify.** Run ATF: `run_atf_suite` / `run_atf_test` and read results (`get_atf_suite_result`, `get_atf_failure_insight`). Do not promote on failures.
+3. **Verify.** Run ATF: `run_atf_suite` and read results (`get_atf_suite_result`, `get_atf_failure_insight`). Do not promote on failures.
 4. **Review the set.** `preview_update_set` and list changes; check for collisions.
 5. **Promote.** Move to the next environment with `switch_instance`, then close the set with `complete_update_set` and commit it on the target with `commit_changeset` (both need `SCRIPTING_ENABLED=true`), or use the deployment tools. **Confirm explicitly before any prod commit.**
 6. **Report.** Artifacts created, ATF pass/fail, update set name, and the promotion path taken.

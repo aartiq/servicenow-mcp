@@ -204,8 +204,11 @@ export class InstanceManager {
     if (existsSync(wizardConfigPath)) {
       try {
         const raw = JSON.parse(readFileSync(wizardConfigPath, 'utf8'));
-        this.loadWizardStore(raw);
-        return;
+        // A store with no instances left (all removed) is the same as no store: use the environment.
+        if (Object.keys(raw?.instances ?? {}).length > 0) {
+          this.loadWizardStore(raw);
+          return;
+        }
       } catch (err) {
         // Keep going with the environment, but say that the saved instances were not used.
         process.stderr.write(`[nowaikit] Could not read ${wizardConfigPath} (${err instanceof Error ? err.message : String(err)}). Using environment variables only.\n`);

@@ -5,10 +5,12 @@
  */
 import dotenv from 'dotenv';
 import { applyCompatAliases } from './utils/compat.js';
+import { envFileResult } from './utils/env-file.js';
 import { configureProxy } from './utils/proxy.js';
 
 // quiet: suppress dotenv v17+ startup banner (keeps MCP stdio + CLI output clean)
-dotenv.config({ quiet: true });
+// The CLI has already read the file, with its own precedence rules (utils/env-file.ts).
+if (!envFileResult()) dotenv.config({ quiet: true });
 
 // HTTPS_PROXY / HTTP_PROXY / NO_PROXY (also when they come from .env). Must run before the first
 // outbound request, so it sits here with the rest of the environment setup. No-op without a proxy.

@@ -161,10 +161,12 @@ const PROVIDERS: {
 
 const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; desc: string }[]> = {
   anthropic: [
-    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: 'Most capable for agentic work, recommended' },
+    { value: 'claude-opus-5-6', label: 'Claude Opus 5.6', desc: 'Most capable for agentic work, recommended' },
     { value: 'claude-fable-5-2', label: 'Claude Fable 5.2', desc: 'Hardest reasoning and long tasks' },
-    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: 'Balanced speed and intelligence' },
+    { value: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', desc: 'Balanced speed and intelligence' },
     { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', desc: 'Fastest, lowest cost' },
+    { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', desc: 'Previous Opus' },
+    { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', desc: 'Previous Sonnet' },
   ],
   openai: [
     { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'Flagship, recommended' },
@@ -187,7 +189,8 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; d
     { value: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B', desc: 'Ultra-fast, lightweight' },
   ],
   openrouter: [
-    { value: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5', desc: 'Recommended' },
+    { value: 'anthropic/claude-opus-5.6', label: 'Claude Opus 5.6', desc: 'Recommended' },
+    { value: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5', desc: 'Previous Opus' },
     { value: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra', desc: 'OpenAI flagship' },
     { value: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon', desc: 'Google flagship' },
     { value: 'x-ai/grok-4.7', label: 'Grok 4.7', desc: 'xAI' },

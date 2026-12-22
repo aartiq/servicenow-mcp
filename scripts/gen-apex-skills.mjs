@@ -1,8 +1,11 @@
 import fs from 'node:fs';
-// Writes one SKILL.md per Apex capability (src/prompts/capabilities) into the given folder.
+// Writes one SKILL.md per Apex capability (src/prompts/capabilities) into the given folder, plus the
+// curated skills with no Apex equivalent, all reworded for the Claude plugin directory
+// (scripts/lib/directory-safe.mjs). The product prompts are unchanged.
 // Needs a build first (npm run build). Usage: node scripts/gen-apex-skills.mjs <out-dir>
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { directorySafe, findRefused } from './lib/directory-safe.mjs';
 const OUT = process.argv[2];
 if (!OUT) { console.error('usage: gen-apex-skills.mjs <out-dir>'); process.exit(1); }
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'prompts', 'capabilities');
@@ -19,20 +22,17 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     : '';
   const tools = (c.recommendedTools || []).length ? `\n## NowAIKit tools this skill uses\n\n${c.recommendedTools.map((t) => '`' + t + '`').join(', ')}\n` : '';
   const body = `---\nname: nowaikit-${c.name}\ndescription: "${c.title}. ${desc}. Uses the NowAIKit MCP server for live ServiceNow data."\n---\n\n# ${c.title}\n\nThis skill needs the NowAIKit connector or the NowAIKit plugin connected to your ServiceNow instance. It works read-only unless the user has enabled writes.\n${argLines}${tools}\n## Instructions\n\n${text.replace(/^# Capability: [^\n]*\n+/, '')}\n`;
-  // Directory copy only: the Claude plugin directory refuses command-line options, template variables and
-  // install wording in skill text, so those phrases are reworded here. The product prompts are unchanged.
-  const DIRECTORY_SAFE = [
-    [/ \(for example with the scan-instance skill and `--run-scan`\)/g, ' (for example with the scan-instance skill)'],
-    [/NEDS CSS custom properties \(e\.g\., `--now-color--primary-1`, `--now-font-size--md`\)/g, 'the NEDS CSS custom properties (the now-color and now-font-size families)'],
-    [/\(install, upgrade, manual\)/g, '(first deployment, upgrade or on demand)'],
-    [/\(e\.g\., Retired operational status but Installed install status\)/g, '(e.g., an operational status of Retired while the asset is still recorded as in service)'],
-    [/`\$\{scope\}_table_name`, `\$\{scope\}\.RoleName`/g, '`<scope>_table_name`, `<scope>.RoleName`'],
-    [/use `\$\{gs\.getMessage\("key"\)\}` in server script or `\{\{::c\.data\.translatedLabel\}\}`(?:,|\s*\u2014)\s*never hardcode user-facing strings\./g,
-      'call `gs.getMessage("key")` in the server script and pass the text to the template through `data` (for example `{{::c.data.translatedLabel}}`). Never hardcode user-facing strings.'],
-  ];
-  const directorySafe = (t) => DIRECTORY_SAFE.reduce((acc, [re, to]) => acc.replace(re, to), t);
-  const clean = (t) => directorySafe(t).replace(/(\d)\s*\u2013\s*(\d)/g, '$1 to $2').replace(/\s+\u2014\s+/g, ', ').replace(/\u2014/g, ', ').replace(/\s+\u2013\s+/g, ', ').replace(/\u2013/g, ' to ');
-  const d = `${OUT}/nowaikit-${c.name}`; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/SKILL.md`, clean(body));
+  const d = `${OUT}/nowaikit-${c.name}`; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/SKILL.md`, directorySafe(body));
   rows.push(`${c.category.padEnd(7)} ${c.name.padEnd(26)} ${String(body.length).padStart(6)} chars`);
 }
+for (const name of ['servicenow-flow-debugger', 'servicenow-update-set-review']) {
+  const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', name, 'SKILL.md');
+  fs.mkdirSync(`${OUT}/${name}`, { recursive: true }); fs.writeFileSync(`${OUT}/${name}/SKILL.md`, directorySafe(fs.readFileSync(src, 'utf8')));
+  rows.push(`curated ${name}`);
+}
+let refused = 0;
+for (const s of fs.readdirSync(OUT)) {
+  for (const h of findRefused(fs.readFileSync(`${OUT}/${s}/SKILL.md`, 'utf8'))) { refused++; console.error(`${s}:${h.line} [${h.rule}] ${h.text}`); }
+}
+if (refused) { console.error(`${refused} line(s) the plugin directory would refuse`); process.exitCode = 1; }
 console.log(rows.sort().join('\n')); console.log('total', rows.length);

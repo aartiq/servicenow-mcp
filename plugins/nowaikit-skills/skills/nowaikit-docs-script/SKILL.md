@@ -9,13 +9,13 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **script** (required): business rule name, script include name, or paste the code
 
 ## NowAIKit tools this skill uses
 
-`get_business_rule`, `get_script_include`, `get_client_script`, `query_records`
+get_business_rule, get_script_include, get_client_script, query_records
 
 ## Instructions
 
@@ -31,10 +31,10 @@ Determine the script type and fetch it:
 
 | Input Type | Action |
 |------------|--------|
-| Business rule name | Use `get_business_rule` to fetch by name |
-| Script include name | Use `get_script_include` to fetch by name |
-| Client script name | Use `get_client_script` to fetch by name |
-| sys_id | Use `query_records` to identify and fetch the record |
+| Business rule name | Use get_business_rule to fetch by name |
+| Script include name | Use get_script_include to fetch by name |
+| Client script name | Use get_client_script to fetch by name |
+| sys_id | Use query_records to identify and fetch the record |
 | Pasted code | Analyze directly from the provided code |
 
 Also gather metadata: table, type, active/inactive, conditions, order, scope.
@@ -53,56 +53,54 @@ Produce a plain-language explanation of what the script does:
 
 For every function/method in the script, generate complete JSDoc:
 
-```javascript
-/**
- * [Brief description of the function]
- *
- * [Detailed description of behavior, edge cases, etc.]
- *
- * @param {GlideRecord} current - The current record being processed
- * @param {GlideRecord} previous - The previous version of the record
- * @returns {boolean} True if the operation should continue
- * @throws {Error} If the required field is missing
- *
- * @example
- * // Called automatically by business rule on incident insert
- * // Sets assignment group based on category and CI
- *
- * @since 1.0.0
- * @see OtherScriptInclude
- */
-```
+    /**
+     * [Brief description of the function]
+     *
+     * [Detailed description of behavior, edge cases, etc.]
+     *
+     * @param {GlideRecord} current - The current record being processed
+     * @param {GlideRecord} previous - The previous version of the record
+     * @returns True if the operation should continue
+     * @throws {Error} If the required field is missing
+     *
+     * @example
+     * // Called automatically by business rule on incident insert
+     * // Sets assignment group based on category and CI
+     *
+     * @since 1.0.0
+     * @see OtherScriptInclude
+     */
 
 For Script Includes (classes), also document:
-- Class-level JSDoc with `@class`, `@extends`, `@memberof`
-- Constructor documentation with `@constructor`
-- Property documentation with `@property`
+- Class-level JSDoc with @class, @extends, @memberof
+- Constructor documentation with @constructor
+- Property documentation with @property
 - Method documentation with full signatures
 
 ### Step 4, Input/Output Documentation
 
 **Inputs:**
 - Function parameters with types, descriptions, and valid values
-- Implicit inputs: `current`, `previous`, `g_form`, `g_list`, etc.
+- Implicit inputs: current, previous, g_form, g_list, etc.
 - System properties read by the script
 - Global variables or utilities used
 
 **Outputs:**
 - Return values with types and descriptions
 - Record modifications (which fields on which tables)
-- Messages displayed to users (`gs.addInfoMessage`, `g_form.addInfoMessage`)
+- Messages displayed to users (gs.addInfoMessage, g_form.addInfoMessage)
 - Events generated
-- Variables set on `current` or `g_scratchpad`
+- Variables set on current or g_scratchpad
 
 ### Step 5, Dependency Analysis
 
-Use `query_records` to identify all dependencies:
+Use query_records to identify all dependencies:
 
 **Script Dependencies:**
-- Script Includes referenced (`new SomeClass()`, `SomeUtil.method()`)
+- Script Includes referenced (new SomeClass(), SomeUtil.method())
 - GlideRecord queries (which tables are read/written)
 - REST message calls
-- Event registrations (`gs.eventQueue()`)
+- Event registrations (gs.eventQueue())
 
 **Table Dependencies:**
 - Tables queried (read access required)
@@ -110,11 +108,11 @@ Use `query_records` to identify all dependencies:
 - Reference fields traversed (dot-walking)
 
 **Property Dependencies:**
-- System properties read (`gs.getProperty()`)
+- System properties read (gs.getProperty())
 - Application properties used
 
 **Role Dependencies:**
-- Roles checked in the script (`gs.hasRole()`)
+- Roles checked in the script (gs.hasRole())
 - ACLs that govern the tables accessed
 
 ### Step 6, Usage Examples
@@ -122,24 +120,22 @@ Use `query_records` to identify all dependencies:
 Generate practical usage examples:
 
 **For Script Includes (callable):**
-```javascript
-// Example 1: Basic usage
-var util = new x_myco_app.MyScriptInclude();
-var result = util.myMethod(current);
+    // Example 1: Basic usage
+    var util = new x_myco_app.MyScriptInclude();
+    var result = util.myMethod(current);
 
-// Example 2: Error handling
-try {
-    var result = new x_myco_app.MyScriptInclude().myMethod(current);
-} catch (e) {
-    gs.error("MyScriptInclude failed: " + e.message);
-}
+    // Example 2: Error handling
+    try {
+        var result = new x_myco_app.MyScriptInclude().myMethod(current);
+    } catch (e) {
+        gs.error("MyScriptInclude failed: " + e.message);
+    }
 
-// Example 3: Client-callable (from client script via GlideAjax)
-var ga = new GlideAjax("x_myco_app.MyScriptInclude");
-ga.addParam("sysparm_name", "ajaxMethod");
-ga.addParam("sysparm_param", value);
-ga.getXMLAnswer(function(answer) { /* handle response */ });
-```
+    // Example 3: Client-callable (from client script via GlideAjax)
+    var ga = new GlideAjax("x_myco_app.MyScriptInclude");
+    ga.addParam("sysparm_name", "ajaxMethod");
+    ga.addParam("sysparm_param", value);
+    ga.getXMLAnswer(function(answer) { /* handle response */ });
 
 **For Business Rules:**
 - Show the trigger scenario (what record change activates it)
@@ -186,39 +182,37 @@ Analyze and document:
 
 ## Output Format
 
-```
-# Script Documentation: [Name]
-## Type: [BR/SI/CS]  |  Table: [table]  |  Scope: [scope]
+    # Script Documentation: [Name]
+    ## Type: [BR/SI/CS]  |  Table: [table]  |  Scope: [scope]
 
-### Overview
-[Plain language description]
+    ### Overview
+    [Plain language description]
 
-### JSDoc
-[Complete JSDoc-annotated code]
+    ### JSDoc
+    [Complete JSDoc-annotated code]
 
-### Inputs & Outputs
-[Detailed I/O documentation]
+    ### Inputs & Outputs
+    [Detailed I/O documentation]
 
-### Dependencies
-[Script, table, property, and role dependencies]
+    ### Dependencies
+    [Script, table, property, and role dependencies]
 
-### Usage Examples
-[Practical code examples]
+    ### Usage Examples
+    [Practical code examples]
 
-### Side Effects
-[All side effects documented]
+    ### Side Effects
+    [All side effects documented]
 
-### Performance
-[Performance analysis and recommendations]
+    ### Performance
+    [Performance analysis and recommendations]
 
-### Security
-[Security analysis and recommendations]
-```
+    ### Security
+    [Security analysis and recommendations]
 
 ---
 
 Starting script documentation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-{script}
+[script]

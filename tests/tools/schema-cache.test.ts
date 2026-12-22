@@ -27,8 +27,8 @@ describe('SchemaCache multi-tenant isolation', () => {
   });
 
   it('scopes generated tools and cached-table listings per instance', () => {
-    schemaCache.set('u_a_only', cols('A'), [], 'a.service-now.com');
-    schemaCache.set('u_b_only', cols('B'), [], 'b.service-now.com');
+    schemaCache.set('u_a_only', cols('A'), ['dynamic_query_u_a_only'], 'a.service-now.com');
+    schemaCache.set('u_b_only', cols('B'), ['dynamic_query_u_b_only'], 'b.service-now.com');
 
     expect(schemaCache.getCachedTables('a.service-now.com')).toEqual(['u_a_only']);
     expect(schemaCache.getCachedTables('b.service-now.com')).toEqual(['u_b_only']);
@@ -36,6 +36,9 @@ describe('SchemaCache multi-tenant isolation', () => {
     const aTools = schemaCache.getGeneratedTools('a.service-now.com');
     expect(aTools.some(t => t.name.includes('u_a_only'))).toBe(true);
     expect(aTools.some(t => t.name.includes('u_b_only'))).toBe(false);
+    // Only the operations the table was discovered with.
+    expect(aTools.map(t => t.name)).toEqual(['dynamic_query_u_a_only']);
+    expect(schemaCache.getGeneratedTool('dynamic_query_u_a_only', 'b.service-now.com')).toBeUndefined();
   });
 
   it('clears only the named instance scope', () => {

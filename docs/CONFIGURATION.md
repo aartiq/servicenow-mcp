@@ -19,6 +19,21 @@ name and its canonical name are set, the canonical name wins.
 | `HTTP_PORT` | `PORT` |
 | `SN_BEARER_TOKEN` | `SERVICENOW_BEARER_TOKEN` |
 
+## Using a .env file
+
+`nowaikit mcp`, `nowaikit serve`, `nowaikit doctor` and `node dist/server.js` read a `.env` file in the
+folder they start in. When a setting is in more than one place, the first of these wins:
+
+1. A launch flag.
+2. A real environment variable, from your shell or the `env` block of your MCP client.
+3. For the connection (URL, user, password, client ID, token, instances file): the instances saved by
+   `nowaikit setup`. When you have saved instances, the `nowaikit` commands leave the connection settings in
+   `.env` alone.
+4. The `.env` file.
+
+`NODE_OPTIONS`, `NODE_TLS_REJECT_UNAUTHORIZED` and similar Node settings are only taken from the real
+environment. `nowaikit doctor` shows which file was read.
+
 ## Launch flags
 
 An MCP client can pass these after `npx -y nowaikit` (or `nowaikit mcp`) instead of setting env vars.

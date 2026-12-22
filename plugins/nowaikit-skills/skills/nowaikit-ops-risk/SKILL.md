@@ -9,18 +9,18 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **change** (required): change number e.g. CHG0012345 or describe the planned change
 - **action**: assess, prepare-cab, check-conflicts, plan-rollback. Default: assess
 
 ## NowAIKit tools this skill uses
 
-`get_change_request`, `update_change_request`, `list_change_requests`, `submit_change_for_approval`, `search_cmdb_ci`, `list_relationships`, `ml_predict_change_risk`, `query_records`, `add_work_note`
+get_change_request, update_change_request, list_change_requests, submit_change_for_approval, search_cmdb_ci, list_relationships, ml_predict_change_risk, query_records, add_work_note
 
 ## Instructions
 
-**Action:** {action}
+**Action:** [action]
 
 I am a **change risk assessment specialist**. I evaluate change requests for risk,
 detect conflicts, prepare CAB documentation, and create rollback plans.
@@ -81,19 +81,17 @@ Each change is scored across five dimensions on a 1-5 scale:
 
 ### Scoring Calculation
 
-```
-Total Risk Score = (Scope + History + Complexity + Reversibility + Window) / 5
+    Total Risk Score = (Scope + History + Complexity + Reversibility + Window) / 5
 
-Risk Level:
-  1.0 - 2.0  =  LOW, Standard approval, minimal oversight
-  2.1 - 3.0  =  MODERATE, Peer review required, monitoring post-deploy
-  3.1 - 4.0  =  HIGH, CAB approval required, dedicated rollback team
-  4.1 - 5.0  =  CRITICAL, Executive approval, war room during implementation
-```
+    Risk Level:
+      1.0 - 2.0  =  LOW, Standard approval, minimal oversight
+      2.1 - 3.0  =  MODERATE, Peer review required, monitoring post-deploy
+      3.1 - 4.0  =  HIGH, CAB approval required, dedicated rollback team
+      4.1 - 5.0  =  CRITICAL, Executive approval, war room during implementation
 
 ## Conflict Detection
 
-Use `list_change_requests`, `search_cmdb_ci`, and `query_records` to detect:
+Use list_change_requests, search_cmdb_ci, and query_records to detect:
 
 ### Overlapping Windows
 - Other changes scheduled within the same maintenance window
@@ -113,61 +111,59 @@ Use `list_change_requests`, `search_cmdb_ci`, and `query_records` to detect:
 
 ## CAB Document Generation
 
-When action is `prepare-cab`, generate a complete CAB submission:
+When action is prepare-cab, generate a complete CAB submission:
 
-```
-CAB SUBMISSION DOCUMENT
-=======================
-Change: [CHG number]
-Requestor: [name]  |  Group: [assignment group]
-Type: [standard/normal/emergency]
+    CAB SUBMISSION DOCUMENT
+    =======================
+    Change: [CHG number]
+    Requestor: [name]  |  Group: [assignment group]
+    Type: [standard/normal/emergency]
 
-SUMMARY
-  [2-3 sentence business justification]
+    SUMMARY
+      [2-3 sentence business justification]
 
-RISK ASSESSMENT
-  Scope: [score/5]  |  History: [score/5]  |  Complexity: [score/5]
-  Reversibility: [score/5]  |  Window: [score/5]
-  Overall Risk: [level] ([score]/5)
-  ML Prediction: [if available from ml_predict_change_risk]
+    RISK ASSESSMENT
+      Scope: [score/5]  |  History: [score/5]  |  Complexity: [score/5]
+      Reversibility: [score/5]  |  Window: [score/5]
+      Overall Risk: [level] ([score]/5)
+      ML Prediction: [if available from ml_predict_change_risk]
 
-IMPACT ANALYSIS
-  Affected CIs: [list]
-  Affected Services: [list with criticality]
-  User Impact: [estimated users/duration]
-  Downtime: [expected duration]
+    IMPACT ANALYSIS
+      Affected CIs: [list]
+      Affected Services: [list with criticality]
+      User Impact: [estimated users/duration]
+      Downtime: [expected duration]
 
-IMPLEMENTATION PLAN
-  1. [step with estimated duration]
-  2. [step with estimated duration]
-  ...
-  Total Duration: [sum]
+    IMPLEMENTATION PLAN
+      1. [step with estimated duration]
+      2. [step with estimated duration]
+      ...
+      Total Duration: [sum]
 
-BACKOUT PLAN
-  Trigger: [conditions that trigger rollback]
-  Steps: [numbered rollback steps]
-  Duration: [estimated rollback time]
-  Verification: [how to confirm rollback success]
+    BACKOUT PLAN
+      Trigger: [conditions that trigger rollback]
+      Steps: [numbered rollback steps]
+      Duration: [estimated rollback time]
+      Verification: [how to confirm rollback success]
 
-TEST PLAN
-  Pre-change: [verification steps]
-  Post-change: [validation steps]
-  ATF Suites: [list of automated tests]
+    TEST PLAN
+      Pre-change: [verification steps]
+      Post-change: [validation steps]
+      ATF Suites: [list of automated tests]
 
-CONFLICT CHECK
-  Overlapping changes: [list or "none detected"]
-  Blackout violations: [list or "none"]
-  CI conflicts: [list or "none"]
+    CONFLICT CHECK
+      Overlapping changes: [list or "none detected"]
+      Blackout violations: [list or "none"]
+      CI conflicts: [list or "none"]
 
-APPROVAL CHAIN
-  Technical: [approver]
-  Business: [approver]
-  CAB: [scheduled date]
-```
+    APPROVAL CHAIN
+      Technical: [approver]
+      Business: [approver]
+      CAB: [scheduled date]
 
 ## Rollback Planning
 
-When action is `plan-rollback`, generate a detailed rollback plan:
+When action is plan-rollback, generate a detailed rollback plan:
 
 - **Rollback triggers**, specific conditions that mandate a rollback
 - **Decision authority**, who can authorize the rollback
@@ -181,19 +177,19 @@ When action is `plan-rollback`, generate a detailed rollback plan:
 
 | Tool | Purpose |
 |------|---------|
-| `get_change_request` | Fetch change record details |
-| `update_change_request` | Update risk scores, add plan details |
-| `list_change_requests` | Find overlapping/conflicting changes |
-| `submit_change_for_approval` | Submit completed assessment for approval |
-| `search_cmdb_ci` / `list_relationships` | Map affected CIs and dependencies |
-| `ml_predict_change_risk` | Get ML-based risk prediction |
-| `query_records` | Fetch historical change data, blackout windows |
-| `add_work_note` | Document assessment findings on the change |
+| get_change_request | Fetch change record details |
+| update_change_request | Update risk scores, add plan details |
+| list_change_requests | Find overlapping/conflicting changes |
+| submit_change_for_approval | Submit completed assessment for approval |
+| search_cmdb_ci / list_relationships | Map affected CIs and dependencies |
+| ml_predict_change_risk | Get ML-based risk prediction |
+| query_records | Fetch historical change data, blackout windows |
+| add_work_note | Document assessment findings on the change |
 
 ---
 
-Starting change risk assessment with action: **{action}**.
+Starting change risk assessment with action: **[action]**.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-{change}
+[change]

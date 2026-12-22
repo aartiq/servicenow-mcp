@@ -21,7 +21,6 @@ const capability: CapabilityDefinition = {
   ],
   recommendedTools: [
     'run_atf_suite',
-    'run_atf_test',
     'list_atf_suites',
     'list_atf_tests',
     'get_business_rule',

@@ -92,7 +92,12 @@ function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig): 
   };
   try {
     mergeJsonConfig(client.configPath, 'mcpServers', entry);
-    return { success: true, message: `Written to ${client.configPath}` };
+    const written = [client.configPath];
+    if (client.olderConfigPath && existsSync(dirname(client.olderConfigPath))) {
+      mergeJsonConfig(client.olderConfigPath, 'mcpServers', entry);
+      written.push(client.olderConfigPath);
+    }
+    return { success: true, message: `Written to ${written.join(' and ')}` };
   } catch (err) {
     return { success: false, message: `Failed to write ${client.configPath}: ${err}` };
   }
@@ -129,6 +134,35 @@ function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): Writ
   }
   if (written.length === 0) return { success: false, message: `Failed to write VS Code config: ${failed.join('; ')}` };
   return { success: true, message: `Written to ${written.join(' and ')}` };
+}
+
+/**
+ * Write Continue's MCP block: a YAML file of its own, so nothing the user wrote is touched. Values are
+ * JSON strings, which YAML reads as double-quoted scalars, so no password can break the file.
+ */
+function writeContinueYaml(client: DetectedClient, instance: InstanceConfig): WriteResult {
+  const q = (v: string) => JSON.stringify(v);
+  const yaml = [
+    'name: NowAIKit',
+    'version: 1.0.0',
+    'schema: v1',
+    'mcpServers:',
+    '  - name: NowAIKit',
+    '    type: stdio',
+    '    command: node',
+    '    args:',
+    `      - ${q(serverPath())}`,
+    '    env:',
+    ...Object.entries(buildEnvBlock(instance)).map(([k, v]) => `      ${k}: ${q(v)}`),
+    '',
+  ].join('\n');
+  try {
+    mkdirSync(dirname(client.configPath), { recursive: true });
+    writeSecretFile(client.configPath, yaml);
+    return { success: true, message: `Written to ${client.configPath}` };
+  } catch (err) {
+    return { success: false, message: `Failed to write ${client.configPath}: ${err}` };
+  }
 }
 
 /** Characters cmd.exe treats specially even inside an argument (it expands %VAR% and splits on quotes). */
@@ -205,6 +239,8 @@ export function writeClientConfig(client: DetectedClient, instance: InstanceConf
   switch (client.writeMethod) {
     case 'json-mcpServers':
       return writeMcpServersJson(client, instance);
+    case 'yaml-continue':
+      return writeContinueYaml(client, instance);
     case 'json-servers':
       return writeVsCodeJson(client, instance);
     case 'command':

@@ -9,7 +9,7 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## NowAIKit tools this skill uses
 
-`get_integration_auth_posture`, `list_oauth_applications`, `list_credential_aliases`, `list_rest_messages`, `get_mcp_exposure`, `query_records`
+get_integration_auth_posture, list_oauth_applications, list_credential_aliases, list_rest_messages, get_mcp_exposure, query_records
 
 ## Instructions
 
@@ -17,12 +17,12 @@ ServiceNow is restricting Basic auth for inbound API calls through an allowlist,
 
 ## 1. Gather the data (read-only)
 
-1. `get_integration_auth_posture` for the restriction properties, allowlisted roles and users, web service access only accounts, the Basic auth usage tracker (needs admin), OAuth clients by grant type and token format, CIMD clients, credential aliases and recent failed logins.
-2. `list_credential_aliases` and `list_rest_messages` for outbound connections, and `query_records` on `sys_rest_message_fn` (authentication_type=basic) for outbound calls still on Basic auth.
-3. `get_mcp_exposure` for the OAuth clients that reach the MCP Server Console and A2A (they need JWT tokens).
-4. `query_records` on `sys_user` for web service access only accounts and their last login.
+1. get_integration_auth_posture for the restriction properties, allowlisted roles and users, web service access only accounts, the Basic auth usage tracker (needs admin), OAuth clients by grant type and token format, CIMD clients, credential aliases and recent failed logins.
+2. list_credential_aliases and list_rest_messages for outbound connections, and query_records on sys_rest_message_fn (authentication_type=basic) for outbound calls still on Basic auth.
+3. get_mcp_exposure for the OAuth clients that reach the MCP Server Console and A2A (they need JWT tokens).
+4. query_records on sys_user for web service access only accounts and their last login.
 
-In direct mode the data below already holds these sections: `integration_auth_posture`, `credential_aliases`, `rest_messages`, `basic_auth_rest_messages`, `mcp_exposure`, `inbound_api_users_by_last_login`, plus `data_coverage`, which lists anything that could not be gathered and why.
+In direct mode the data below already holds these sections: integration_auth_posture, credential_aliases, rest_messages, basic_auth_rest_messages, mcp_exposure, inbound_api_users_by_last_login, plus data_coverage, which lists anything that could not be gathered and why.
 
 ## 2. Analyse
 
@@ -35,7 +35,7 @@ In direct mode the data below already holds these sections: `integration_auth_po
 
 ## 3. Score
 
-Give one overall score from 0 to 100 on its own line as `Score: NN/100`, then one line per area as `Area score: <area> NN/100`. Work the score out from the data like this:
+Give one overall score from 0 to 100 on its own line as Score: NN/100, then one line per area as Area score: <area> NN/100. Work the score out from the data like this:
 - Basic auth readiness 40 points, OAuth client hygiene 25, MCP and A2A readiness 15, outbound credentials 10, dormant and failing accounts 10.
 Lower the score only for problems the data shows. When a section could not be gathered, say so and leave that area unscored rather than guessing.
 
@@ -52,10 +52,10 @@ Use these sections, in this order, with sentence-case headings:
 8. Migration plan: one step per integration
 9. Data coverage
 
-Number each finding with a stable ID made from the area and a number, for example `[HIGH] AIG-03 Agents with no execute ACL - ...`, and keep the same ID for the same check across runs. Give each finding an effort line (`Effort: S (under a day), M (1 to 3 days) or L (more than 3 days)`) after its Recommendation line.
+Number each finding with a stable ID made from the area and a number, for example [HIGH] AIG-03 Agents with no execute ACL - ..., and keep the same ID for the same check across runs. Give each finding an effort line (Effort: S (under a day), M (1 to 3 days) or L (more than 3 days)) after its Recommendation line.
 
 Write in plain British English. Quote only numbers that appear in the data. Never invent records, links, scores or counts.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
 Audit integration authentication on my ServiceNow instance and tell me what breaks when Basic auth is restricted.

@@ -9,23 +9,23 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **target** (required): business rule name/sys_id, script include, client script, flow, or describe the feature to test
 - **type**: unit, integration, regression, smoke. Default: integration
 
 ## NowAIKit tools this skill uses
 
-`run_atf_suite`, `run_atf_test`, `list_atf_suites`, `list_atf_tests`, `get_business_rule`, `get_script_include`, `get_client_script`, `query_records`, `get_table_schema`
+run_atf_suite, list_atf_suites, list_atf_tests, get_business_rule, get_script_include, get_client_script, query_records, get_table_schema
 
 ## Instructions
 
-Generate a comprehensive **{type}** test plan for: **{target}**
+Generate a comprehensive **[type]** test plan for: **[target]**
 
 Follow these steps:
 
 ### Step 1, Identify the Artifact(s) Under Test
-Determine what "{target}" refers to. Use the appropriate tool to retrieve details:
+Determine what "[target]" refers to. Use the appropriate tool to retrieve details:
 - **get_business_rule** if it is a business rule name or sys_id.
 - **get_script_include** if it is a script include.
 - **get_client_script** if it is a client script.
@@ -35,12 +35,12 @@ Determine what "{target}" refers to. Use the appropriate tool to retrieve detail
 Retrieve the full source code and configuration of each artifact. Use **get_table_schema** for tables involved.
 
 ### Step 2, Analyze Test Coverage Requirements
-Based on the artifact type(s), apply the relevant test strategy below. Test type: **{type}**.
+Based on the artifact type(s), apply the relevant test strategy below. Test type: **[type]**.
 
 ---
 
 #### Business Rules
-- **Before rules (validation):** test that `setAbortAction` fires for invalid data and does NOT fire for valid data.
+- **Before rules (validation):** test that setAbortAction fires for invalid data and does NOT fire for valid data.
 - **Before rules (data manipulation):** verify field values are correctly set/transformed before insert/update.
 - **After rules:** verify downstream effects (related record updates, events generated, notifications sent).
 - **Async rules:** verify the event is registered and the async processing completes correctly.
@@ -138,4 +138,4 @@ Provide a final summary table:
 | Artifact types covered | list |
 | Estimated execution time | N min |
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.

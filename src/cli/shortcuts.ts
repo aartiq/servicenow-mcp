@@ -3,6 +3,7 @@
  * in a nicely formatted table.
  */
 import chalk from 'chalk';
+import { skillGroups } from './skill-list.js';
 
 // Brand colors (matches nowaikit.com — teal/navy palette)
 const teal   = chalk.hex('#00D4AA');
@@ -119,18 +120,11 @@ export function runShortcuts(): void {
   }
 
   // ── Capability categories ───────────────────────────────────────────────────
-  sectionHeader('Apex AI Capability Prefixes  ' + dim('(nowaikit run <cap>)'));
+  sectionHeader('Apex AI Skills  ' + dim('(nowaikit run <skill>)'));
 
-  const capPrefixes: [string, string][] = [
-    ['scan-{health|security|debt|upgrade|cmdb|automation}', 'Scan & Monitor (6)'],
-    ['review-{code|acls|scripts|flows}',                    'Review & Audit (4)'],
-    ['build-{business-rule|client-script|test-plan|app|flow|portal|uib|catalog|rest-api}', 'Build & Generate (9)'],
-    ['ops-{triage|deploy|risk}',                            'Operations (3)'],
-    ['docs-{app|release|runbook|script}',                   'Documentation (4)'],
-  ];
-
-  for (const [cap, label] of capPrefixes) {
-    row(brand(cap), label, 56);
+  for (const { label, names } of skillGroups()) {
+    console.log(`    ${white(`${label} (${names.length})`)}`);
+    for (let i = 0; i < names.length; i += 3) console.log(`      ${brand(names.slice(i, i + 3).join(', '))}`);
   }
 
   console.log('');

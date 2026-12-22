@@ -7,13 +7,15 @@ import { homedir } from 'os';
 import { join, dirname } from 'path';
 import { execSync } from 'child_process';
 
-export type WriteMethod = 'json-mcpServers' | 'json-servers' | 'command' | 'env' | 'manual';
+export type WriteMethod = 'json-mcpServers' | 'yaml-continue' | 'json-servers' | 'command' | 'env' | 'manual';
 
 export interface DetectedClient {
   id: string;
   name: string;
   detected: boolean;
   configPath: string;
+  /** Where earlier versions of the client read the same file. Kept up to date when its folder exists. */
+  olderConfigPath?: string;
   /** JSON key inside the config that holds the server map */
   configKey: string;
   /** How the wizard writes the entry */
@@ -66,6 +68,16 @@ function vscodeUserConfigPath(): string {
 export function copilotMcpConfigPath(): string {
   const base = (process.env['COPILOT_HOME'] || '').trim() || join(homedir(), '.copilot');
   return join(base, 'mcp-config.json');
+}
+
+/**
+ * Windsurf (now Devin Desktop) opens $XDG_CONFIG_HOME/devin/mcp_config.json, by default
+ * ~/.config/devin/mcp_config.json, and %APPDATA%\\devin\\mcp_config.json on Windows.
+ * https://docs.devin.ai/windsurf/plugins/cascade/mcp
+ */
+function windsurfConfigPath(): string {
+  if (process.platform === 'win32') return join(process.env['APPDATA'] || join(homedir(), 'AppData', 'Roaming'), 'devin', 'mcp_config.json');
+  return join((process.env['XDG_CONFIG_HOME'] || '').trim() || join(homedir(), '.config'), 'devin', 'mcp_config.json');
 }
 
 /** VS Code User directory (holds extension globalStorage), platform-specific. */
@@ -183,11 +195,10 @@ export function detectClients(): DetectedClient[] {
     },
     {
       id: 'windsurf',
-      name: 'Windsurf',
+      name: 'Windsurf (Devin Desktop)',
       detected: false,
-      // Windsurf reads ~/.codeium/windsurf/mcp_config.json on every platform
-      // (Windows too: C:\Users\<user>\.codeium\windsurf\), NOT %APPDATA%\Codeium.
-      configPath: join(home, '.codeium', 'windsurf', 'mcp_config.json'),
+      configPath: windsurfConfigPath(),
+      olderConfigPath: join(home, '.codeium', 'windsurf', 'mcp_config.json'),
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: true,
@@ -197,9 +208,10 @@ export function detectClients(): DetectedClient[] {
       id: 'continue',
       name: 'Continue.dev',
       detected: false,
-      configPath: join(home, '.continue', 'config.json'),
+      // One YAML file per server, in the folder Continue reads for every workspace.
+      configPath: join(home, '.continue', 'mcpServers', 'nowaikit.yaml'),
       configKey: 'mcpServers',
-      writeMethod: 'json-mcpServers',
+      writeMethod: 'yaml-continue',
       requiresRestart: false,
       note: 'Continue.dev will pick up the change automatically.',
     },
@@ -297,12 +309,12 @@ export function detectClients(): DetectedClient[] {
       return {
         ...c,
         detected:
-          existsSync(c.configPath) ||
+          existsSync(c.configPath) || existsSync(dirname(c.configPath)) || existsSync(c.olderConfigPath!) ||
           appExists('/Applications/Windsurf.app', join('Programs', 'windsurf', 'Windsurf.exe'), 'windsurf'),
       };
     }
     if (c.id === 'continue') {
-      return { ...c, detected: existsSync(c.configPath) };
+      return { ...c, detected: existsSync(join(home, '.continue')) };
     }
     if (c.id === 'antigravity') {
       return {

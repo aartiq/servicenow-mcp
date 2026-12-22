@@ -5,7 +5,7 @@
 #
 #   Canonical / discovery repo : aartiq/servicenow-mcp   (remote: snmcp)
 #     npm `nowaikit` points here; has the stars, releases, issues, and the
-#     keyword README "# ServiceNow MCP Server (NowAIKit)".
+#     keyword README title.
 #   Code / brand repo          : aartiq/nowaikit         (remote: origin)
 #
 # Model: the canonical repo's history = origin/main's exact history (every
@@ -32,7 +32,7 @@ fi
 
 # Discovery README: same content as origin/main, keyword title for search.
 # The mirror gets the current README with only the title line swapped, so it never goes stale.
-discovery="$(git show origin/main:README.md | awk '!done && /^# /{print "# ServiceNow MCP Server (NowAIKit)"; done=1; next} {print}')"
+discovery="$(git show origin/main:README.md | awk '!done && /^# /{print "# NowAIKit: the ServiceNow MCP server for Claude, Copilot, Codex and more"; done=1; next} {print}')"
 
 tmp="mirror-sync-$$"
 git checkout -q -B "$tmp" origin/main

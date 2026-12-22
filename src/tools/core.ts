@@ -22,6 +22,7 @@ import { requireWrite, isWriteEnabled, isCmdbWriteEnabled, isScriptingEnabled, i
 import { instanceManager } from '../servicenow/instances.js';
 import { assertTableWrite } from '../utils/write-gate.js';
 import { runWithToolCall } from '../utils/call-context.js';
+import { getDelegatedAuth } from '../utils/request-context.js';
 import { interpretSearch } from './nl-search.js';
 import { contextFor } from './gate.js';
 
@@ -378,6 +379,21 @@ function instancePermissions(): Record<string, boolean> | undefined {
   }
 }
 
+// A connection can be bound to one instance chosen at sign-in, outside this process's instance list: a
+// shared server hands each call a client signed in to that user's own instance. The instance tools then
+// describe that connection, never the server's own list. Locally every client comes from the list
+// (including one picked with the `instance` argument), so nothing changes there.
+const ONE_INSTANCE_NOTE = 'This connection works with one ServiceNow instance, the one chosen when you signed in. To work with another instance, connect to it separately (its own connector URL) or sign in again and choose it.';
+
+function connectionInstance(client: ServiceNowClient): { name: string; url: string; host: string } | null {
+  const host = client?.instanceHost || '';
+  if (!host.includes('.')) return null;
+  const signedIn = !!getDelegatedAuth()?.bearerToken;
+  const managed = instanceManager.listNames().some((n) => instanceManager.info(n)?.host === host);
+  if (managed && !signedIn) return null;
+  return { name: host.split('.')[0]!, url: client.instanceUrl, host };
+}
+
 export async function executeCoreToolCall(
   client: ServiceNowClient,
   name: string,
@@ -587,14 +603,19 @@ export async function executeCoreToolCall(
       return { action: 'updated', table: args.table, sys_id: sysId, applied: fields, ...(unknown.length ? { ignored_fields: unknown } : {}), record: updated };
     }
 
-    case 'list_instances':
+    case 'list_instances': {
+      const bound = connectionInstance(client);
+      if (bound) return { current: bound.name, instances: [{ ...bound, active: true }], total: 1, note: ONE_INSTANCE_NOTE };
       return {
         current: instanceManager.getCurrentName(),
         instances: instanceManager.listAll(),
         total: instanceManager.listNames().length,
       };
+    }
 
-    case 'switch_instance':
+    case 'switch_instance': {
+      const bound = connectionInstance(client);
+      if (bound) return { action: 'not_switched', current: bound.name, url: bound.url, requested: args.name || null, note: ONE_INSTANCE_NOTE };
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       instanceManager.switch(args.name);
       return {
@@ -605,8 +626,11 @@ export async function executeCoreToolCall(
         // the flags of the instance they just left.
         permissions: instancePermissions(),
       };
+    }
 
-    case 'get_current_instance':
+    case 'get_current_instance': {
+      const bound = connectionInstance(client);
+      if (bound) return { name: bound.name, url: bound.url, other_instances: 0, note: ONE_INSTANCE_NOTE };
       // Only the current instance: other instance names (often other clients) stay out of the conversation
       // unless someone asks for them with list_instances.
       return {
@@ -616,6 +640,7 @@ export async function executeCoreToolCall(
         other_instances: Math.max(instanceManager.listNames().length - 1, 0),
         note: 'Use list_instances to see the other configured instances, and switch_instance to change.',
       };
+    }
 
     case 'create_ci_relationship': {
       requireWrite();

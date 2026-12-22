@@ -12,17 +12,22 @@
  *   POST /api/instances/switch — Switch active instance
  */
 import type { NowAIKitHttpServer } from '../transport/http-server.js';
-import { getTools, executeTool } from '../tools/index.js';
+import { getCatalogTool, getDiscoveredTool, getTools, executeTool } from '../tools/index.js';
 import { getResources, readResource } from '../resources/index.js';
 import { getPrompts } from '../prompts/index.js';
 import { instanceManager } from '../servicenow/instances.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { logger } from '../utils/logging.js';
 
+/** Host of the instance these routes act on, so discovered tools are listed for that instance only. */
+function currentHost(): string | undefined {
+  return instanceManager.info()?.host;
+}
+
 export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
   // List all tools
   httpServer.get('/api/tools', async (_req, res) => {
-    const tools = getTools();
+    const tools = getTools({ instanceHost: currentHost() });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ count: tools.length, tools }));
   });
@@ -30,7 +35,7 @@ export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
   // Get single tool by name
   httpServer.get('/api/tools/:name', async (req, res) => {
     const name = (req as any).params.name;
-    const tool = getTools().find(t => t.name === name);
+    const tool = getTools().find(t => t.name === name) ?? getCatalogTool(name) ?? getDiscoveredTool(name, currentHost() ?? '');
     if (!tool) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: `Tool not found: ${name}` }));

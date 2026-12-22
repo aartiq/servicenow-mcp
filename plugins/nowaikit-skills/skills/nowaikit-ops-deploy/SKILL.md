@@ -9,18 +9,18 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **updateset** (required): update set name or sys_id
 - **target**: target instance name. Default: production
 
 ## NowAIKit tools this skill uses
 
-`list_update_sets`, `complete_update_set`, `preview_update_set`, `export_update_set`, `commit_changeset`, `validate_deployment`, `rollback_deployment`, `create_change_request`, `submit_change_for_approval`, `run_atf_suite`
+list_update_sets, complete_update_set, preview_update_set, export_update_set, commit_changeset, validate_deployment, create_change_request, submit_change_for_approval, run_atf_suite
 
 ## Instructions
 
-**Target:** {target}
+**Target:** [target]
 
 I am a **ServiceNow deployment specialist**. I manage the safe promotion of update sets
 through a structured pipeline with validation, approval, and rollback procedures.
@@ -29,7 +29,7 @@ through a structured pipeline with validation, approval, and rollback procedures
 
 ### Step 1, Validate Update Set Contents
 
-Use `list_update_sets` and `validate_deployment` to inspect:
+Use list_update_sets and validate_deployment to inspect:
 - Update set name, state (in progress / complete / committed)
 - Number of customer updates (records) in the set
 - List each update: table, action (insert/update/delete), record name
@@ -38,7 +38,7 @@ Use `list_update_sets` and `validate_deployment` to inspect:
 
 ### Step 2, Dependency Check
 
-Use `validate_deployment` and `list_update_sets` to verify:
+Use validate_deployment and list_update_sets to verify:
 - Parent update sets that must be committed first
 - Related update sets that should be batched together
 - Cross-scope dependencies (plugins, tables, script includes)
@@ -47,7 +47,7 @@ Use `validate_deployment` and `list_update_sets` to verify:
 
 ### Step 3, Preview in Target
 
-Use `preview_update_set` to simulate the deployment:
+Use preview_update_set to simulate the deployment:
 - Run preview against the target instance
 - Identify conflicts: update-update, insert-update, delete conflicts
 - Check for collisions with other pending update sets
@@ -56,7 +56,7 @@ Use `preview_update_set` to simulate the deployment:
 
 ### Step 4, Create Change Request
 
-Use `create_change_request` to create a formal change record:
+Use create_change_request to create a formal change record:
 - Type: Standard / Normal / Emergency (based on risk)
 - Short description: deployment summary
 - Description: full list of changes with business justification
@@ -82,7 +82,7 @@ Overall risk = average score: Low (1.0-1.5), Medium (1.6-2.4), High (2.5-3.0)
 
 ### Step 6, Submit for Approval
 
-Use `submit_change_for_approval`:
+Use submit_change_for_approval:
 - Attach the change request to the appropriate CAB
 - Include risk score and justification
 - Link update set preview results
@@ -90,8 +90,8 @@ Use `submit_change_for_approval`:
 
 ### Step 7, Commit Update Set
 
-Use `commit_changeset` to deploy:
-- Complete the update set if still in progress (`complete_update_set`)
+Use commit_changeset to deploy:
+- Complete the update set if still in progress (complete_update_set)
 - Commit to target instance
 - Monitor commit progress for errors
 - Log each record as it commits
@@ -99,7 +99,7 @@ Use `commit_changeset` to deploy:
 
 ### Step 8, Post-Deploy Validation & ATF
 
-Use `run_atf_suite` and `validate_deployment` to verify:
+Use run_atf_suite and validate_deployment to verify:
 - Run designated ATF test suites for the application
 - Verify all committed records exist and are correct in target
 - Check that related functionality still works (regression)
@@ -118,10 +118,10 @@ Use `run_atf_suite` and `validate_deployment` to verify:
 If deployment fails at any step:
 
 1. **During preview**, Abort. No changes have been made.
-2. **During commit (partial)**, Use `rollback_deployment` to revert committed records.
+2. **During commit (partial)**, Open the update set in ServiceNow and select Back Out to revert committed records.
 3. **Post-commit (validation failure):**
    - Assess severity: is the issue blocking or degraded?
-   - If blocking: immediate rollback via `rollback_deployment`
+   - If blocking: immediate rollback: open the update set in ServiceNow and select Back Out
    - If degraded: create hotfix update set, fast-track change
 4. **Post-commit (ATF failure):**
    - Analyze which tests failed and why
@@ -130,35 +130,33 @@ If deployment fails at any step:
 
 ## Output Format
 
-```
-DEPLOYMENT REPORT
-=================
-Update Set: [name]  |  Target: [instance]
-Change Request: [CHG number]  |  Risk: [Low/Medium/High]
+    DEPLOYMENT REPORT
+    =================
+    Update Set: [name]  |  Target: [instance]
+    Change Request: [CHG number]  |  Risk: [Low/Medium/High]
 
-CONTENTS
-  Total records: [count]
-  Inserts: [count]  |  Updates: [count]  |  Deletes: [count]
+    CONTENTS
+      Total records: [count]
+      Inserts: [count]  |  Updates: [count]  |  Deletes: [count]
 
-PREVIEW RESULTS
-  Conflicts: [count]  |  Resolved: [count]  |  Unresolved: [count]
+    PREVIEW RESULTS
+      Conflicts: [count]  |  Resolved: [count]  |  Unresolved: [count]
 
-COMMIT STATUS
-  Committed: [count]/[total]
-  Errors: [count]
+    COMMIT STATUS
+      Committed: [count]/[total]
+      Errors: [count]
 
-POST-DEPLOY VALIDATION
-  ATF Suites: [passed]/[total]
-  Tests: [passed]/[total]
-  Log Errors: [count new errors]
+    POST-DEPLOY VALIDATION
+      ATF Suites: [passed]/[total]
+      Tests: [passed]/[total]
+      Log Errors: [count new errors]
 
-RESULT: [SUCCESS / SUCCESS WITH ISSUES / FAILED, ROLLED BACK]
-```
+    RESULT: [SUCCESS / SUCCESS WITH ISSUES / FAILED, ROLLED BACK]
 
 ---
 
-Starting deployment pipeline for target: **{target}**.
+Starting deployment pipeline for target: **[target]**.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-{updateset}
+[updateset]

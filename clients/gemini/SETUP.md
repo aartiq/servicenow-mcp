@@ -13,7 +13,7 @@ The Python client in this directory:
 
 ## Prerequisites
 
-- Node.js 20+ and the server built (`npm install && npm run build` from repo root)
+- Node.js 20+ (the sample runs the published package with `npx`)
 - Python 3.9+
 - Gemini API key (for Gemini API) or GCP project (for Vertex AI)
 
@@ -78,7 +78,6 @@ For Vertex AI, GCP handles authentication. ServiceNow credentials still come fro
 
 ```bash
 pip install google-genai mcp python-dotenv
-# then set GOOGLE_GENAI_USE_VERTEXAI=true, GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION
 ```
 
 ### Step 2: Authenticate with GCP
@@ -95,8 +94,9 @@ export GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account-key.json
 
 Add to `.env`:
 ```env
-GCP_PROJECT_ID=your_gcp_project_id
-GCP_LOCATION=us-central1
+GOOGLE_GENAI_USE_VERTEXAI=true
+GOOGLE_CLOUD_PROJECT=your_gcp_project_id
+GOOGLE_CLOUD_LOCATION=us-central1
 
 # ServiceNow credentials (same as above)
 SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com
@@ -108,7 +108,7 @@ WRITE_ENABLED=false
 
 ### Step 4: Run
 
-The `servicenow_gemini_client.py` file supports both Gemini API and Vertex AI. Set `USE_VERTEX=true` in `.env` to switch to Vertex AI mode.
+Run the same `servicenow_gemini_client.py`. With `GOOGLE_GENAI_USE_VERTEXAI=true` it uses Vertex AI.
 
 ---
 
@@ -128,4 +128,4 @@ What are the top 5 assignment groups by open incident count?
 | `No module named google.genai` | Run `pip install google-genai mcp` |
 | API key errors | Check `GEMINI_API_KEY` in `.env` |
 | Vertex auth errors | Run `gcloud auth application-default login` |
-| Server not found | Check `MCP_SERVER_PATH`; run `npm run build` |
+| Server doesn't start | Run `npx -y nowaikit doctor` |

@@ -9,22 +9,22 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **description** (required): what the component should do in plain language
 - **component_type**: page, macroponent, data_resource. Default: macroponent
 
 ## NowAIKit tools this skill uses
 
-`query_records`, `list_uib_pages`, `get_uib_page`, `create_uib_page`, `create_uib_component`, `list_uib_components`, `list_uib_data_brokers`, `create_uib_data_broker`
+query_records, list_uib_pages, get_uib_page, create_uib_page, create_uib_component, list_uib_components, list_uib_data_brokers, create_uib_data_broker
 
 ## Instructions
 
 ## UI Builder Architecture, Platform Knowledge
 
 ### Core Concepts
-- **UI Builder (UIB):** the declarative page builder for Next Experience (workspace, configurable workspace, app shell). Replaces Service Portal for new development.
-- **Next Experience:** ServiceNow's modern UI framework built on web components (not AngularJS). Uses the Seismic framework (`@seismic/core`).
+- **UI Builder (UIB):** the declarative page builder for Next Experience (workspace, configurable workspace, app frame). Replaces Service Portal for new development.
+- **Next Experience:** ServiceNow's modern UI framework built on web components (not AngularJS). Uses the Seismic framework (Seismic core).
 - **Now Experience Design System (NEDS):** ServiceNow's component library providing consistent, accessible, themeable components (now-button, now-input, now-heading, now-card, now-modal, etc.).
 
 ### Component Hierarchy
@@ -37,30 +37,30 @@ Ask the user for these if they did not give them:
 ### Macroponent Architecture
 - **Composition:** a macroponent arranges child components in a layout tree. Each child is a reference to a base component (NEDS or custom) with configured properties.
 - **Properties:** typed inputs that page designers configure. Types: string, number, boolean, object, array, json, choice, reference, glide_object.
-- **Internal state:** managed via `updateState` and `state` in component actions. State is private to the macroponent instance.
+- **Internal state:** managed via updateState and state in component actions. State is private to the macroponent instance.
 - **Data Resources:** bound to properties via data binding expressions. When data changes, bound properties update automatically.
 - **Event Handlers:** respond to events dispatched by child components. Can trigger component actions, data resource refreshes, or dispatch events upward.
 - **Component Actions:** JavaScript functions that execute logic, update state, or interact with data resources.
 
-### @seismic/core Framework
-- **`createCustomElement`:** defines a custom web component with lifecycle hooks.
-- **`dispatch`:** emit custom events from a component to its parent macroponent or page.
-- **`updateState`:** update internal component state, triggering a re-render.
-- **`actionHandlers`:** define named actions that can be triggered by event handlers in the macroponent.
-- **Lifecycle hooks:** `connected` (element added to DOM), `disconnected` (removed from DOM), `propertyChanged` (a property value changed).
-- **`state` and `properties`:** state is internal/mutable; properties are external/immutable (set by parent).
+### Seismic core Framework
+- **createCustomElement:** defines a custom web component with lifecycle hooks.
+- **dispatch:** emit custom events from a component to its parent macroponent or page.
+- **updateState:** update internal component state, triggering a re-render.
+- **actionHandlers:** define named actions that can be triggered by event handlers in the macroponent.
+- **Lifecycle hooks:** connected (element added to DOM), disconnected (removed from DOM), propertyChanged (a property value changed).
+- **state and properties:** state is internal/mutable; properties are external/immutable (set by parent).
 
 ### Data Resources
 - **REST:** call a ServiceNow REST API (Table API, Import Set API, custom Scripted REST) or external API. Configure URL, method, headers, query params, body. Supports pagination.
 - **GraphQL:** query the ServiceNow GraphQL API for efficient, typed data retrieval. Define query, variables, and field mappings.
 - **Script:** server-side GlideRecord/GlideQuery script that returns data. Most flexible, but less cacheable. Runs in a scoped script environment.
 - **Transform:** take output from another data resource and transform/filter/map it client-side.
-- **Binding:** data resource outputs bind to component properties via `@data.resourceName.output.fieldName`.
+- **Binding:** data resource outputs bind to component properties via @data.resourceName.output.fieldName.
 - **Refresh triggers:** data resources can be configured to refresh on events, intervals, or page parameter changes.
 
 ### Layout System
 - UIB uses a **responsive grid** system with configurable breakpoints.
-- Layout containers: `now-container`, `now-row`, `now-col` for grid-based layouts.
+- Layout containers: now-container, now-row, now-col for grid-based layouts.
 - **CSS Grid and Flexbox** are supported via custom CSS on macroponents.
 - **Breakpoint-aware properties:** set different property values per breakpoint (mobile, tablet, desktop) for responsive behavior.
 - Use **layout variants** to define different compositions for different screen sizes.
@@ -74,41 +74,41 @@ Ask the user for these if they did not give them:
 ### Accessibility (A11y)
 - NEDS components are **WCAG 2.1 AA compliant** out of the box.
 - Custom macroponents must maintain accessibility: ARIA roles, labels, live regions, keyboard navigation.
-- Use `role`, `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-live` on custom containers.
-- Ensure keyboard focus management: `tabindex`, focus trapping in modals, skip navigation links.
+- Use role, aria-label, aria-labelledby, aria-describedby, aria-live on custom containers.
+- Ensure keyboard focus management: tabindex, focus trapping in modals, skip navigation links.
 - Use semantic HTML structure (headings hierarchy, landmarks).
 - Screen reader testing: verify all dynamic content changes are announced.
 
 ### Event System
-- Components dispatch events via `dispatch(eventName, payload)`.
-- Macroponents handle events via event handler mappings: `event → action`.
+- Components dispatch events via dispatch(eventName, payload).
+- Macroponents handle events via event handler mappings: event → action.
 - Events can propagate upward: component → macroponent → page → UX App.
-- Standard events: `NOW_RECORD#SELECTED`, `NOW_MODAL#OPENED`, `NOW_BUTTON#CLICKED`, etc.
-- Custom events: define with clear naming convention `[SCOPE]_[COMPONENT]#[ACTION]`.
+- Standard events: NOW_RECORD#SELECTED, NOW_MODAL#OPENED, NOW_BUTTON#CLICKED, etc.
+- Custom events: define with clear naming convention [SCOPE]_[COMPONENT]#[ACTION].
 
 ### Performance Considerations
 - Minimize data resource calls, use GraphQL for efficient field selection.
-- Avoid unnecessary re-renders, use `shouldComponentUpdate` logic in action handlers.
+- Avoid unnecessary re-renders, use shouldComponentUpdate logic in action handlers.
 - Lazy-load macroponents that are not immediately visible.
 - Use data resource caching (TTL) for infrequently changing data.
 - Keep component tree depth shallow for faster rendering.
 
 ---
 
-Starting UIB component build for: **{description}**
-Component type: **{component_type}**
+Starting UIB component build for: **[description]**
+Component type: **[component_type]**
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
 Build a UI Builder component for the following requirement:
-**Requirement:** {description}
-**Component type:** {component_type}
+**Requirement:** [description]
+**Component type:** [component_type]
 
 Follow these steps exactly:
 
 ### Step 1, Understand the Requirement
 Parse the requirement and determine:
-- **Component type:** {component_type}. Validate this is appropriate:
+- **Component type:** [component_type]. Validate this is appropriate:
   - **Page:** a full routable view (list page, record page, dashboard). Use when building a complete screen.
   - **Macroponent:** a reusable composite component (data table with filters, form section, card collection). Use for reusable building blocks.
   - **Data Resource:** a data-fetching component (REST, GraphQL, Script). Use when the primary need is data access logic.
@@ -126,33 +126,31 @@ Use **list_uib_pages** and **list_uib_components** to find existing components w
 ### Step 3, Design Component Architecture
 Plan the full component structure before building:
 
-```
-COMPONENT: [Name] ({component_type})
-  PROPERTIES (configurable inputs):
-    - propertyName: type, description (default value)
+    COMPONENT: [Name] ([component_type])
+      PROPERTIES (configurable inputs):
+        - propertyName: type, description (default value)
   
-  DATA RESOURCES:
-    - resourceName: [REST|GraphQL|Script]
-      Source: [API/table/script details]
-      Output shape: { field: type, ... }
-      Refresh: [event|interval|manual]
+      DATA RESOURCES:
+        - resourceName: [REST|GraphQL|Script]
+          Source: [API/table/script details]
+          Output shape: { field: type, ... }
+          Refresh: [event|interval|manual]
   
-  CHILD COMPONENTS:
-    - now-heading: bound to data.title
-    - now-card (repeated): bound to data.items[]
-    - now-button: dispatches CUSTOM#ACTION
+      CHILD COMPONENTS:
+        - now-heading: bound to data.title
+        - now-card (repeated): bound to data.items[]
+        - now-button: dispatches CUSTOM#ACTION
   
-  EVENT HANDLERS:
-    - CHILD_EVENT → actionName → [update state | refresh data | dispatch parent event]
+      EVENT HANDLERS:
+        - CHILD_EVENT → actionName → [update state | refresh data | dispatch parent event]
   
-  COMPONENT ACTIONS:
-    - actionName(payload): [logic description]
+      COMPONENT ACTIONS:
+        - actionName(payload): [logic description]
   
-  LAYOUT:
-    - Desktop: [grid/flex description]
-    - Tablet: [adaptations]
-    - Mobile: [adaptations]
-```
+      LAYOUT:
+        - Desktop: [grid/flex description]
+        - Tablet: [adaptations]
+        - Mobile: [adaptations]
 
 ### Step 4, Define Data Sources
 For each data resource the component needs:
@@ -175,7 +173,7 @@ For each data resource the component needs:
 - Output object shape.
 - Error handling and fallback data.
 
-Use **create_uib_data_broker** for each data resource. Bind outputs to component properties using `@data.resourceName.output.fieldName`.
+Use **create_uib_data_broker** for each data resource. Bind outputs to component properties using @data.resourceName.output.fieldName.
 
 ### Step 5, Build Responsive Layout
 Design the layout for all breakpoints:
@@ -193,31 +191,29 @@ Design the layout for all breakpoints:
 - Collapse complex tables into card lists.
 - Touch-friendly tap targets (min 44x44px).
 
-Use NEDS layout components (`now-container`, `now-row`, `now-col`) with breakpoint-aware properties. Set different values per breakpoint for properties like `columns`, `gap`, `visibility`.
+Use NEDS layout components (now-container, now-row, now-col) with breakpoint-aware properties. Set different values per breakpoint for properties like columns, gap, visibility.
 
 ### Step 6, Implement Client-Side Logic
-Write component actions using @seismic/core patterns:
+Write component actions using Seismic core patterns:
 
 **Action Handlers:**
-```javascript
-actionHandlers: {
-  HANDLE_ITEM_CLICK: ({ action, state, updateState, dispatch }) => {
-    const { payload } = action;
-    updateState({ selectedItem: payload.item });
-    dispatch("ITEM_SELECTED", { sys_id: payload.item.sys_id });
-  },
-  HANDLE_FILTER_CHANGE: ({ action, state, updateState }) => {
-    updateState({ filterValue: action.payload.value, page: 1 });
-    // Data resource bound to state.filterValue will auto-refresh
-  },
-  HANDLE_DATA_LOADED: ({ action, updateState }) => {
-    updateState({ items: action.payload.result, loading: false });
-  },
-  HANDLE_ERROR: ({ action, updateState }) => {
-    updateState({ error: action.payload.message, loading: false });
-  },
-}
-```
+    actionHandlers: {
+      HANDLE_ITEM_CLICK: ({ action, state, updateState, dispatch }) => {
+        const { payload } = action;
+        updateState({ selectedItem: payload.item });
+        dispatch("ITEM_SELECTED", { sys_id: payload.item.sys_id });
+      },
+      HANDLE_FILTER_CHANGE: ({ action, state, updateState }) => {
+        updateState({ filterValue: action.payload.value, page: 1 });
+        // Data resource bound to state.filterValue will auto-refresh
+      },
+      HANDLE_DATA_LOADED: ({ action, updateState }) => {
+        updateState({ items: action.payload.result, loading: false });
+      },
+      HANDLE_ERROR: ({ action, updateState }) => {
+        updateState({ error: action.payload.message, loading: false });
+      },
+    }
 
 **Event Handler Mappings (macroponent config):**
 - Map child component events to action handlers.
@@ -226,21 +222,21 @@ actionHandlers: {
 
 **State Management:**
 - Keep state minimal, derive computed values in actions, not state.
-- Use `updateState` for batched state updates (single re-render).
+- Use updateState for batched state updates (single re-render).
 - Avoid storing data resource output in state unless transformation is needed.
 
 ### Step 7, Accessibility Review
 Verify the component meets WCAG 2.1 AA:
-- **ARIA roles:** containers have appropriate landmark roles (`main`, `navigation`, `region`, `complementary`).
-- **ARIA labels:** all interactive elements have `aria-label` or `aria-labelledby`.
+- **ARIA roles:** containers have appropriate landmark roles (main, navigation, region, complementary).
+- **ARIA labels:** all interactive elements have aria-label or aria-labelledby.
 - **Keyboard navigation:** all interactive elements are reachable via Tab. Enter/Space activate buttons. Escape closes modals.
 - **Focus management:** after data loads or view changes, focus moves to the appropriate element. Modals trap focus.
-- **Screen reader:** dynamic content changes use `aria-live="polite"` regions. Loading states are announced.
+- **Screen reader:** dynamic content changes use aria-live="polite" regions. Loading states are announced.
 - **Color contrast:** text meets 4.5:1 contrast ratio against background (NEDS handles this when using theme variables).
 - **Heading hierarchy:** use proper heading levels (h1 → h2 → h3) without skipping.
 
 ### Step 8, Create the Component
-Use the appropriate tool to create the {component_type}:
+Use the appropriate tool to create the [component_type]:
 
 - Use **create_uib_component** with:
   - Macroponent name and description.

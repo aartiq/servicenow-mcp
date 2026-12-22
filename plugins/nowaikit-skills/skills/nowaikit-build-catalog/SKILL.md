@@ -9,7 +9,7 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **description** (required): what the catalog item should provide / what users are requesting
 - **category**: catalog category (e.g., Hardware, Software, Access, Services)
@@ -17,26 +17,26 @@ Ask the user for these if they did not give them:
 
 ## NowAIKit tools this skill uses
 
-`query_records`, `list_catalog_items`, `get_catalog_item`, `create_catalog_item`, `create_catalog_variable`, `create_catalog_ui_policy`, `create_approval_rule`, `create_flow`, `get_table_schema`
+query_records, list_catalog_items, get_catalog_item, create_catalog_item, create_catalog_variable, create_catalog_ui_policy, create_approval_rule, create_flow, get_table_schema
 
 ## Instructions
 
 ## ServiceNow Service Catalog, Platform Knowledge
 
 ### Catalog Item Architecture
-- **Catalog Item** (`sc_cat_item`): the requestable service. Contains metadata (name, description, category, price, picture), variables, workflows, and policies.
-- **Category** (`sc_category`): organizational hierarchy for catalog items. Supports nesting (parent → child categories).
-- **Variables** (`item_option_new`): form fields on the catalog item. Typed, ordered, and can be mandatory/optional.
-- **Variable Sets** (`item_option_new_set`): reusable groups of variables shared across multiple catalog items.
-- **Catalog Client Scripts** (`catalog_script_client`): JavaScript that runs on the catalog form (onChange, onLoad, onSubmit). Separate from standard client scripts.
-- **Catalog UI Policies** (`catalog_ui_policy`): declarative show/hide/mandatory/read-only rules for catalog variables.
+- **Catalog Item** (sc_cat_item): the requestable service. Contains metadata (name, description, category, price, picture), variables, workflows, and policies.
+- **Category** (sc_category): organizational hierarchy for catalog items. Supports nesting (parent → child categories).
+- **Variables** (item_option_new): form fields on the catalog item. Typed, ordered, and can be mandatory/optional.
+- **Variable Sets** (item_option_new_set): reusable groups of variables shared across multiple catalog items.
+- **Catalog Client Scripts** (catalog_script_client): JavaScript that runs on the catalog form (onChange, onLoad, onSubmit). Separate from standard client scripts.
+- **Catalog UI Policies** (catalog_ui_policy): declarative show/hide/mandatory/read-only rules for catalog variables.
 - **Approval Rules** or flows that govern the approval process.
 - **Fulfillment** via Flow Designer, Legacy Workflow, or manual task creation.
 
 ### Request Model (REQ / RITM / TASK)
-- **Request (REQ)** (`sc_request`): the parent container for one or more ordered items. Created when the user submits the cart.
-- **Requested Item (RITM)** (`sc_req_item`): one per catalog item ordered. Contains the variable values the user submitted. Tracks fulfillment state.
-- **Catalog Task (SCTASK)** (`sc_task`): sub-tasks under a RITM for fulfillment steps (e.g., "Provision Access", "Ship Hardware"). Assigned to fulfillment groups.
+- **Request (REQ)** (sc_request): the parent container for one or more ordered items. Created when the user submits the cart.
+- **Requested Item (RITM)** (sc_req_item): one per catalog item ordered. Contains the variable values the user submitted. Tracks fulfillment state.
+- **Catalog Task (SCTASK)** (sc_task): sub-tasks under a RITM for fulfillment steps (e.g., "Provision Access", "Ship Hardware"). Assigned to fulfillment groups.
 - **Execution Plan:** defines the task sequence for fulfillment, parallel, sequential, or conditional task generation.
 
 ### Variable Types
@@ -57,31 +57,31 @@ Ask the user for these if they did not give them:
 - **Label / Break / Macro:** display-only elements for instructions, spacing, or custom UI.
 
 ### Variable Attributes
-- `ref_qual_elements`: reference qualifier for Reference variables (JavaScript function or encoded query).
-- `max_length`: character limit for text fields.
-- `default_value`: pre-populated value.
-- `tooltip`: help text shown on hover.
-- `read_only`: prevents user modification.
-- `hidden`: hides the variable (still submitted).
-- `mandatory`: requires a value before submission.
-- `order`: display order (lower = higher on form).
-- `question_text`: the label shown to the user.
-- `help_text`: additional guidance shown in a help popover.
+- ref_qual_elements: reference qualifier for Reference variables (JavaScript function or encoded query).
+- max_length: character limit for text fields.
+- default_value: pre-populated value.
+- tooltip: help text shown on hover.
+- read_only: prevents user modification.
+- hidden: hides the variable (still submitted).
+- mandatory: requires a value before submission.
+- order: display order (lower = higher on form).
+- question_text: the label shown to the user.
+- help_text: additional guidance shown in a help popover.
 
 ### Catalog Client Script Patterns
-- **onChange:** `function onChange(control, oldValue, newValue, isLoading) { ... }`. Trigger field specified in script configuration.
-- **onLoad:** `function onLoad() { ... }`. Runs when the catalog form loads.
-- **onSubmit:** `function onSubmit() { ... return true; }`. Return `false` to prevent submission.
-- Use `g_form.getControl(variableName)` to access DOM elements of catalog variables.
-- Use `g_form.setValue(variableName, value)` / `g_form.getValue(variableName)` for variable values.
-- Use `g_form.setDisplay(variableName, true/false)` to show/hide variables programmatically.
-- Use `g_form.setMandatory(variableName, true/false)` for dynamic mandatory rules.
+- **onChange:** function onChange(control, oldValue, newValue, isLoading) { ... }. Trigger field specified in script configuration.
+- **onLoad:** function onLoad() { ... }. Runs when the catalog form loads.
+- **onSubmit:** function onSubmit() { ... return true; }. Return false to prevent submission.
+- Use g_form.getControl(variableName) to access DOM elements of catalog variables.
+- Use g_form.setValue(variableName, value) / g_form.getValue(variableName) for variable values.
+- Use g_form.setDisplay(variableName, true/false) to show/hide variables programmatically.
+- Use g_form.setMandatory(variableName, true/false) for dynamic mandatory rules.
 - Use GlideAjax for server-side lookups (same pattern as standard client scripts but targeting catalog Script Includes).
 
 ### Approval Engines
-- **Approval Rules** (`sysapproval_approver`): condition-based rules that create approval records. Conditions based on RITM field values.
+- **Approval Rules** (sysapproval_approver): condition-based rules that create approval records. Conditions based on RITM field values.
 - **Approval Group:** set an approval group on the catalog item, all members must approve (or configure "anyone").
-- **Manager Approval:** use `requested_for.manager` to route to the requester's manager.
+- **Manager Approval:** use requested_for.manager to route to the requester's manager.
 - **Multi-Level Approval:** chain approval rules (Level 1 → Level 2) using "approval for" relationships or flow-based approval sequences.
 - **Auto-Approve:** skip approval for certain roles or dollar thresholds using conditions.
 - **Rejection Handling:** define what happens on rejection, cancel RITM, notify requester, allow resubmission.
@@ -93,23 +93,23 @@ Ask the user for these if they did not give them:
 - **Approval Only:** no fulfillment automation, after approval, the RITM is manually handled by fulfillment groups.
 
 ### Pricing & Cost
-- `price`: the price shown to the user (informational or chargeback).
-- `recurring_price`: for subscription-style items.
-- `cost`: internal cost (not shown to users). Used for budgeting.
-- Variables can contribute to dynamic pricing via `price_if_checked` attribute.
+- price: the price shown to the user (informational or chargeback).
+- recurring_price: for subscription-style items.
+- cost: internal cost (not shown to users). Used for budgeting.
+- Variables can contribute to dynamic pricing via price_if_checked attribute.
 
 ---
 
-Starting catalog item build for: **{description}**
-Category: **{category}**
-Fulfillment type: **{fulfillment_type}**
+Starting catalog item build for: **[description]**
+Category: **[category]**
+Fulfillment type: **[fulfillment_type]**
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
 Build an end-to-end catalog item for the following requirement:
-**Requirement:** {description}
-**Category:** {category}
-**Fulfillment type:** {fulfillment_type}
+**Requirement:** [description]
+**Category:** [category]
+**Fulfillment type:** [fulfillment_type]
 
 Follow these steps exactly:
 
@@ -121,7 +121,7 @@ Analyze the requirement and determine:
 - **Approval path**, who approves and under what conditions. Is auto-approval possible for certain scenarios.
 - **Fulfillment steps**, what actions are performed after approval (provision access, ship hardware, create account, assign license).
 - **SLA expectations**, how quickly should the request be fulfilled.
-- **Category:** {category}. Verify this category exists using **query_records** on sc_category.
+- **Category:** [category]. Verify this category exists using **query_records** on sc_category.
 
 ### Step 2, Check Existing Catalog Items
 Use **list_catalog_items** to find similar items:
@@ -135,24 +135,22 @@ If a very similar item exists, recommend whether to modify it, clone it, or crea
 ### Step 3, Design Variable Layout
 Plan all variables the catalog form needs:
 
-```
-CATALOG ITEM: [Name]
-  VARIABLES:
-    --- Container: "Request Details" ---
-    1. variable_name (Type) [mandatory?], description
-       Attributes: default, ref_qual, tooltip
-    2. ...
-    --- Container End ---
+    CATALOG ITEM: [Name]
+      VARIABLES:
+        --- Container: "Request Details" ---
+        1. variable_name (Type) [mandatory?], description
+           Attributes: default, ref_qual, tooltip
+        2. ...
+        --- Container End ---
     
-    --- Variable Set: "Common Fields" (reuse existing if available) ---
-    3. ...
-    --- Variable Set End ---
+        --- Variable Set: "Common Fields" (reuse existing if available) ---
+        3. ...
+        --- Variable Set End ---
     
-    --- MRVS: "Items" (if multi-row needed) ---
-    4. row_field_1 (Type), description
-    5. row_field_2 (Type), description
-    --- MRVS End ---
-```
+        --- MRVS: "Items" (if multi-row needed) ---
+        4. row_field_1 (Type), description
+        5. row_field_2 (Type), description
+        --- MRVS End ---
 
 For each variable, specify:
 - **Name:** snake_case, descriptive.
@@ -171,7 +169,7 @@ Use **create_catalog_variable** for each variable.
 Define declarative rules for dynamic form behavior:
 
 For each UI policy, specify:
-- **Condition:** when the policy applies (e.g., `variable_type == "Hardware"`).
+- **Condition:** when the policy applies (e.g., variable_type == "Hardware").
 - **Actions:** show/hide, mandatory/not mandatory, read-only/editable for target variables.
 - **Reverse if false:** whether to reverse the actions when the condition is no longer met.
 - **On load:** whether to evaluate on initial form load.
@@ -216,15 +214,15 @@ Define the approval chain based on the requirement:
 - **Escalation:** [what happens if approval is not acted on within SLA, remind, escalate to manager's manager].
 
 Common approval patterns:
-- **Manager approval:** route to `requested_for.manager`. Simple, works for most HR/IT requests.
+- **Manager approval:** route to requested_for.manager. Simple, works for most HR/IT requests.
 - **Group approval:** route to a specific group (e.g., "IT Security Approvers"). Use when specialized knowledge is needed.
-- **Cost-based:** auto-approve below $X, manager approval $X-$Y, VP approval above $Y.
-- **Role-based bypass:** users with `catalog_admin` role skip approval.
+- **Cost-based:** auto-approve below a first limit, manager approval up to a second limit, VP approval above it.
+- **Role-based bypass:** users with catalog_admin role skip approval.
 
 Use **create_approval_rule** for each approval level.
 
 ### Step 7, Create Fulfillment Flow
-Fulfillment type: **{fulfillment_type}**.
+Fulfillment type: **[fulfillment_type]**.
 
 No automated fulfillment, approval only:
 

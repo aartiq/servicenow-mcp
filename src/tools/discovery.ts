@@ -51,11 +51,14 @@ export async function executeDiscoveryToolCall(
   // Check cache first (scoped to this instance so tenants never share discovered schema)
   const cached = schemaCache.get(table, client.instanceHost);
   if (cached) {
+    // Asking again with other operations adds their tools; nothing another session uses is taken away.
+    const wanted = buildToolNames(table, args.operations);
+    if (args.operations) cached.generatedToolNames = [...new Set([...cached.generatedToolNames, ...wanted])];
     return {
       table,
       source: 'cache',
       columns: cached.columns.length,
-      available_tools: cached.generatedToolNames,
+      available_tools: args.operations ? wanted : cached.generatedToolNames,
       cache_expires_in_minutes: Math.round((cached.ttlMs - (Date.now() - cached.cachedAt)) / 60000),
     };
   }
@@ -148,6 +151,14 @@ export async function executeDynamicToolCall(
 
   // Verify schema is cached (scoped to this instance)
   const cached = schemaCache.get(table, client.instanceHost);
+  if (cached && !cached.generatedToolNames.includes(name)) {
+    throw new ServiceNowError(`"${name}" was not generated. Run discover_table for "${table}" with the ${operation} operation.`, 'UNKNOWN_TOOL');
+  }
+  // `instance` picks the instance for the call. It is only a field when the table has a column of that name.
+  if (cached && 'instance' in args && !cached.columns.some((c) => c.element === 'instance')) {
+    const { instance: _selector, ...rest } = args; // eslint-disable-line @typescript-eslint/no-unused-vars
+    args = rest;
+  }
   if (!cached) {
     throw new ServiceNowError(
       `Table "${table}" schema not cached. Run discover_table first.`,
@@ -197,6 +208,7 @@ export async function executeDynamicToolCall(
 }
 
 function buildToolNames(table: string, operations?: string[]): string[] {
-  const ops = operations || ['query', 'get', 'create', 'update', 'delete'];
+  const all = ['query', 'get', 'create', 'update', 'delete'];
+  const ops = operations?.length ? all.filter((op) => operations.includes(op)) : all;
   return ops.map(op => `dynamic_${op}_${table}`);
 }

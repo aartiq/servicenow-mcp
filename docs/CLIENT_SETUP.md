@@ -2,6 +2,15 @@
 
 Step-by-step setup for connecting NowAIKit to each supported AI client.
 
+## Nothing to install: the hosted connector
+
+For Claude and for Microsoft Copilot Studio and Teams, use the hosted connector at
+`https://mcp.nowaikit.com/mcp`. Each person signs in to their own ServiceNow, so their own roles apply.
+Steps: [Claude](https://nowaikit.com/docs/connect-claude) and
+[Microsoft Copilot Studio and Teams](https://nowaikit.com/docs/connect-microsoft-copilot).
+
+The rest of this page is for running NowAIKit yourself.
+
 ## The quick way
 
 ```bash
@@ -10,8 +19,8 @@ nowaikit setup     # connects to ServiceNow and writes your AI client's config
 nowaikit doctor    # checks the instance, login, roles and every configured client
 ```
 
-The wizard configures Claude Desktop, Claude Code, Cursor, VS Code (GitHub Copilot), Windsurf,
-Continue.dev, Cline, Gemini CLI and Antigravity, and prints the steps for ChatGPT Desktop. Use the
+The wizard configures Claude Desktop, Claude Code, Cursor, VS Code (GitHub Copilot), Windsurf (now Devin
+Desktop), Continue.dev, Cline, Gemini CLI and Antigravity, and prints the steps for ChatGPT Desktop. Use the
 manual steps below if you'd rather edit the config yourself.
 
 ## Prerequisites for manual setup
@@ -48,18 +57,29 @@ claude mcp add nowaikit \
 
 ### OAuth
 
+Run `nowaikit setup`, choose OAuth, and sign in as yourself with `nowaikit auth login`. NowAIKit saves the
+instance and your sign-in on this computer, so the client needs no credentials:
+
+```bash
+claude mcp add nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+```
+
+For a service account, pass the settings instead:
+
 ```bash
 claude mcp add nowaikit \
   -e SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com \
   -e SERVICENOW_AUTH_METHOD=oauth \
   -e SERVICENOW_OAUTH_CLIENT_ID=your_client_id \
   -e SERVICENOW_OAUTH_CLIENT_SECRET=your_client_secret \
+  -e SERVICENOW_OAUTH_USERNAME=your_username \
+  -e SERVICENOW_OAUTH_PASSWORD=your_password \
   -e MCP_TOOL_DISCOVERY=lean \
   -- npx -y nowaikit
 ```
 
-Then run `nowaikit auth login` once to sign in as yourself. Add `--allow-write` after `nowaikit` to
-enable writes.
+Add `--allow-write` after `nowaikit` to enable writes, and `--scope user` before `-e` to use NowAIKit in
+every project.
 
 ### Test
 
@@ -115,6 +135,8 @@ See the full guide: [clients/claude-code/SETUP.md](../clients/claude-code/SETUP.
         "SERVICENOW_AUTH_METHOD": "oauth",
         "SERVICENOW_OAUTH_CLIENT_ID": "your_client_id",
         "SERVICENOW_OAUTH_CLIENT_SECRET": "your_client_secret",
+        "SERVICENOW_OAUTH_USERNAME": "your_username",
+        "SERVICENOW_OAUTH_PASSWORD": "your_password",
         "MCP_TOOL_DISCOVERY": "lean"
       }
     }
@@ -122,8 +144,9 @@ See the full guide: [clients/claude-code/SETUP.md](../clients/claude-code/SETUP.
 }
 ```
 
-With a client ID and no username, run `nowaikit auth login` to sign in as yourself. For a service
-account using the password grant, add `SERVICENOW_OAUTH_USERNAME` and `SERVICENOW_OAUTH_PASSWORD`.
+That signs in with a service account. To sign in as yourself, run `nowaikit setup`, choose OAuth, then run
+`nowaikit auth login`. The wizard writes the client config, and no username or password goes in it.
+Restart Claude Desktop after saving.
 
 Claude Desktop renders the interactive forms (`open_catalog_form`, `open_record_form`,
 `open_approvals`) inline. Set `NOWAIKIT_MCP_APPS=false` if you don't want them. The forms follow MCP
@@ -142,8 +165,7 @@ from the form still needs writes enabled.
 - **Claude, ChatGPT and Goose** render the forms and the workspace as they are.
 - **VS Code** needs 1.109 or later. On some setups you also need to turn on `chat.mcp.apps.enabled`.
 - **Cursor** renders them reliably when nowaikit is in the global `~/.cursor/mcp.json`, which
-  `nowaikit setup` writes. Cursor 3.9.16 to 3.12.16 had a regression that stopped MCP Apps rendering,
-  so update Cursor if the screens don't appear.
+  `nowaikit setup` writes. Keep Cursor up to date.
 - **Antigravity** (the Antigravity App, 2.34.0 or later) opens the workspace in the side panel beside
   the chat, and lists it full page under Plugins. The forms still show inline. A ready-made plugin with
   the server, lean mode and a workspace skill is in
@@ -158,53 +180,30 @@ Example files (in the GitHub repository): [`clients/claude-desktop/`](../clients
 
 ## ChatGPT
 
-ChatGPT connects to MCP servers over HTTPS, so it needs NowAIKit running as an HTTP server that
-ChatGPT can reach:
+For ChatGPT Desktop, `nowaikit setup` prints the details to paste into its connector settings. To reach your
+own NowAIKit server over HTTPS instead, start it with a key and put it behind a reverse proxy or tunnel:
 
 ```bash
 NOWAIKIT_API_KEY=choose-a-long-random-key nowaikit serve --host 0.0.0.0 --port 3000
 ```
 
-Put it behind HTTPS (a reverse proxy or tunnel), then add the `https://your-host/mcp` URL as a
-connector in ChatGPT. ChatGPT renders the interactive forms as Apps. See
+The MCP address is then `https://your-host/mcp`. See
 [Installation: HTTP server](INSTALLATION.md#http-server) for the endpoints.
 
 ---
 
-## OpenAI Codex (Python wrapper)
+## OpenAI Codex
 
-The repository includes a Python wrapper that spawns the MCP server and turns its tool schemas into
-OpenAI function definitions. It lives in the GitHub repository (`clients/codex`), not the npm package.
-
-### Setup
+Run `nowaikit setup` once to save your instance, then add NowAIKit to Codex:
 
 ```bash
-cd clients/codex
-pip install openai python-dotenv
-
-# Copy and fill in credentials
-cp .env.basic.example .env
-# or
-cp .env.oauth.example .env
+codex mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
 ```
 
-Edit `.env`:
-```env
-SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com
-SERVICENOW_AUTH_METHOD=basic
-SERVICENOW_BASIC_USERNAME=your_username
-SERVICENOW_BASIC_PASSWORD=your_password
-WRITE_ENABLED=false
-OPENAI_API_KEY=your_openai_api_key
-```
+Codex saves this in `~/.codex/config.toml`.
 
-### Run
-
-```bash
-python servicenow_openai_client.py
-```
-
-See the full guide: [clients/codex/SETUP.md](../clients/codex/SETUP.md)
+To use NowAIKit from your own Python code with the OpenAI API, start from the sample in
+[clients/codex](../clients/codex/SETUP.md).
 
 ---
 
@@ -217,7 +216,7 @@ Python sample in `clients/gemini`.
 
 ```bash
 cd clients/gemini
-pip install google-generativeai python-dotenv
+pip install google-genai mcp python-dotenv
 
 cp .env.basic.example .env
 ```
@@ -236,15 +235,17 @@ GEMINI_API_KEY=your_gemini_api_key
 python servicenow_gemini_client.py
 ```
 
-For Vertex AI, authenticate with `gcloud auth application-default login` or set
-`GOOGLE_APPLICATION_CREDENTIALS` (used by the Python sample only, not by the server). ServiceNow
-credentials are still passed through the env vars above.
+The sample uses `gemini-4-carbon`, which is a paid model. Set `GEMINI_MODEL` in `.env` to use another one.
+
+For Vertex AI, authenticate with `gcloud auth application-default login`, then set
+`GOOGLE_GENAI_USE_VERTEXAI=true`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` in `.env`. The
+ServiceNow settings stay the same.
 
 See the full guide: [clients/gemini/SETUP.md](../clients/gemini/SETUP.md)
 
 ---
 
-## Cursor
+## Cursor (now Grok Build)
 
 Create `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for every project):
 
@@ -266,8 +267,7 @@ Create `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for every pro
 }
 ```
 
-For OAuth, swap the basic-auth lines for `SERVICENOW_AUTH_METHOD=oauth`, `SERVICENOW_OAUTH_CLIENT_ID`
-and `SERVICENOW_OAUTH_CLIENT_SECRET`, as in the Claude Desktop example. Example files are in the
+For OAuth, use the same lines as in the Claude Desktop example. Example files are in the
 repository at `clients/cursor/.cursor/mcp.basic.json` and `mcp.oauth.json`.
 
 **Verify**: open Cursor > Settings > MCP. `nowaikit` should appear in the list.
@@ -314,9 +314,18 @@ See the full guide: [clients/vscode/SETUP.md](../clients/vscode/SETUP.md)
 
 ## Windsurf, Cline, Continue.dev and others
 
-Any client that launches stdio MCP servers works with the same `command` / `args` / `env` block shown
-for Cursor. `nowaikit setup` writes the config for Windsurf, Cline, Continue.dev, Gemini CLI and
-Antigravity automatically.
+`nowaikit setup` writes the config for these for you:
+
+| Client | File |
+|--------|------|
+| Windsurf (now Devin Desktop) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
+| Continue.dev | `~/.continue/mcpServers/nowaikit.yaml` |
+| Cline | Open it with **Configure MCP Servers** in the Cline panel |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Antigravity | `~/.gemini/antigravity/mcp_config.json` |
+
+Any other client that launches stdio MCP servers works with the same `command`, `args` and `env` block
+shown for Cursor.
 
 ---
 

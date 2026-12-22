@@ -1,59 +1,73 @@
 """
-ServiceNow MCP + OpenAI integration.
-Loads MCP tool schemas and adapts them as OpenAI function definitions.
+NowAIKit + the OpenAI API.
 
-Requirements: pip install openai python-dotenv
+Starts NowAIKit as a local MCP server (stdio), keeps it open for the whole conversation and offers its
+tools to the model as function calls. For the Codex CLI you do not need this file: see SETUP.md.
+
+Requirements: pip install openai python-dotenv, and Node.js 20 or later
 Usage:
-  1. Copy .env.basic.example or .env.oauth.example to .env and fill in credentials.
-  2. python servicenow_openai_client.py
+  1. Copy .env.basic.example or .env.oauth.example to .env and fill in your values.
+  2. python servicenow_openai_client.py "List my 5 most recent open P1 incidents"
 """
 
 import json
 import os
+import shlex
 import subprocess
 import sys
-from pathlib import Path
 from typing import Any
 
-import openai
-from dotenv import load_dotenv
-
-load_dotenv()
-
-# Path to the built MCP server (relative to this file's location)
-_SCRIPT_DIR = Path(__file__).parent
-_SERVER_PATH = _SCRIPT_DIR / ".." / ".." / "dist" / "server.js"
-
-# ServiceNow auth env vars forwarded to the MCP subprocess
-_MCP_ENV_KEYS = {
-    "SERVICENOW_INSTANCE_URL", "SERVICENOW_AUTH_METHOD",
-    "SERVICENOW_BASIC_USERNAME", "SERVICENOW_BASIC_PASSWORD",
-    "SERVICENOW_CLIENT_ID", "SERVICENOW_CLIENT_SECRET",
-    "SERVICENOW_USERNAME", "SERVICENOW_PASSWORD",
-    "WRITE_ENABLED", "MCP_TOOL_PACKAGE",
-    "NOW_ASSIST_ENABLED", "ATF_ENABLED", "SCRIPTING_ENABLED",
-}
-_MCP_ENV = {k: v for k, v in os.environ.items() if k in _MCP_ENV_KEYS}
+# Runs the installed package. Point NOWAIKIT_COMMAND at a source build with "node ../../dist/server.js".
+COMMAND = shlex.split(os.environ.get("NOWAIKIT_COMMAND", "npx -y nowaikit"))
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.3-astra")
 
 
-def _run_server(stdin_payload: str) -> dict[str, Any]:
-    result = subprocess.run(
-        ["node", str(_SERVER_PATH.resolve())],
-        input=stdin_payload,
-        capture_output=True,
-        text=True,
-        env={**os.environ, **_MCP_ENV},
-    )
-    if result.returncode != 0:
-        raise RuntimeError(f"MCP server error: {result.stderr}")
-    return json.loads(result.stdout)
+class NowAIKit:
+    """One MCP session over stdio. The server answers on stdout for as long as stdin stays open."""
 
+    def __init__(self) -> None:
+        # Lean discovery lists a small core. The model reaches every other tool with search_tools and run_tool.
+        env = {**os.environ, "MCP_TOOL_DISCOVERY": os.environ.get("MCP_TOOL_DISCOVERY", "lean")}
+        self._proc = subprocess.Popen(
+            COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env
+        )
+        self._next_id = 0
+        self._request("initialize", {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "nowaikit-openai-example", "version": "1.0"},
+        })
+        self._send({"method": "notifications/initialized"})
 
-def get_mcp_tools() -> list[dict]:
-    """Fetch tool schemas from the MCP server."""
-    payload = json.dumps({"jsonrpc": "2.0", "method": "tools/list", "id": 1})
-    response = _run_server(payload)
-    return response.get("result", {}).get("tools", [])
+    def _send(self, message: dict[str, Any]) -> None:
+        assert self._proc.stdin
+        self._proc.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        self._proc.stdin.flush()
+
+    def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        self._next_id += 1
+        self._send({"id": self._next_id, "method": method, "params": params})
+        assert self._proc.stdout
+        for line in self._proc.stdout:
+            message = json.loads(line)
+            if message.get("id") != self._next_id:
+                continue  # A notification, such as a changed tool list.
+            if "error" in message:
+                raise RuntimeError(message["error"].get("message", "MCP error"))
+            return message["result"]
+        raise RuntimeError("The NowAIKit server stopped. Its messages are printed above.")
+
+    def tools(self) -> list[dict[str, Any]]:
+        return self._request("tools/list", {})["tools"]
+
+    def call(self, name: str, arguments: dict[str, Any]) -> str:
+        result = self._request("tools/call", {"name": name, "arguments": arguments})
+        return "\n".join(c.get("text", "") for c in result.get("content", []) if c.get("type") == "text")
+
+    def close(self) -> None:
+        assert self._proc.stdin
+        self._proc.stdin.close()
+        self._proc.wait(timeout=10)
 
 
 def mcp_tools_as_openai_functions(tools: list[dict]) -> list[dict]:
@@ -71,63 +85,34 @@ def mcp_tools_as_openai_functions(tools: list[dict]) -> list[dict]:
     ]
 
 
-def call_mcp_tool(name: str, arguments: dict) -> str:
-    """Execute a tool via the MCP server and return the result as text."""
-    payload = json.dumps({
-        "jsonrpc": "2.0",
-        "method": "tools/call",
-        "params": {"name": name, "arguments": arguments},
-        "id": 1,
-    })
-    response = _run_server(payload)
-    content = response.get("result", {}).get("content", [])
-    return "\n".join(c.get("text", "") for c in content if c.get("type") == "text")
-
-
 def run_agent(user_message: str) -> str:
-    """
-    Simple agentic loop: sends a message to GPT-6.3 Astra with ServiceNow tools
-    available and resolves any tool calls until a final text answer is produced.
-    """
-    mcp_tools = get_mcp_tools()
-    openai_tools = mcp_tools_as_openai_functions(mcp_tools)
+    """Send a question, run every tool call the model asks for, and return its final answer."""
+    import openai
 
     client = openai.OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    messages = [{"role": "user", "content": user_message}]
-
-    while True:
-        response = client.chat.completions.create(
-            model="gpt-6.3-astra",
-            messages=messages,
-            tools=openai_tools,
-            tool_choice="auto",
-        )
-        choice = response.choices[0]
-
-        if choice.finish_reason == "stop":
-            return choice.message.content or ""
-
-        if choice.finish_reason == "tool_calls":
-            tool_calls = choice.message.tool_calls or []
-            messages.append(choice.message)
-
-            for tc in tool_calls:
-                args = json.loads(tc.function.arguments)
-                result = call_mcp_tool(tc.function.name, args)
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": result,
-                })
-
-        else:
-            break
-
-    return ""
+    messages: list[Any] = [{"role": "user", "content": user_message}]
+    server = NowAIKit()
+    try:
+        while True:
+            # Listed again on each turn, because search_tools adds the tools it finds.
+            response = client.chat.completions.create(
+                model=MODEL, messages=messages, tools=mcp_tools_as_openai_functions(server.tools())
+            )
+            message = response.choices[0].message
+            if not message.tool_calls:
+                return message.content or ""
+            messages.append(message)
+            for tc in message.tool_calls:
+                result = server.call(tc.function.name, json.loads(tc.function.arguments or "{}"))
+                messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
+    finally:
+        server.close()
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()
     query = " ".join(sys.argv[1:]) or "List my 5 most recent open P1 incidents"
     print(f"Query: {query}\n")
-    answer = run_agent(query)
-    print(f"Answer:\n{answer}")
+    print(f"Answer:\n{run_agent(query)}")

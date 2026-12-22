@@ -9,19 +9,19 @@ This skill needs the NowAIKit connector or the NowAIKit plugin connected to your
 
 ## Inputs
 
-Ask the user for these if they did not give them:
+Ask the user for these if they did not give them. Names in square brackets below stand for these inputs.
 
 - **scope**: Application scope to audit (e.g. "x_myapp"), or "all" for instance-wide. Default: all
 - **focus**: Audit focus area: "errors", "performance", "security", or "all" (default)
 
 ## NowAIKit tools this skill uses
 
-`query_records`, `list_flows`, `get_flow`, `list_subflows`, `get_subflow`, `list_flow_executions`, `get_flow_execution`, `get_flow_error_log`
+query_records, list_flows, get_flow, list_subflows, get_subflow, list_flow_executions, get_flow_execution, get_flow_error_log
 
 ## Instructions
 
-**Scope:** Application scope: `{scope}`
-**Focus:** Custom focus: {focus}
+**Scope:** Application scope: [scope]
+**Focus:** Custom focus: [focus]
 
 This capability performs a comprehensive audit of Flow Designer flows and subflows.
 I analyze flow structure, error handling, performance characteristics, execution history,
@@ -34,16 +34,16 @@ legacy Workflow Editor (wf_workflow) artifacts.
 - Synchronous flows block the user transaction; async flows run in the background
 - Flow Designer replaced Workflow Editor starting in Madrid; legacy workflows should be migrated
 - Subflows can be reused across flows but add execution overhead per invocation
-- Flow execution history is stored in `sys_flow_context` and `sys_hub_action_execution`
+- Flow execution history is stored in sys_flow_context and sys_hub_action_execution
 
 ## 1. Flow Inventory
 
-Use `list_flows`, `list_subflows`, and `query_records` to build a complete inventory:
+Use list_flows, list_subflows, and query_records to build a complete inventory:
 
 ### Flows (sys_hub_flow)
 - Count by status: active, inactive, draft
 - Count by trigger type: record-based, schedule-based, application-based, inbound email, REST
-- Filter to scope `{scope}`, also note any global flows that affect tables in this scope
+- Filter to scope [scope], also note any global flows that affect tables in this scope
 - Identify flows with no trigger (manually invoked only)
 - Identify flows created but never executed
 
@@ -62,7 +62,7 @@ Use `list_flows`, `list_subflows`, and `query_records` to build a complete inven
 
 ## 2. Error Handling Audit
 
-Use `get_flow`, `get_subflow`, and `get_flow_error_log` to inspect each flow:
+Use get_flow, get_subflow, and get_flow_error_log to inspect each flow:
 
 ### Missing Error Handlers
 - Flows with **no Try/Catch blocks**, any action failure crashes the entire flow
@@ -91,7 +91,7 @@ Use `get_flow`, `get_subflow`, and `get_flow_error_log` to inspect each flow:
 
 ## 3. Performance Analysis
 
-Use `get_flow`, `list_flow_executions`, `get_flow_execution`, and `query_records` to analyze:
+Use get_flow, list_flow_executions, get_flow_execution, and query_records to analyze:
 
 ### Action Count Bloat
 - Flows with more than **20 actions**, Flow Designer has a practical limit of ~100 actions
@@ -100,7 +100,7 @@ Use `get_flow`, `list_flow_executions`, `get_flow_execution`, and `query_records
 - Flows with deeply nested subflow calls (depth > 3 levels, max platform limit is 500)
 
 ### Loop Performance
-- **For Each loops** iterating over unbounded record sets, must have `setLimit()` or a
+- **For Each loops** iterating over unbounded record sets, must have setLimit() or a
   reasonable filter to prevent processing millions of records
 - Nested loops (loop inside a loop), O(n^2) complexity, major performance risk
 - Loops containing GlideRecord queries, each iteration fires a separate query (N+1 pattern)
@@ -132,7 +132,7 @@ Analyze flow logic for unreachable or redundant paths:
 
 ### Unreachable Conditions
 - If/Else branches where the condition is always true or always false
-  (e.g., checking `current.state == "resolved"` in a flow triggered only on insert)
+  (e.g., checking current.state == "resolved" in a flow triggered only on insert)
 - Decision tables where a row's condition is a subset of a previous row's condition
   (the later row is never reached due to first-match semantics)
 - Conditions that reference fields not present on the trigger table
@@ -209,9 +209,9 @@ Analyze flows for security risks:
 - Flows that create or modify user roles, group memberships, or ACLs
 
 ### Script Actions in Flows
-- Inline Script steps with `eval()`, `GlideEvaluator`, or `Packages.java.*`
+- Inline Script steps with the eval function, GlideEvaluator, or the Packages object (direct Java calls)
 - Script steps with hardcoded credentials or sys_ids
-- Script steps using `setWorkflow(false)` to bypass other business rules
+- Script steps using setWorkflow(false) to bypass other business rules
 
 **Output per finding:**
 | Flow Name | Security Issue | Severity | Evidence | Risk | Recommendation |
@@ -220,8 +220,8 @@ Analyze flows for security risks:
 ## 7. Best Practices Audit
 
 ### Naming Conventions
-- Flows without a clear naming pattern, recommend: `[Scope] - [Table] - [Trigger] - [Purpose]`
-  (e.g., `ITSM - Incident - Before Save - Set Priority`)
+- Flows without a clear naming pattern, recommend: [Scope] - [Table] - [Trigger] - [Purpose]
+  (e.g., ITSM - Incident - Before Save - Set Priority)
 - Subflows without the "Subflow" or "SF" prefix/suffix for easy identification
 - Actions with generic names like "Script Step 1", "Do Something"
 
@@ -251,7 +251,7 @@ Analyze flows for security risks:
 
 ## 8. Execution History Analysis
 
-Use `list_flow_executions`, `get_flow_execution`, and `get_flow_error_log` to analyze:
+Use list_flow_executions, get_flow_execution, and get_flow_error_log to analyze:
 
 ### Failure Rates
 - Flows with failure rate > 5% over the last 30 days, investigate root cause
@@ -282,46 +282,44 @@ Use `list_flow_executions`, `get_flow_execution`, and `get_flow_error_log` to an
 
 Compile ALL findings into this structure:
 
-```
-FLOW DESIGNER AUDIT REPORT
-==========================
-Scope: Application scope: `{scope}`
-Focus: Custom focus: {focus}
-Date: [current date]
+    FLOW DESIGNER AUDIT REPORT
+    ==========================
+    Scope: Application scope: [scope]
+    Focus: Custom focus: [focus]
+    Date: [current date]
 
-EXECUTIVE SUMMARY
-- Total flows audited: X
-- Total subflows audited: X
-- Critical findings: X
-- High findings: X
-- Medium findings: X
-- Low findings: X
-- Overall health: [Healthy / Needs Attention / Critical]
+    EXECUTIVE SUMMARY
+    - Total flows audited: X
+    - Total subflows audited: X
+    - Critical findings: X
+    - High findings: X
+    - Medium findings: X
+    - Low findings: X
+    - Overall health: [Healthy / Needs Attention / Critical]
 
-DETAILED FINDINGS
------------------
-Each finding MUST include:
-  Finding ID:      FLOW-XXXX
-  Severity:        Critical / High / Medium / Low
-  Category:        Error Handling / Performance / Dead Path / Async / Security / Best Practice
-  Flow:            [name] (sys_id)
-  Details:         [specific issue found]
-  Evidence:        [action name, execution log, or configuration detail]
-  Impact:          [what happens if ignored]
-  Recommendation:  [specific fix]
+    DETAILED FINDINGS
+    -----------------
+    Each finding MUST include:
+      Finding ID:      FLOW-XXXX
+      Severity:        Critical / High / Medium / Low
+      Category:        Error Handling / Performance / Dead Path / Async / Security / Best Practice
+      Flow:            [name] (sys_id)
+      Details:         [specific issue found]
+      Evidence:        [action name, execution log, or configuration detail]
+      Impact:          [what happens if ignored]
+      Recommendation:  [specific fix]
 
-SEVERITY DEFINITIONS
-  CRITICAL, Flow failure causes data loss or business process outage
-  HIGH, Flow has errors/performance issues affecting users
-  MEDIUM, Flow works but violates best practices or has hidden risks
-  LOW, Cosmetic or hygiene issue; address during next maintenance
-```
+    SEVERITY DEFINITIONS
+      CRITICAL, Flow failure causes data loss or business process outage
+      HIGH, Flow has errors/performance issues affecting users
+      MEDIUM, Flow works but violates best practices or has hidden risks
+      LOW, Cosmetic or hygiene issue; address during next maintenance
 
 ---
 
 Beginning flow audit. Every finding must include its Finding ID, severity,
 category, concrete evidence, and a specific recommendation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
 
-Run a Flow Designer audit for scope `{scope}`. Focus: {focus}. Analyze every flow and subflow in this scope and give me a structured report with severity ratings.
+Run a Flow Designer audit for scope [scope]. Focus: [focus]. Analyze every flow and subflow in this scope and give me a structured report with severity ratings.
