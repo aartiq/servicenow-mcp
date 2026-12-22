@@ -29,7 +29,7 @@ import type { InstanceConfig, IntegrationMode } from './config-store.js';
 import { DEFAULT_MODELS } from '../direct/llm-client.js';
 import type { LlmProvider } from '../direct/llm-client.js';
 
-// ─── Brand colors (matches nowaitkit.com — teal/navy palette) ───────────────
+// ─── Brand colors (matches nowaikit.com — teal/navy palette) ───────────────
 // NOTE: `white` and `subtle` use terminal-adaptive styles so text remains
 //       visible on both dark *and* light (bright-white) terminal backgrounds.
 const teal    = chalk.hex('#00D4AA');        // teal-500 — primary brand

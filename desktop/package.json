@@ -8,7 +8,7 @@
     "email": "habenani@gmail.com"
   },
   "license": "SEE LICENSE IN LICENSE",
-  "homepage": "https://nowaitkit.com",
+  "homepage": "https://nowaikit.com",
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\"",
     "dev:renderer": "vite",
@@ -34,8 +34,8 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
-    "electron": "^41.1.0",
-    "electron-builder": "^26.8.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

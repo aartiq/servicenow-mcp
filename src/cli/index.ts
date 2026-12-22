@@ -34,7 +34,7 @@ const CLI_VERSION: string = __pkgJson.version;
 import { runShortcuts } from './shortcuts.js';
 import { runDoctor } from './doctor.js';
 
-// Brand colors (matches nowaitkit.com — teal/navy palette)
+// Brand colors (matches nowaikit.com — teal/navy palette)
 // Terminal-adaptive: white/subtle/dim use chalk built-ins so text stays visible
 // on both dark and light (bright-white) terminal backgrounds.
 const teal    = chalk.hex('#00D4AA');
