@@ -8,7 +8,7 @@
 [![License: Source Available](https://img.shields.io/badge/license-Source%20Available-f59e0b?style=flat-square)](LICENSE)
 [![Glama score](https://glama.ai/mcp/servers/aartiq/servicenow-mcp/badges/score.svg)](https://glama.ai/mcp/servers/aartiq/servicenow-mcp)
 
-# NowAIKit: ServiceNow MCP server, AI skills, SDK and CLI
+# NowAIKit: the ServiceNow MCP server for Claude, Copilot, Codex and more
 
 **The #1 AI App for ServiceNow**
 
