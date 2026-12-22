@@ -54,7 +54,7 @@
       <tspan fill="#FFFFFF">Now</tspan><tspan fill="url(#ai)">AI</tspan><tspan fill="#9EADC4">Kit</tspan>
     </text>
     <text x="255" y="192" font-size="27" font-weight="700" fill="#00D4AA" letter-spacing="0.4">ServiceNow MCP Server</text>
-    <text x="255" y="228" font-size="18" font-weight="400" fill="#9EADC4">Connect Claude, ChatGPT, Gemini, Cursor — or any AI — to ServiceNow.</text>
+    <text x="255" y="228" font-size="18" font-weight="400" fill="#9EADC4">The #1 AI App for ServiceNow. Works with Claude, ChatGPT, Copilot and any AI.</text>
 
     <!-- value chips -->
     <g font-size="14" font-weight="600">
@@ -64,7 +64,7 @@
       </g>
       <g transform="translate(373 250)">
         <rect width="116" height="30" rx="15" fill="#00D4AA" fill-opacity="0.10" stroke="#00D4AA" stroke-opacity="0.4"/>
-        <text x="58" y="20" text-anchor="middle" fill="#33DCBB">31+ modules</text>
+        <text x="58" y="20" text-anchor="middle" fill="#33DCBB">70+ modules</text>
       </g>
       <g transform="translate(499 250)">
         <rect width="84" height="30" rx="15" fill="#00D4AA" fill-opacity="0.10" stroke="#00D4AA" stroke-opacity="0.4"/>
