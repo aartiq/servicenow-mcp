@@ -33,9 +33,14 @@ const REWORD = [
   [/`eval\(\)`/g, 'the eval function'],
 
   // CPQ price changes: the tool's own schema documents the exact format.
-  [/for example "\+5%", "-2" or "=99"/g, 'for example up 5 percent, down 2, or set to 99'],
-  [/\(\{change\} means percent for "%", amount for a signed number, set for "="\)/g, '{change} (a percentage, an amount up or down, or an exact new price, written the way the tool describes its adjustment input)'],
+  [/for example "\+5%", "-2" or "=99"/g, 'for example a 5 percent increase or an exact new price'],
+  [/\(\{change\} means percent for "%", amount for a signed number, set for "="\)/g, '{change}, given as a percentage, an amount up or down, or an exact new price'],
+  [/with exactly the previewed arguments and confirm=true/g, 'with exactly the values that were previewed, and confirm it'],
+  [/preview with the same arguments: knock-on/g, 'preview with the same values. Knock-on'],
+  [/quote lines on open quotes and similar/g, 'lines on active quotes and similar'],
+  [/offer it as a file/g, 'offer to save it for the user'],
   [/confirm=true/g, 'confirm set to true'],
+  [/setTimeout with string arguments/g, 'setTimeout given a string'],
   [/Change prices on (\{price_list\}): (\{change\})/g, 'Change prices on $1 by applying $2'],
 
   // Java class paths read as web addresses.
@@ -135,6 +140,7 @@ export const REFUSED = {
   'command-line option': /(?:^|[\s("'=])--[a-z]/i,
   variable: /\$[A-Za-z_{(]|\$\d|%[A-Z_]+%|\b[A-Z]{2,}_ENABLED\b/,
   'template expression': /\$\{|\{\{|\}\}|\{[a-z_]+\}/,
+  argument: /\barguments\b/i,
   'link definition': /\[[a-z_]+\]: \[/,
   'code span': /`/,
   'character code': /&#?[0-9a-zA-Z]+;|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|%[0-9A-F]{2}\b|fromCharCode/,
