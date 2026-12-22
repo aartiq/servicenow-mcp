@@ -5,7 +5,7 @@
 import { randomUUID } from 'crypto';
 import type { Task, SendTaskRequest, SendTaskResponse, Message, Artifact, TextPart, DataPart } from './types.js';
 import { getCallableTools, getTools, executeTool, isDiscoveredToolName } from '../tools/index.js';
-import { instanceManager } from '../servicenow/instances.js';
+import { requestClient } from '../servicenow/request-client.js';
 import { logger } from '../utils/logging.js';
 
 class TaskManager {
@@ -44,7 +44,7 @@ class TaskManager {
       }
 
       // Execute the tool
-      const client = instanceManager.getClient();
+      const client = requestClient();
       const result = await executeTool(client, toolName, toolArgs);
 
       const artifact: Artifact = {

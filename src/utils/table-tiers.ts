@@ -15,7 +15,7 @@ const SCRIPT_TABLES = new Set<string>([
   'sys_script_validator', 'sys_script_ajax', 'sysauto_script', 'sys_ui_action', 'sys_ui_script',
   'sys_ui_page', 'sys_ui_macro', 'sys_ui_policy', 'sys_ui_context_menu', 'sys_processor',
   'sys_ws_operation', 'sys_ws_definition', 'sys_web_service', 'sys_transform_script',
-  'sys_transform_entry', 'sysevent_script_action', 'sys_security_acl', 'sys_installation_exit',
+  'sys_transform_entry', 'sysevent_script_action', 'sys_security_acl', 'sys_security_acl_role', 'sys_installation_exit',
   'sys_relationship', 'sp_widget', 'sp_angular_provider', 'sp_header_footer', 'sp_css', 'sp_js_include',
   'sys_ux_client_script', 'sys_ux_macroponent', 'sys_ux_data_broker_transform',
   'sys_hub_action_type_definition', 'catalog_script_client', 'ecc_agent_script_include',
@@ -23,17 +23,20 @@ const SCRIPT_TABLES = new Set<string>([
 ]);
 
 /** Field names that hold code on tables that are not code-only (notifications, catalog policies, ...). */
-const SCRIPT_FIELD = /^(script|.*_script|script_.*|advanced_condition|condition_script|client_script_v2|processing_script|operation_script)$/i;
+const SCRIPT_FIELD = /^(script|.*_script|script_.*|advanced_condition|condition_script|client_script_v2|processing_script|operation_script|calculation)$/i;
 
 export function isScriptTable(table: string): boolean {
   return SCRIPT_TABLES.has(table.toLowerCase());
 }
 
 /** The first field in a write payload that carries code, if any. */
-export function scriptFieldIn(fields: Record<string, unknown> | undefined): string | undefined {
+export function scriptFieldIn(fields: Record<string, unknown> | undefined, table = ''): string | undefined {
   if (!fields) return undefined;
   for (const [k, v] of Object.entries(fields)) {
     if (SCRIPT_FIELD.test(k) && v !== undefined && v !== null && String(v).trim() !== '') return k;
+    // Values that run as code although the field is a plain one: scripted defaults, mail scripts.
+    if (/^sys_dictionary/i.test(table) && k.toLowerCase() === 'default_value' && /^\s*javascript:/i.test(String(v ?? ''))) return k;
+    if (/^sysevent_email/i.test(table) && /<\s*mail_script/i.test(String(v ?? ''))) return k;
   }
   return undefined;
 }

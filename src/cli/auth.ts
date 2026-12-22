@@ -53,7 +53,7 @@ function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: s
         const stateOk = !expectedState || returnedState === expectedState;
         const ok = !!code && stateOk;
         res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(`<html><body style="font-family:sans-serif;padding:48px;color:#2b2630"><h2 style="color:#2f7256">NowAIKit</h2><p>${ok ? 'Signed in. You can close this tab and return to your terminal.' : 'Sign-in failed: ' + (err || (!stateOk ? 'state mismatch' : 'no authorization code returned'))}.</p></body></html>`);
+        res.end(`<html><body style="font-family:sans-serif;padding:48px;color:#2b2630"><h2 style="color:#2f7256">NowAIKit</h2><p>${ok ? 'Signed in. You can close this tab and return to your terminal.' : 'Sign-in failed: ' + (err?.replace(/[^\w .,:-]/g, ' ').slice(0, 200) || (!stateOk ? 'state mismatch' : 'no authorization code returned'))}.</p></body></html>`);
         // Drop the browser's keep-alive connection too, or the CLI waits for the tab to close before exiting.
         server.close();
         server.closeAllConnections?.();

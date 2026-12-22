@@ -4,7 +4,9 @@
  */
 import { createServer, type Server as HttpServer } from 'http';
 import { authMiddleware, type AuthRequest } from './auth-middleware.js';
+import { corsHeaderFor, crossSiteRefusal } from './request-guard.js';
 import { logger } from '../utils/logging.js';
+import { isDelegatedAuthEnabled, parseDelegatedAuthHeaders, runWithDelegatedAuth } from '../utils/request-context.js';
 
 export interface HttpServerOptions {
   port: number;
@@ -61,7 +63,9 @@ export class NowAIKitHttpServer {
   async start(): Promise<void> {
     this.server = createServer(async (req: AuthRequest, res) => {
       // CORS headers
-      res.setHeader('Access-Control-Allow-Origin', this.corsOrigin);
+      const allowOrigin = corsHeaderFor(req, this.corsOrigin);
+      if (allowOrigin) res.setHeader('Access-Control-Allow-Origin', allowOrigin);
+      if (allowOrigin !== '*') res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
       // MCP headers: the 2025 session headers plus the 2026-07-28 standard headers (Mcp-Method, Mcp-Name),
       // which browser-based clients must be allowed to send on every modern request.
@@ -125,6 +129,12 @@ export class NowAIKitHttpServer {
 
     // Auth check
     if (route.requiresAuth) {
+      const refusal = crossSiteRefusal(req);
+      if (refusal) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: refusal }));
+        return;
+      }
       const authPassed = await new Promise<boolean>((resolve) => {
         authMiddleware(req, res, () => resolve(true));
         // If authMiddleware ended the response, resolve false
@@ -147,6 +157,11 @@ export class NowAIKitHttpServer {
     (req as any).params = params;
     (req as any).query = Object.fromEntries(url.searchParams);
 
+    // DELEGATED_AUTH: every route sees the per-request identity, not only the MCP ones.
+    if (isDelegatedAuthEnabled()) {
+      await runWithDelegatedAuth(parseDelegatedAuthHeaders(req.headers), async () => { await route.handler(req, res); });
+      return;
+    }
     await route.handler(req, res);
   }
 }

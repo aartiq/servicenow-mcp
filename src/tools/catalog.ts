@@ -298,7 +298,7 @@ export async function executeCatalogToolCall(
     }
     case 'order_catalog_item': {
       requireWrite();
-      if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
+      if (!/^[0-9a-f]{32}$/i.test(String(args.sys_id ?? ''))) throw new ServiceNowError('sys_id is required and must be a 32-character sys_id', 'INVALID_REQUEST');
       // Service Catalog API lives under the sn_sc namespace, not now/v1.
       // POST /api/sn_sc/servicecatalog/items/{sys_id}/order_now
       const result = await client.callNowAssist(`/api/sn_sc/servicecatalog/items/${sid(args.sys_id)}/order_now`, {

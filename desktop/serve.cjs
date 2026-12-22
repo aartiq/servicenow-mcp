@@ -7,7 +7,7 @@
  * 2. Proxies /api/ai/* requests to AI providers (bypasses CORS)
  *
  * Security:
- * - Binds to localhost only by default (set HOST=0.0.0.0 to expose)
+ * - Binds to localhost only by default (set HOST=0.0.0.0 to expose, which then needs the access token)
  * - CORS restricted to same-origin (configurable via ALLOWED_ORIGINS)
  * - Requires X-NowAIKit-Proxy header on AI proxy requests (CSRF protection)
  * - Path traversal and null-byte injection protection
@@ -26,6 +26,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { URL } = require('url');
 
@@ -80,13 +81,51 @@ const ALLOWED_SNOW_HEADERS = new Set([
 
 // ─── Security helpers ────────────────────────────────────────────────────────
 
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+/** Reachable from other machines: every request then needs the access token printed at startup. */
+const EXPOSED = !LOOPBACK.has(HOST);
+const ACCESS_TOKEN = EXPOSED ? (process.env.NOWAIKIT_WEB_TOKEN || crypto.randomBytes(24).toString('base64url')) : '';
+let listeningPort = PORT;
+
+function sameSecret(given) {
+  const a = Buffer.from(String(given || '')), b = Buffer.from(ACCESS_TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** True when the request carries the access token (or none is needed). Answers the request itself otherwise. */
+function checkAccess(req, res) {
+  if (!EXPOSED) return true;
+  const u = new URL(req.url, 'http://localhost');
+  if (req.method === 'GET' && sameSecret(u.searchParams.get('token'))) {
+    // Keep the token out of the address bar and history: move it to a cookie scripts cannot read.
+    res.writeHead(302, { 'Set-Cookie': `nowaikit_web=${ACCESS_TOKEN}; Path=/; HttpOnly; SameSite=Strict`, Location: '/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    res.end();
+    return false;
+  }
+  const cookie = /(?:^|;\s*)nowaikit_web=([^;]+)/.exec(req.headers.cookie || '');
+  if (cookie && sameSecret(cookie[1])) return true;
+  res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('Open the link with the access token that NowAIKit printed in the terminal.');
+  return false;
+}
+
+/** On a loopback server, only this machine's own names may be used to reach it. */
+function isAllowedHost(host) {
+  if (EXPOSED || !host) return true;
+  let name;
+  try { name = new URL(`http://${host}`).hostname; } catch { return false; }
+  return LOOPBACK.has(name) || ALLOWED_ORIGINS.some((o) => { try { return new URL(o).hostname === name; } catch { return false; } });
+}
+
 /** Check if an origin is allowed for CORS */
-function isAllowedOrigin(origin) {
+function isAllowedOrigin(origin, host) {
   if (!origin) return true; // Same-origin requests have no Origin header
-  // Always allow same-host requests
-  if (origin.startsWith(`http://localhost:${PORT}`) || origin.startsWith(`http://127.0.0.1:${PORT}`)) return true;
-  // Allow dev server
-  if (origin.startsWith('http://localhost:5173') || origin.startsWith('http://127.0.0.1:5173')) return true;
+  // Always allow same-host requests, and the dev server
+  for (const port of new Set([PORT, listeningPort, 5173])) {
+    if (origin === `http://localhost:${port}` || origin === `http://127.0.0.1:${port}`) return true;
+  }
+  // Behind the access token, the page's own address is fine whatever it is.
+  if (EXPOSED && host && origin === `http://${host}`) return true;
   // Allow custom configured origins
   return ALLOWED_ORIGINS.includes(origin);
 }
@@ -133,7 +172,13 @@ setInterval(() => {
 
 function proxyRequest(req, res, proxyConfig) {
   const rewritten = req.url.replace(proxyConfig.strip, '') || '/';
-  const target = new URL(rewritten, proxyConfig.target);
+  let target;
+  try { target = new URL(rewritten, proxyConfig.target); } catch { target = null; }
+  if (!target || target.origin !== new URL(proxyConfig.target).origin) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Invalid path' }));
+    return;
+  }
 
   // Collect request body (limit to 10MB)
   const chunks = [];
@@ -174,7 +219,7 @@ function proxyRequest(req, res, proxyConfig) {
     };
 
     const origin = req.headers.origin;
-    const allowedOrigin = isAllowedOrigin(origin) ? (origin || '*') : '';
+    const allowedOrigin = isAllowedOrigin(origin, req.headers.host) ? (origin || '*') : '';
 
     const proxyReq = mod.request(options, (proxyRes) => {
       // Set CORS headers for the allowed origin
@@ -256,7 +301,13 @@ function proxySnowRequest(req, res) {
     return;
   }
 
-  const target = new URL(restPath, instanceUrl);
+  let target;
+  try { target = new URL(restPath, parsedInstance.origin); } catch { target = null; }
+  if (!target || target.origin !== parsedInstance.origin) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Invalid path' }));
+    return;
+  }
 
   // Collect request body
   const chunks = [];
@@ -296,7 +347,7 @@ function proxySnowRequest(req, res) {
     };
 
     const origin = req.headers.origin;
-    const allowedOrigin = isAllowedOrigin(origin) ? (origin || '*') : '';
+    const allowedOrigin = isAllowedOrigin(origin, req.headers.host) ? (origin || '*') : '';
 
     const proxyReq = mod.request(options, (proxyRes) => {
       if (allowedOrigin) {
@@ -440,7 +491,7 @@ function handleReportGenerate(req, res) {
       const fileName = path.basename(result.filePath);
 
       const origin = req.headers.origin;
-      const allowedOrigin = isAllowedOrigin(origin) ? (origin || '*') : '';
+      const allowedOrigin = isAllowedOrigin(origin, req.headers.host) ? (origin || '*') : '';
 
       const headers = {
         'Content-Type': contentType,
@@ -567,13 +618,15 @@ function handleClaudeCli(req, res) {
       '--allowedTools', 'mcp__nowaikit',
       '--disallowedTools', 'Bash,Edit,Write,Read,WebFetch,WebSearch',
     ];
-    if (system) args.push('--append-system-prompt', system);
+    // Windows starts claude through a shell, so text from the request must not be on the command line there.
+    const viaShell = process.platform === 'win32';
+    if (system && !viaShell) args.push('--append-system-prompt', system);
 
     let stdout = '';
     let stderr = '';
     let child;
     try {
-      child = spawn(bin, args, { shell: process.platform === 'win32', cwd: os.tmpdir() });
+      child = spawn(bin, args, { shell: viaShell, cwd: os.tmpdir() });
     } catch (e) {
       cleanup();
       res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -592,7 +645,7 @@ function handleClaudeCli(req, res) {
     });
     child.stdout.on('data', (d) => { stdout += d; if (stdout.length > MAX) child.kill(); });
     child.stderr.on('data', (d) => { stderr += d; });
-    try { child.stdin.end(prompt); } catch { /* ignore */ }
+    try { child.stdin.end(system && viaShell ? `${system}\n\n${prompt}` : prompt); } catch { /* ignore */ }
 
     child.on('close', (code) => {
       cleanup();
@@ -611,7 +664,7 @@ function handleClaudeCli(req, res) {
       }
       const origin = req.headers.origin;
       const headers = { 'Content-Type': 'application/json' };
-      if (isAllowedOrigin(origin)) headers['Access-Control-Allow-Origin'] = origin || '*';
+      if (isAllowedOrigin(origin, req.headers.host)) headers['Access-Control-Allow-Origin'] = origin || '*';
       res.writeHead(200, headers);
       res.end(JSON.stringify({ role: 'assistant', model: 'claude-cli', stop_reason: 'end_turn', content: [{ type: 'text', text: text || '(no output)' }] }));
     });
@@ -730,7 +783,7 @@ function readJsonBody(req, max = 2 * 1024 * 1024) {
 function sendJson(req, res, status, obj) {
   const headers = { 'Content-Type': 'application/json' };
   const origin = req.headers.origin;
-  if (origin && isAllowedOrigin(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  if (origin && isAllowedOrigin(origin, req.headers.host)) headers['Access-Control-Allow-Origin'] = origin;
   res.writeHead(status, headers);
   res.end(JSON.stringify(obj));
 }
@@ -779,7 +832,13 @@ async function handleMcpBridge(req, res) {
 
 const server = http.createServer((req, res) => {
   const origin = req.headers.origin;
-  const allowed = isAllowedOrigin(origin);
+  const allowed = isAllowedOrigin(origin, req.headers.host);
+
+  if (!isAllowedHost(req.headers.host)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Host not allowed. Add it to ALLOWED_ORIGINS.');
+    return;
+  }
 
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -797,6 +856,8 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
+
+  if (!checkAccess(req, res)) return;
 
   // Common proxy security checks
   const proxySecurityCheck = () => {
@@ -871,14 +932,18 @@ function tryListen() {
 
 server.on('listening', () => {
   const actualPort = server.address().port;
+  listeningPort = actualPort;
   if (actualPort !== PORT) {
     console.log(`\n  ⚠ Port ${PORT} was in use, using port ${actualPort} instead.`);
   }
   console.log(`\n  NowAIKit Web Server`);
   console.log(`  ───────────────────────────────`);
-  console.log(`  Local:   http://localhost:${actualPort}`);
-  if (HOST !== '127.0.0.1' && HOST !== 'localhost') {
-    console.log(`  Network: http://${HOST}:${actualPort}`);
+  const open = EXPOSED ? `/?token=${ACCESS_TOKEN}` : '';
+  console.log(`  Local:   http://localhost:${actualPort}${open}`);
+  if (EXPOSED) {
+    const shown = HOST === '0.0.0.0' || HOST === '::' ? os.hostname() : HOST;
+    console.log(`  Network: http://${shown}:${actualPort}${open}`);
+    console.log('  Anyone with this link can use your saved ServiceNow sign-in. Share it with care.');
   }
   console.log(`\n  AI proxy:    /api/ai/*   -> provider APIs (CORS proxied)`);
   console.log(`  Snow proxy:  /api/snow/* -> ServiceNow instances (CORS proxied)`);

@@ -161,6 +161,7 @@
     "@types/node": "^20.19.33",
     "@typescript-eslint/eslint-plugin": "^8.56.0",
     "@typescript-eslint/parser": "^8.56.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.3",
     "globals": "^17.3.0",
     "tsx": "^4.7.0",

@@ -19,6 +19,7 @@ import { fld, qv } from '../utils/query.js';
 import { requireWrite, requireFluent, requireScripting } from '../utils/permissions.js';
 import { batchHasWrites } from '../servicenow/batch.js';
 import { registerPrecheck } from './gate.js';
+import { getDelegatedAuth } from '../utils/request-context.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -107,7 +108,15 @@ async function pushTimeoutFlags(cmdArgs: string[], args: Record<string, any>, op
   return undefined;
 }
 
+/** The ServiceNow SDK runs on this machine with this machine's sign-ins, so a hosted caller may not use it. */
+function assertLocalSdkUse(): void {
+  if (getDelegatedAuth()?.bearerToken) {
+    throw new ServiceNowError('Fluent SDK tools run on your own machine. They are not available on a hosted connection.', 'DELEGATION_INCOMPATIBLE_TOOL');
+  }
+}
+
 async function runNowSdk(args: string[], timeoutMs = 30000, cwd?: string): Promise<{ stdout: string; stderr: string }> {
+  assertLocalSdkUse();
   // A missing working directory also surfaces as ENOENT from spawn, which would read as "SDK not installed".
   if (cwd && !existsSync(cwd)) {
     throw new ServiceNowError(`Directory not found: ${cwd}. Create it first, or pass an existing project directory.`, 'INVALID_REQUEST');
@@ -775,11 +784,15 @@ export async function executeFluentToolCall(
     case 'fluent_init': {
       requireFluent();
       requireWrite();
+      assertLocalSdkUse();
       if (!args.name && !args.from) throw new ServiceNowError('name is required (or from, to convert a legacy app)', 'INVALID_REQUEST');
       const initArgs = ['init'];
       if (args.name) initArgs.push('--appName', String(args.name));
       const pkg = args.package_name || (args.name ? String(args.name).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') : '');
-      if (pkg) initArgs.push('--packageName', pkg);
+      if (pkg && !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(String(pkg))) {
+        throw new ServiceNowError('package_name must be a plain npm package name, for example my-app or @company/my-app', 'INVALID_REQUEST');
+      }
+      if (pkg) initArgs.push('--packageName', String(pkg));
       if (args.scope) initArgs.push('--scopeName', String(args.scope));
       // Without --template the CLI stops to ask which one to use. Converting a legacy app needs no template.
       if (args.template || !args.from) initArgs.push('--template', String(args.template || 'typescript.basic'));

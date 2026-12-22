@@ -13,7 +13,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { NOT_SUPPORTED_TOOLS, confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
 import { runGated } from './gate.js';
 import { instanceManager } from '../servicenow/instances.js';
-import { getDelegatedAuth } from '../utils/request-context.js';
+import { getDelegatedAuth, strictDelegationViolation } from '../utils/request-context.js';
 
 // Core (existing 15 tools)
 import { getCoreToolDefinitions, executeCoreToolCall } from './core.js';
@@ -753,6 +753,18 @@ export function selectedInstance(name: string, args: Record<string, any> | undef
   return (call.viaRunTool ? instanceSelector(call.tool, call.args) : undefined) ?? instanceSelector(name, args);
 }
 
+/** A playbook that really runs asks once, naming its destructive steps. */
+function playbookConfirmation(args: Record<string, any>, instanceName: string): string | null {
+  if (args.dry_run !== false) return null;
+  const steps: Array<{ tool_name?: unknown; args_template?: unknown }> = Array.isArray(args.playbook?.steps) ? args.playbook.steps : [];
+  const destructive = steps
+    .map((s) => resolveToolCall(String(s?.tool_name ?? ''), (s?.args_template && typeof s.args_template === 'object' ? s.args_template : {}) as Record<string, any>))
+    .filter((c) => c.tool === 'execute_playbook' ? playbookConfirmation(c.args, instanceName) : confirmationPrompt(c.tool, c.args, instanceName, isDestructiveTool(c.tool)));
+  if (!destructive.length) return null;
+  const sample = destructive.slice(0, 5).map((c) => `${c.tool}${c.args.table ? ` on ${String(c.args.table)}` : ''}`).join('; ');
+  return `Confirm execute_playbook on instance "${instanceName}": ${destructive.length} of its ${steps.length} step(s) are destructive: ${sample}${destructive.length > 5 ? '; ...' : ''}.`;
+}
+
 /**
  * Text of the confirmation to show before a destructive call, or null when none is needed. Works on
  * the real target of the call (run_tool unwrapped) and names the instance it will really hit.
@@ -760,7 +772,31 @@ export function selectedInstance(name: string, args: Record<string, any> | undef
 export function destructiveConfirmation(name: string, args: Record<string, any>, instanceName: string): string | null {
   const call = resolveToolCall(name, args);
   if (!call.tool) return null;
+  if (call.tool === 'execute_playbook') return playbookConfirmation(call.args, instanceName);
   return confirmationPrompt(call.tool, call.args, instanceName, isDestructiveTool(call.tool));
+}
+
+/**
+ * Rules that come from the request's delegated identity. They run here, not only at the MCP entry
+ * point, so a tool reached through run_tool, a playbook, REST or A2A gets the same answer.
+ */
+function assertRequestMayRun(tool: string): void {
+  const violation = strictDelegationViolation(tool);
+  if (violation === 'DELEGATION_REQUIRED') {
+    throw new ServiceNowError('Delegation required: strict delegated-auth mode is on, so every tool call must carry a valid delegated token.', 'DELEGATION_REQUIRED');
+  }
+  const delegated = getDelegatedAuth();
+  // compare_instances reads two server-configured instances with their stored credentials, never as the caller.
+  if (violation === 'DELEGATION_INCOMPATIBLE_TOOL' || (delegated?.bearerToken && tool === 'compare_instances')) {
+    throw new ServiceNowError(`Tool "${tool}" is unavailable for a delegated request: it operates on server-configured instances, not the caller's own.`, 'DELEGATION_INCOMPATIBLE_TOOL');
+  }
+  const pkg = delegated?.toolPackage?.toLowerCase();
+  if (!pkg || pkg === 'full' || tool === 'run_tool' || tool === 'search_tools') return;
+  const allowed = PACKAGE_TOOL_NAMES[pkg];
+  if (!allowed) throw new ServiceNowError(`Unknown tool package "${pkg}" in x-nowaikit-tool-package.`, 'INVALID_REQUEST');
+  if (!allowed.includes(tool) && !getAppToolsFor([]).some((t) => t.name === tool)) {
+    throw new ServiceNowError(`Tool "${tool}" is not in the "${pkg}" tool package this request is limited to.`, 'TOOL_NOT_IN_PACKAGE');
+  }
 }
 
 export async function executeTool(
@@ -768,6 +804,7 @@ export async function executeTool(
   name: string,
   args: Record<string, any>
 ): Promise<any> {
+  assertRequestMayRun(name);
   // Meta-tool: execute any catalog tool by name (lets lean connections reach the full catalog).
   if (name === 'run_tool') {
     const target = String(args.name || '').trim();
@@ -778,6 +815,7 @@ export async function executeTool(
       const near = searchTools(target, 5).map((m) => m.name);
       throw new ServiceNowError(`Unknown tool "${target}".${near.length ? ` Did you mean: ${near.join(', ')}?` : ' Use search_tools to find the right name.'}`, 'INVALID_REQUEST');
     }
+    assertRequestMayRun(target);
     const inner = (args.arguments && typeof args.arguments === 'object') ? args.arguments as Record<string, any> : {};
     // An `instance` inside the inner arguments selects the instance, exactly as it does on a direct
     // call. Without this the call would quietly run against whatever instance is current.

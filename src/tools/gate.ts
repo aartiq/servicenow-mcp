@@ -23,7 +23,7 @@ import { getToolCall, runWithToolCall, type ToolCallContext } from '../utils/cal
 import { ServiceNowError } from '../utils/errors.js';
 import { requireAtf, requireCmdbWrite, requireFluent, requireNowAssist, requireScripting, requireWrite } from '../utils/permissions.js';
 import { getDelegatedAuth } from '../utils/request-context.js';
-import { tiersFor, type Tier } from './tiers.js';
+import { DRY_RUN_TOOLS, tiersFor, toolAnnotations, type Tier } from './tiers.js';
 import {
   CONFIRM_TOKEN_ARG,
   checkConfirmToken,
@@ -184,11 +184,18 @@ export function precheck(client: ServiceNowClient, tool: string, args: Record<st
     runWithToolCall(ctx, () => {
       for (const tier of tiersFor(tool, args)) enforce(tier, tool);
     });
+    assertDryRunSupported(tool, args);
     PRECHECKS[tool]?.(args);
     return undefined;
   } catch (error) {
     return error;
   }
+}
+
+/** A write tool without a dry-run mode would ignore dry_run and make the change, so say so instead. */
+function assertDryRunSupported(tool: string, args: Record<string, unknown>): void {
+  if (!args['dry_run'] || DRY_RUN_TOOLS.has(tool) || toolAnnotations(tool).readOnlyHint) return;
+  throw new ServiceNowError(`"${tool}" has no dry-run mode, so nothing was done. Call it without dry_run to make the change.`, 'INVALID_REQUEST');
 }
 
 /** Run one tool call inside the gate. `via` names the wrapper tool when there is one (run_tool). */
@@ -205,6 +212,7 @@ export async function runGated<T>(
   return runWithToolCall(ctx, async () => {
     try {
       for (const tier of tiers) enforce(tier, tool);
+      assertDryRunSupported(tool, args);
       enforceConfirmation(ctx, tiers, args);
       const result = await run();
       await audit(ctx, args, tiers, started);

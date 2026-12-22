@@ -522,7 +522,7 @@ The complete list is in the [configuration reference](CONFIGURATION.md). The sho
 | `PORT` (or `HTTP_PORT`) | `3000` | HTTP server port |
 | `HOST` | `0.0.0.0` (`127.0.0.1` with `nowaikit serve`) | Bind address |
 | `NOWAIKIT_API_KEY` | (none) | Bearer key(s) for the HTTP endpoints |
-| `CORS_ORIGIN` | `*` | Allowed CORS origin |
+| `CORS_ORIGIN` | (unset) | Web origins whose pages may call the server |
 
 ### Audit log
 

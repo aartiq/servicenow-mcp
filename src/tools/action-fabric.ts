@@ -14,6 +14,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { getToolCall } from '../utils/call-context.js';
 import { VERSION } from '../utils/version.js';
 
 const SYS_ID = /^[0-9a-f]{32}$/i;
@@ -648,7 +649,11 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
         const { tools } = await mcp.listTools();
         const def = tools.find((t) => t.name === tool);
         if (!def) throw new ServiceNowError(`Tool "${tool}" is not on server "${server}". Available: ${tools.map((t) => t.name).join(', ') || 'none'}`, 'NOT_FOUND');
-        if (!def.annotations?.readOnlyHint) requireWrite();
+        if (!def.annotations?.readOnlyHint) {
+          requireWrite();
+          // This call uses the MCP transport, not the REST client, so record it for the audit log here.
+          getToolCall()?.writes.push({ method: 'POST', path: `/sncapps/mcp-server/mcp/${server}#${tool}` });
+        }
         const result = await mcp.callTool({ name: tool, arguments: (args.arguments as Record<string, unknown>) || {} });
         return { server, tool, ...result };
       });

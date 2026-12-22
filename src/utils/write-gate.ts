@@ -41,7 +41,7 @@ export function assertTableWrite(table: string, fields?: Record<string, unknown>
     throw new ServiceNowError(`Invalid table name: "${String(table).slice(0, 80)}". Use letters, numbers and underscores only.`, 'VALIDATION_ERROR');
   }
   requireWrite();
-  const codeField = scriptFieldIn(fields);
+  const codeField = scriptFieldIn(fields, table);
   if (isScriptTable(table)) {
     requireScripting(`Table "${table}" holds scripts or access rules, so writing to it needs the scripting tier.`);
   } else if (codeField) {

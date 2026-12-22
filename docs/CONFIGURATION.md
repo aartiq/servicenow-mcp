@@ -142,7 +142,9 @@ the REST API at `/api`, health at `/health` (and `/api/health`).
 | `PORT` | `3000` | Listening port (`HTTP_PORT` also works). |
 | `HOST` | `0.0.0.0` (`127.0.0.1` with `nowaikit serve`) | Interface to bind. |
 | `NOWAIKIT_API_KEY` | | Bearer key(s) the HTTP endpoints require, comma-separated for several. Unset means no auth, so set it on anything reachable from a network. |
-| `CORS_ORIGIN` | `*` | Allowed CORS origin. |
+| `CORS_ORIGIN` | (unset) | Web origins, comma-separated, whose pages may call the HTTP server. Without it, only pages on this machine or on the server's own address may. |
+| `NOWAIKIT_ALLOWED_HOSTS` | (unset) | Domain names the HTTP server answers to when no `NOWAIKIT_API_KEY` is set. Localhost, IP addresses and private network names always work. |
+| `NOWAIKIT_WEB_TOKEN` | (random) | Access token for `nowaikit web --host <address>`. The link printed at startup includes it. |
 | `NOWAIKIT_RATE_MAX` / `NOWAIKIT_RATE_WINDOW_MS` | `120` / `60000` | Request rate limit per client IP (max requests per window). `0` turns it off. |
 | `NOWAIKIT_LOCAL_FILES` | on for stdio, off for HTTP | Lets `upload_attachment` read a local `file_path`. `true` forces it on, `false` off. |
 | `NOWAIKIT_UPLOAD_DIRS` | | Restrict `file_path` uploads to these folders (path-delimiter separated). |

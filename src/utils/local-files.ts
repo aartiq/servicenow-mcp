@@ -65,6 +65,8 @@ const BLOCKED_DIR_SEGMENTS = new Set([
 const BLOCKED_SEGMENT_PAIRS: Array<[string, string]> = [
   ['.config', 'gcloud'],
   ['.config', 'nowaikit'], // NowAIKit's own token store
+  ['.gemini', 'settings.json'], ['.codex', 'config.toml'], ['.continue', 'config.json'], ['.continue', 'config.yaml'],
+  ['.continue', 'mcpservers'],
   ['microsoft', 'credentials'], // Windows Credential Manager files
   ['microsoft', 'protect'], // Windows DPAPI master keys
   ['microsoft', 'crypto'],
@@ -75,7 +77,8 @@ const BLOCKED_SEGMENT_PAIRS: Array<[string, string]> = [
 const BLOCKED_FILE_NAMES = new Set([
   '.netrc', '_netrc', '.npmrc', '.pypirc', '.pgpass', '.git-credentials', '.vault-token',
   'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'credentials',
-  'claude_desktop_config.json', '.claude.json', 'mcp.json', 'mcp_config.json',
+  'claude_desktop_config.json', '.claude.json', 'mcp.json', '.mcp.json', 'mcp_config.json', 'mcp-config.json',
+  'cline_mcp_settings.json',
 ]);
 
 /** Extensions for private keys, certificates and password vaults. */

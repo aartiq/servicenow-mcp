@@ -195,12 +195,18 @@ export function toolAnnotations(name: string): ToolAnnotations {
   return { readOnlyHint: true, openWorldHint: true };
 }
 
+/** Tools that implement dry_run. Everywhere else the argument has no effect, so a write that carries it is refused. */
+export const DRY_RUN_TOOLS = new Set([
+  'create_record', 'update_record', 'delete_record', 'natural_language_update', 'bulk_create_records',
+  'import_properties', 'ml_train_incident_classifier', 'ml_train_change_risk', 'cmdb_reconcile', 'execute_playbook',
+]);
+
 /**
  * What to ask before a destructive call, or null when no confirmation is needed (a read, a dry run,
  * a batch with no writes). `instance` is the instance the call will really hit.
  */
 export function confirmationPrompt(name: string, args: Record<string, unknown>, instance: string, destructive: boolean): string | null {
-  if (!destructive || args['dry_run']) return null;
+  if (!destructive || (args['dry_run'] && DRY_RUN_TOOLS.has(name))) return null;
   if (name === 'batch_request') {
     const ops = Array.isArray(args['operations']) ? (args['operations'] as Array<{ method?: unknown; url?: unknown }>) : [];
     const writes = ops.filter((o) => String(o?.method ?? 'GET').toUpperCase() !== 'GET');

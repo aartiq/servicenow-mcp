@@ -1,3 +1,4 @@
+import { fetchOnInstance } from './instance-fetch.js';
 import type {
   AuthMode,
   ServiceNowConfig,
@@ -170,7 +171,7 @@ async function fetchWithTimeout<T>(url: string | URL, init: RequestInit, timeout
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal });
+    const res = await fetchOnInstance(url, { ...init, signal: controller.signal });
     return await read(res);
   } catch (error) {
     if (isAbort(error) && !(error instanceof ServiceNowError)) {
@@ -609,7 +610,7 @@ export class ServiceNowClient {
           extraHeaders['X-Sn-Impersonate'] = impersonateHeader;
         }
 
-        const response = await fetch(url, {
+        const response = await fetchOnInstance(url, {
           ...options,
           signal: controller.signal,
           headers: {

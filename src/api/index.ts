@@ -16,6 +16,8 @@ import { getCatalogTool, getDiscoveredTool, getTools, executeTool } from '../too
 import { getResources, readResource } from '../resources/index.js';
 import { getPrompts } from '../prompts/index.js';
 import { instanceManager } from '../servicenow/instances.js';
+import { requestClient } from '../servicenow/request-client.js';
+import { strictDelegationViolation } from '../utils/request-context.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { logger } from '../utils/logging.js';
 
@@ -57,7 +59,7 @@ export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
     }
 
     try {
-      const client = instanceManager.getClient(instance);
+      const client = requestClient(instance);
       const result = await executeTool(client, name, args || {});
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ result }));
@@ -86,7 +88,7 @@ export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
       return;
     }
     try {
-      const client = instanceManager.getClient();
+      const client = requestClient();
       const result = await readResource(client, uri);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ result }));
@@ -105,6 +107,11 @@ export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
 
   // List instances
   httpServer.get('/api/instances', async (_req, res) => {
+    if (strictDelegationViolation('list_instances')) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not available under strict delegated-auth: it works on server-configured instances.' }));
+      return;
+    }
     const instances = instanceManager.listAll();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ instances }));
@@ -113,6 +120,11 @@ export function mountApiRoutes(httpServer: NowAIKitHttpServer): void {
   // Switch active instance
   httpServer.post('/api/instances/switch', async (req, res) => {
     const body = (req as any).body || {};
+    if (strictDelegationViolation('switch_instance')) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not available under strict delegated-auth: it works on server-configured instances.' }));
+      return;
+    }
     const { name } = body;
     if (!name) {
       res.writeHead(400, { 'Content-Type': 'application/json' });

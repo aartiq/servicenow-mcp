@@ -13,6 +13,7 @@
  *   nowaikit capabilities    — list all Apex capabilities
  *   nowaikit run <capability> — run a capability in direct mode (BYOK)
  */
+import { randomBytes } from 'node:crypto';
 import './suppress-warnings.js'; // must be first: installs the warning filter before ora/cli-spinners load
 import './load-env.js'; // before anything that loads the instance manager
 import { startsServer } from './launch.js';
@@ -340,12 +341,16 @@ program
     console.log(dim('  Starting web dashboard…'));
     console.log('');
 
+    // On a network address the web server asks for an access token, so pass it one we can open the browser with.
+    const exposed = !['127.0.0.1', 'localhost', '::1'].includes(opts.host);
+    const webToken = exposed ? (process.env.NOWAIKIT_WEB_TOKEN || randomBytes(24).toString('base64url')) : '';
     const child = spawn('node', [serveJs], {
       stdio: 'inherit',
       env: {
         ...process.env,
         PORT: opts.port,
         HOST: opts.host,
+        ...(webToken ? { NOWAIKIT_WEB_TOKEN: webToken } : {}),
       },
     });
 
@@ -354,7 +359,7 @@ program
       setTimeout(() => {
         const port = Number.parseInt(String(opts.port), 10);
         if (!Number.isInteger(port) || port < 1 || port > 65535) return;
-        const url = `http://localhost:${port}`;
+        const url = `http://localhost:${port}${webToken ? `/?token=${encodeURIComponent(webToken)}` : ''}`;
         try {
           // No shell: the URL is passed as a single argument.
           if (process.platform === 'darwin') execFileSync('open', [url], { stdio: 'ignore' });
