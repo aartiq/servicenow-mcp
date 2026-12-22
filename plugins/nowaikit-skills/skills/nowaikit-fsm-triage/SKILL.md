@@ -20,7 +20,7 @@ fsm_work_due_soon, fsm_technician_availability, fsm_site_work, fsm_asset_visit_h
 
 ## Instructions
 
-**Look-ahead:** 24 hours  |  **Group:** [group]
+**Look-ahead:** 24 hours, **Group:** [group]
 
 This is the morning check a dispatcher or field service manager runs: what will breach, who is overloaded, what is blocked on parts or on the mobile app, and what to move first. It reads only. Reassigning work is a separate, confirmed step.
 

@@ -20,7 +20,7 @@ trace_table_operation, list_business_rules, get_business_rule, list_flows
 
 ## Instructions
 
-**Table:** [table]  |  **Operation:** [operation]
+**Table:** [table], **Operation:** [operation]
 
 This report explains, in run order, every piece of server-side logic that fires when a record is written or read, so developers and admins can debug side effects and see conflicts before changing anything.
 

@@ -20,7 +20,7 @@ list_process_mining_projects, get_process_mining_findings, run_aggregate_query, 
 
 ## Instructions
 
-**Table:** [table]  |  **Project:** [project]
+**Table:** [table], **Project:** [project]
 
 This report turns Process Mining results and task data into a short, evidence-based improvement plan for a process owner or continual improvement manager.
 

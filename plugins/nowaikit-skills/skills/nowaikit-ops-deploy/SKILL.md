@@ -132,15 +132,15 @@ If deployment fails at any step:
 
     DEPLOYMENT REPORT
     =================
-    Update Set: [name]  |  Target: [instance]
-    Change Request: [CHG number]  |  Risk: [Low/Medium/High]
+    Update Set: [name], Target: [instance]
+    Change Request: [CHG number], Risk: [Low/Medium/High]
 
     CONTENTS
       Total records: [count]
-      Inserts: [count]  |  Updates: [count]  |  Deletes: [count]
+      Inserts: [count], Updates: [count], Deletes: [count]
 
     PREVIEW RESULTS
-      Conflicts: [count]  |  Resolved: [count]  |  Unresolved: [count]
+      Conflicts: [count], Resolved: [count], Unresolved: [count]
 
     COMMIT STATUS
       Committed: [count]/[total]

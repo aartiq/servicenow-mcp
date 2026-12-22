@@ -174,7 +174,7 @@ Use query_records and list_flows to document:
 ## Output Format
 
     # Operational Runbook: [Service Name]
-    ## Version: [date]  |  Owner: [team]  |  Criticality: [tier]
+    ## Version: [date], Owner: [team], Criticality: [tier]
 
     ### Table of Contents
     1. Service Overview & Architecture

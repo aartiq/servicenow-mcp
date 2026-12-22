@@ -180,7 +180,7 @@ Use query_records on sysevent_email_action, sysevent_email_template:
 Generate the complete documentation in clean markdown format:
 
     # [Application Name], Technical Documentation
-    ## Version: [version]  |  Scope: [scope]
+    ## Version: [version], Scope: [scope]
 
     ### Table of Contents
     1. Application Overview

@@ -140,7 +140,7 @@ Design the complete flow architecture before building:
         C3. [Notification], alert admin/support
   
       OUTPUTS:
-        - [output_name]: [type], [description]
+        - [output_name], [type], [description]
 
 For each action, specify:
 - The exact action type (Create Record, Update Record, Look Up Records, Run Script, etc.).

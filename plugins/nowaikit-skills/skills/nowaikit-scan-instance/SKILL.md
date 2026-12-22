@@ -21,7 +21,7 @@ run_instance_scan, get_instance_scan_summary, get_instance_scan_findings, list_s
 
 ## Instructions
 
-**Categories:** [scope]  |  **Result:** [result]  |  **Fresh scan:** [run_scan]
+**Categories:** [scope], **Result:** [result], **Fresh scan:** [run_scan]
 
 This capability reads ServiceNow Instance Scan results (scan_result, scan_finding, scan_check, scan_score) and turns them into a prioritised, evidence-based report.
 
@@ -60,7 +60,7 @@ Where a check flags many records of the same kind, recommend one systematic fix 
 
     INSTANCE SCAN REPORT
     ====================
-    Instance: [name]  |  Release: [instance_scan_inventory.release, as a readable name such as Australia patch 5]  |  Categories: [scope]
+    Instance: [name], Release: [instance_scan_inventory.release, as a readable name such as Australia patch 5], Categories: [scope]
 
     SUMMARY
     - Scans analysed, latest run date, overall score and change since the previous run

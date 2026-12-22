@@ -183,7 +183,7 @@ Analyze and document:
 ## Output Format
 
     # Script Documentation: [Name]
-    ## Type: [BR/SI/CS]  |  Table: [table]  |  Scope: [scope]
+    ## Type: [BR/SI/CS], Table: [table], Scope: [scope]
 
     ### Overview
     [Plain language description]

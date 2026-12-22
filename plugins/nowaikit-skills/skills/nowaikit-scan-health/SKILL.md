@@ -130,7 +130,7 @@ Compile all findings into a structured report:
 
     INSTANCE HEALTH REPORT
     ======================
-    Instance: [name]  |  Version: [version]  |  Scan scope: [scope]
+    Instance: [name], Version: [version], Scan scope: [scope]
     Scan date: [current date]
 
     EXECUTIVE SUMMARY

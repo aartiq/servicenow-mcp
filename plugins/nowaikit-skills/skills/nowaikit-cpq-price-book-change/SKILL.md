@@ -20,7 +20,7 @@ cpq_pricing_model, cpq_list_price_lists, cpq_get_price_list, cpq_preview_price_c
 
 ## Instructions
 
-**Price list:** [price_list]  |  **Change:** [change]
+**Price list:** [price_list], **Change:** [change]
 
 A price list change in ServiceNow CPQ touches more than the price list lines. Records that point at those lines (derived price lines, price adjustments, quote lines on open quotes and similar) are not always updated by the platform, and a missed one leaves quotes and orders priced from the old book. Follow these steps in order and do not skip the preview.
 
@@ -31,7 +31,7 @@ A price list change in ServiceNow CPQ touches more than the price list lines. Re
 
 ## 2. Preview
 
-3. Call cpq_preview_price_change for [price_list] with the adjustment ([change]: a percentage, an amount up or down, or an exact new price, written the way the tool describes its adjustment input). Narrow with product_offering or line_query if the user asked for part of the list.
+3. Call cpq_preview_price_change for [price_list] with the adjustment [change] (a percentage, an amount up or down, or an exact new price, written the way the tool describes its adjustment input). Narrow with product_offering or line_query if the user asked for part of the list.
 4. Show the user: how many lines change, a sample of old and new prices, and every knock-on table with its record count.
 5. For each knock-on table with records, ask whether it should change with the same rule, and which price field. Use query_records on that table if you need to see what the field holds. Do not decide this for the user.
 6. Preview again with the agreed dependents so the user sees the full list of records and values.
@@ -49,4 +49,4 @@ A price list change in ServiceNow CPQ touches more than the price list lines. Re
 
 Write in plain British English. Quote only numbers from the tool results.
 
-Change prices on [price_list]: [change].
+Change prices on [price_list] by applying [change].

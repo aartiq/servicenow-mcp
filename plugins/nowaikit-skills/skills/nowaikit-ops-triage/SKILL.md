@@ -117,7 +117,7 @@ and add_comment for customer-visible updates.
 
     INCIDENT TRIAGE REPORT
     ======================
-    Incident: [number]  |  Priority: [P1/P2/P3]  |  State: [state]
+    Incident: [number], Priority: [P1/P2/P3], State: [state]
 
     IMPACT ASSESSMENT
       Affected CI: [ci_name] ([ci_class])

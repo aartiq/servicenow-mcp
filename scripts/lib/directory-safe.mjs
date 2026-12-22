@@ -34,8 +34,9 @@ const REWORD = [
 
   // CPQ price changes: the tool's own schema documents the exact format.
   [/for example "\+5%", "-2" or "=99"/g, 'for example up 5 percent, down 2, or set to 99'],
-  [/\(\{change\} means percent for "%", amount for a signed number, set for "="\)/g, '({change}: a percentage, an amount up or down, or an exact new price, written the way the tool describes its adjustment input)'],
+  [/\(\{change\} means percent for "%", amount for a signed number, set for "="\)/g, '{change} (a percentage, an amount up or down, or an exact new price, written the way the tool describes its adjustment input)'],
   [/confirm=true/g, 'confirm set to true'],
+  [/Change prices on (\{price_list\}): (\{change\})/g, 'Change prices on $1 by applying $2'],
 
   // Java class paths read as web addresses.
   [/`Packages\.java\.lang\.\*` \(String/g, 'Java language classes (String'],
@@ -97,6 +98,10 @@ function plainText(text) {
   }
   return out.join('\n')
     .replace(/`/g, '')
+    // Two inputs on one line read as a shell pipe.
+    .replace(/ {2}\| {2}/g, ', ')
+    // "[a]: [b]" is Markdown for a link definition.
+    .replace(/(\[[a-z_]+\]): (?=\[)/g, '$1, ')
     // $scope.data, $rootScope.$broadcast, $brand-primary: the leading sign goes, the note below explains it.
     .replace(/\$(?=[A-Za-z])/g, '')
     // {price_list} stands for an input: written like the [name] placeholders the report templates use.
@@ -130,6 +135,7 @@ export const REFUSED = {
   'command-line option': /(?:^|[\s("'=])--[a-z]/i,
   variable: /\$[A-Za-z_{(]|\$\d|%[A-Z_]+%|\b[A-Z]{2,}_ENABLED\b/,
   'template expression': /\$\{|\{\{|\}\}|\{[a-z_]+\}/,
+  'link definition': /\[[a-z_]+\]: \[/,
   'code span': /`/,
   'character code': /&#?[0-9a-zA-Z]+;|\\u[0-9a-fA-F]{4}|\\x[0-9a-fA-F]{2}|%[0-9A-F]{2}\b|fromCharCode/,
   'web address': /https?:|\bwww\.|\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|ai|co|app)\b/i,

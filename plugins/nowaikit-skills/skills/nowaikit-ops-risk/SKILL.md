@@ -116,15 +116,15 @@ When action is prepare-cab, generate a complete CAB submission:
     CAB SUBMISSION DOCUMENT
     =======================
     Change: [CHG number]
-    Requestor: [name]  |  Group: [assignment group]
+    Requestor: [name], Group: [assignment group]
     Type: [standard/normal/emergency]
 
     SUMMARY
       [2-3 sentence business justification]
 
     RISK ASSESSMENT
-      Scope: [score/5]  |  History: [score/5]  |  Complexity: [score/5]
-      Reversibility: [score/5]  |  Window: [score/5]
+      Scope: [score/5], History: [score/5], Complexity: [score/5]
+      Reversibility: [score/5], Window: [score/5]
       Overall Risk: [level] ([score]/5)
       ML Prediction: [if available from ml_predict_change_risk]
 
