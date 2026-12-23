@@ -8,6 +8,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-12-23
+
+### Added
+- **Code reviews read the script you name.** `review-code` finds an artifact by its exact name and includes its
+  source, and `find_artifact` lists exact matches first.
+- **Command-line reports read as finished documents**, ready to hand to someone.
+- **CPQ and field service:** price changes in the price list's own currency, and triage that covers every group
+  and part with SLA due dates.
+- **`NOWAIKIT_ALLOWED_HOSTS`** names the domains the HTTP server answers to when it runs without an API key.
+
+### Changed
+- `nowaikit serve` without an API key answers pages on this machine and on its own address. For a page on another
+  site, set `CORS_ORIGIN`. For a public domain name, set `NOWAIKIT_ALLOWED_HOSTS` or `NOWAIKIT_API_KEY`.
+- `nowaikit web --host <address>` prints a link with an access token. Open that link once per browser.
+- `dry_run` is accepted by the tools that support it. Other write tools say so instead of running.
+
+Minor fixes and enhancements.
+
 ## [5.4.1] - 2026-12-22
 
 Minor fixes and enhancements.

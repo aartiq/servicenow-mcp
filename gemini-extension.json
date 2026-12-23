@@ -1,11 +1,11 @@
 {
   "name": "nowaikit",
-  "version": "5.4.1",
+  "version": "5.5.0",
   "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer, plus skills for triage, change risk, ACL audits and safe deployments. Run npx nowaikit setup once to connect an instance.",
   "mcpServers": {
     "nowaikit": {
       "command": "npx",
-      "args": ["-y", "nowaikit@5.4.1"],
+      "args": ["-y", "nowaikit@5.5.0"],
       "env": { "MCP_TOOL_DISCOVERY": "lean" }
     }
   },

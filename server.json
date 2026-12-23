@@ -3,7 +3,7 @@
   "name": "io.github.aartiq/nowaikit",
   "title": "NowAIKit: MCP server for ServiceNow",
   "description": "The #1 AI App for ServiceNow. 500+ tools and 40 AI skills for Claude, Copilot and any MCP client.",
-  "version": "5.4.1",
+  "version": "5.5.0",
   "websiteUrl": "https://nowaikit.com",
   "repository": {
     "url": "https://github.com/aartiq/servicenow-mcp",
@@ -19,7 +19,7 @@
     {
       "registryType": "npm",
       "identifier": "nowaikit",
-      "version": "5.4.1",
+      "version": "5.5.0",
       "transport": {
         "type": "stdio"
       },
