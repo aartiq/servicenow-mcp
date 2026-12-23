@@ -97,10 +97,19 @@ export async function executeDeploymentToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const tableMap: Record<string, string> = { business_rule: 'sys_script', script_include: 'sys_script_include', client_script: 'sys_script_client', ui_policy: 'sys_ui_policy', ui_action: 'sys_ui_action', widget: 'sp_widget', flow: 'sys_hub_flow', sys_properties: 'sys_properties' };
       const table = args.type ? (tableMap[args.type] || args.type) : 'sys_metadata';
-      let query = `nameLIKE${qv(args.name)}`;
-      if (args.scope) query += `^sys_scope.name=${qv(args.scope)}`;
-      const resp = await client.queryRecords({ table, query, limit: args.limit || 25, fields: 'sys_id,name,sys_class_name,sys_scope,active,sys_updated_on' });
-      return { count: resp.count, artifacts: resp.records };
+      // sys_metadata has no `name` column (an unknown column in a query is ignored, so it would match everything).
+      const field = table === 'sys_metadata' ? 'sys_name' : 'name';
+      const rest = `${table === 'sys_metadata' ? '^sys_class_name!=sys_metadata_delete' : ''}${args.scope ? `^sys_scope.name=${qv(args.scope)}^ORsys_scope.scope=${qv(args.scope)}` : ''}`;
+      const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 200);
+      const fields = `sys_id,${field},sys_class_name,sys_scope,active,sys_updated_on`;
+      // Exact names first, then names that contain the text.
+      const exact = await client.queryRecords({ table, query: `${field}=${qv(args.name)}${rest}^ORDERBYDESCsys_updated_on`, limit, fields });
+      const records: any[] = [...exact.records];
+      if (records.length < limit) {
+        const near = await client.queryRecords({ table, query: `${field}LIKE${qv(args.name)}^${field}!=${qv(args.name)}${rest}^ORDERBY${field}`, limit: limit - records.length, fields });
+        records.push(...near.records);
+      }
+      return { count: records.length, exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'sys_name' ? { ...r, name: r.sys_name } : r)) };
     }
 
     case 'validate_artifact': {

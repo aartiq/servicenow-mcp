@@ -97,6 +97,9 @@ const patternSteps = (keys?: string[]): PlanStep[] =>
   PATTERN_COUNTS.filter((p) => !keys || keys.includes(p.key)).map((p) => ({ key: `pattern_${p.key}`, stats: { table: p.table, query: p.query }, why: p.label }));
 
 /** Data plans per capability. */
+/** Record classes whose code is in a `script` field. */
+const SCRIPT_CLASSES = new Set(['sys_script', 'sys_script_include', 'sys_script_client', 'sys_ui_action', 'sys_script_fix', 'sysauto_script', 'sys_ws_operation', 'sp_widget', 'sys_ui_script']);
+
 export const DATA_PLANS: Record<string, PlanStep[]> = {
   // ── Scan ──────────────────────────────────────────────────────────────────
   'scan-health': [
@@ -170,6 +173,13 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
   ],
   'review-code': [
     { key: 'artifact', tool: 'find_artifact', args: (c) => (c.args.artifact ? { name: c.args.artifact, limit: 5 } : null), limit: 4000, why: 'needs --arg artifact=<name>' },
+    { key: 'artifact_source', query: (c) => {
+      const found = (pick(c.results, 'artifact.artifacts') as Array<Record<string, any>> | undefined) ?? [];
+      const wanted = String(c.args.artifact ?? '').toLowerCase();
+      const hit = found.map((r) => ({ id: String(val(r.sys_id) ?? ''), table: String(val(r.sys_class_name) ?? ''), name: String(val(r.name) ?? '').toLowerCase() }))
+        .find((r) => r.name === wanted && SCRIPT_CLASSES.has(r.table) && SYS_ID_RE.test(r.id));
+      return hit ? { table: hit.table, query: `sys_id=${hit.id}`, fields: 'sys_id,name,script,sys_updated_on,sys_updated_by', limit: 1 } : null;
+    }, limit: 24000, why: 'no script with exactly that name' },
     stepScriptsRecent('sys_script', 'recent_business_rules', 'sys_id,name,collection,when,order,script'),
     stepScriptsRecent('sys_script_include', 'recent_script_includes', 'sys_id,name,api_name,client_callable,script'),
     stepScriptsRecent('sys_script_client', 'recent_client_scripts', 'sys_id,name,table,type,script'),
