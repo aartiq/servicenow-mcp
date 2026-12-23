@@ -463,7 +463,8 @@ export async function gatherPlan(
           const id = val(rec.sys_id);
           return id && SYS_ID_RE.test(String(id)) ? { ...rec, record_url: url(recTable, String(id)) } : rec;
         });
-        results[s.key] = { table: q.table, count: records.length, list_url: listUrlFor(client, q.table, q.query ?? ''), records, ...(s.why ? { about: s.why } : {}) };
+        // For a step built from earlier results, `why` explains a skip. It must not reach the model when the step ran.
+        results[s.key] = { table: q.table, count: records.length, list_url: listUrlFor(client, q.table, q.query ?? ''), records, ...(s.why && typeof s.query !== 'function' ? { about: s.why } : {}) };
         coverage.push({ key: s.key, status: records.length ? 'gathered' : 'empty', detail: q.table });
       } else {
         const st = typeof s.stats === 'function' ? s.stats(ctx) : s.stats;
@@ -480,7 +481,7 @@ export async function gatherPlan(
           for (const [k, v] of Object.entries(r.stats?.sum || {})) o[`sum_${k}`] = Number(v) || 0;
           return o;
         }).sort((a, b) => Number(b.count) - Number(a.count)).slice(0, 40);
-        results[s.key] = { table: st.table, ...(st.query ? { query: st.query, list_url: listUrlFor(client, st.table, st.query) } : {}), ...(s.why ? { about: s.why } : {}), rows: out };
+        results[s.key] = { table: st.table, ...(st.query ? { query: st.query, list_url: listUrlFor(client, st.table, st.query) } : {}), ...(s.why && typeof s.stats !== 'function' ? { about: s.why } : {}), rows: out };
         coverage.push({ key: s.key, status: out.length && out.some((o) => Number(o.count) > 0) ? 'gathered' : 'empty', detail: st.table });
       }
     } catch (err) {

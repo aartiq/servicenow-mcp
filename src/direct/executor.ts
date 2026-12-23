@@ -468,6 +468,11 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
       dataContext,
       ``,
       `Based on this data, execute the capability and provide the full report/output as instructed.`,
+      ``,
+      `This is a one-off, read-only run: the data above is all there is, no tools can be called and nobody can reply.`,
+      `Write the finished document for the person who will read it. Leave out any mention of tools, sessions, prompts or how the data reached you, and do not offer follow-up work or other formats.`,
+      `If the capability would normally create or change something, deliver the design and code, and say once, in one short line near the top, that nothing was changed on the instance.`,
+      `If a list was cut short or a section is missing, say which one in the "Data coverage" note.`,
     ].join('\n'),
   });
 

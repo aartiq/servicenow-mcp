@@ -147,3 +147,11 @@ describe('only real record links survive', () => {
     expect(r.content).toContain('record link left out');
   });
 });
+
+describe('skip reasons', () => {
+  it('are not sent along with data that was gathered', async () => {
+    const { results } = await gatherPlan(stubClient(), 'ops-deploy', { args: { updateset: 'Release 1' }, table: '' }, { runTool: async () => ({ update_sets: [{ sys_id: ID }] }), isReadOnlyTool: readOnly });
+    expect(JSON.stringify(results.update_set_changes)).toContain('sys_update_xml');
+    expect(JSON.stringify(results.update_set_changes)).not.toContain('not found');
+  });
+});

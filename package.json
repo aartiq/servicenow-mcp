@@ -133,14 +133,14 @@
   },
   "license": "Elastic-2.0",
   "overrides": {
-    "minimatch": "^10.2.2",
+    "minimatch": "^11.0.8",
     "fast-uri": "^3.1.5",
     "ip-address": "^10.5.0",
     "body-parser": "^2.3.0",
     "qs": "^6.15.3",
     "image-size": "^2.0.2",
     "hono": "^4.13.2",
-    "@hono/node-server": "^1.19.15"
+    "@hono/node-server": "^2.1.13"
   },
   "dependencies": {
     "@inquirer/prompts": "^8.5.2",
