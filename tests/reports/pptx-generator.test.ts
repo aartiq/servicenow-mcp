@@ -4,6 +4,7 @@ import { parseMarkdown } from '../../src/reports/parser.js';
 import { existsSync, unlinkSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import JSZip from 'jszip';
 
 const SAMPLE_MARKDOWN = `# Security Audit Report
 
@@ -60,6 +61,15 @@ describe('generatePptx', () => {
     const buffer = readFileSync(outputPath);
     const header = buffer.subarray(0, 2).toString('ascii');
     expect(header).toBe('PK');
+  });
+
+  it('puts the finding, impact and recommendation text in the slide tables', async () => {
+    await generatePptx(parseMarkdown(SAMPLE_MARKDOWN, OPTIONS), outputPath);
+    const zip = await JSZip.loadAsync(readFileSync(outputPath));
+    const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+    const slides = await Promise.all(names.map((n) => zip.files[n].async('string')));
+    const tables = slides.flatMap((x) => x.match(/<a:tbl>[\s\S]*?<\/a:tbl>/g) ?? []).join('');
+    for (const text of ['Missing ACLs', 'Unauthorized data access possible', 'Create record-level ACLs']) expect(tables).toContain(text);
   });
 
   it('generates reasonable file size', async () => {

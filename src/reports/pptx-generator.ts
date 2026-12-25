@@ -230,9 +230,9 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
       tableRows.push([
         { text: severityLabel(finding.severity), options: { fontSize: 9, bold: true, color: severityColor(finding.severity).replace('#', '') } },
-        findingParts,
-        linkifyTextPptx(finding.impact || '—', data.instanceUrl, { fontSize: 9, color: BRAND.textLight.replace('#', '') }),
-        linkifyTextPptx(finding.recommendation || '—', data.instanceUrl, { fontSize: 9, color: BRAND.text.replace('#', '') }),
+        { text: findingParts },
+        { text: linkifyTextPptx(finding.impact || '—', data.instanceUrl, { fontSize: 9, color: BRAND.textLight.replace('#', '') }) },
+        { text: linkifyTextPptx(finding.recommendation || '—', data.instanceUrl, { fontSize: 9, color: BRAND.text.replace('#', '') }) },
       ]);
     }
 
