@@ -13,6 +13,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { invokeNowAssistSkill } from './now-assist-skills.js';
@@ -83,7 +84,7 @@ export function getSnParityToolDefinitions() {
         type: 'object',
         properties: {
           case: { type: 'string', description: 'HR case number or sys_id' },
-          state: { type: 'string', description: 'Target state value (if known); otherwise increments the current state' },
+          state: { type: 'string', description: 'Target state, by label or stored number. When omitted, the usual next state is used' },
           work_notes: { type: 'string', description: 'Optional work note to add on advance' },
         },
         required: ['case'],
@@ -188,7 +189,7 @@ export async function executeSnParityToolCall(
       const caseId = await resolveCase(client, 'sn_hr_core_case', args.case);
       const payload: Record<string, any> = {};
       if (args.state !== undefined) {
-        payload.state = args.state;
+        payload.state = await storedChoice(client, ['sn_hr_core_case', 'task'], 'state', args.state);
       } else {
         const cur = await client.getRecord('sn_hr_core_case', caseId);
         // HR case states are not sequential numbers: Draft(1) > Ready(10) > Work in Progress(18) > Closed Complete(3);

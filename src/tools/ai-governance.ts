@@ -134,7 +134,7 @@ export function getAiGovernanceToolDefinitions() {
         properties: {
           asset_class: { type: 'string', enum: Object.keys(ASSET_CLASSES), description: 'Asset class (default all)' },
           name: { type: 'string', description: 'Display name contains' },
-          install_status: { type: 'string', description: 'Asset install_status value, e.g. 1 (Installed/Deployed)' },
+          install_status: { type: 'string', description: 'Asset install_status value as stored. AI assets use their own values, 31 to 35' },
           governance_status: { type: 'string', description: 'Governance status value: 1 In review, 2 Approved, 4 Deployed, 5 AI steward review, 8 Approved for deployment, 9 Canceled, 10 Offboarded' },
           risk_score: { type: 'string', description: 'Risk value, e.g. 1 High, 2 Medium, 6 Critical' },
           lifecycle_phase: { type: 'string', description: 'Lifecycle phase name, e.g. New, Assess, Build, Deploy, Offboard' },

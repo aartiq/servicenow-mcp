@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 import { softIn } from '../utils/counts.js';
@@ -162,7 +163,7 @@ export function getIntegrationToolDefinitions() {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Search by name' },
-          type: { type: 'string', description: 'Filter by type: file, jdbc, ldap, rest' },
+          type: { type: 'string', description: 'Filter by type: File, JDBC, LDAP, REST or OIDC' },
           limit: { type: 'number', description: 'Max records to return (default 25)' },
         },
         required: [],
@@ -231,7 +232,7 @@ export function getIntegrationToolDefinitions() {
           event_name: { type: 'string', description: 'Filter by event name' },
           state: {
             type: 'string',
-            description: 'Filter by state: ready, processing, processed, error, transferred',
+            description: 'Filter by state: ready, processed, error or transferred',
           },
           limit: { type: 'number', description: 'Max records to return (default 50)' },
         },
@@ -425,7 +426,7 @@ export async function executeIntegrationToolCall(
     }
     case 'list_data_sources': {
       const parts: string[] = [];
-      if (args.type) parts.push(`type=${qv(args.type)}`);
+      if (args.type) parts.push(`type=${qv(await storedChoice(client, ['sys_data_source'], 'type', args.type))}`);
       if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
       return await client.queryRecords({
         table: 'sys_data_source',

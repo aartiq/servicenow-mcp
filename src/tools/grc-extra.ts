@@ -9,6 +9,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -20,7 +21,7 @@ export function getGrcExtraToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Issue state filter' },
+          state: { type: 'string', description: 'Issue state, by label or stored number' },
           owner: { type: 'string', description: 'Owner/assigned user sys_id' },
           query: { type: 'string', description: 'Search issues by short description' },
           limit: { type: 'number', description: 'Max records (default 50)' },
@@ -82,7 +83,7 @@ export async function executeGrcExtraToolCall(
   switch (name) {
     case 'list_grc_issues': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.state) parts.push(`state=${qv(await storedChoice(client, ['sn_grc_issue', 'planned_task', 'task'], 'state', args.state))}`);
       if (args.owner) parts.push(`assigned_to=${qv(args.owner)}`);
       if (args.query) parts.push(`short_descriptionCONTAINS${qv(args.query)}`);
       return await client.queryRecords({ table: 'sn_grc_issue', query: parts.join('^'), limit: args.limit ?? 50 });

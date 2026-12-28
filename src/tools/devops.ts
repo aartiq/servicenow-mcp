@@ -48,7 +48,7 @@ export function getDevopsToolDefinitions() {
         properties: {
           pipeline_sys_id: { type: 'string', description: 'Filter by pipeline' },
           environment: { type: 'string', description: 'Filter by environment (e.g. "prod", "staging")' },
-          state: { type: 'string', description: 'Filter by state: "success", "failed", "in_progress"' },
+          state: { type: 'string', description: 'Filter by result: successful, failed, cancelled, skipped or in_progress (pending, building or validating)' },
           limit: { type: 'number', description: 'Max records (default 25)' },
         },
         required: [],
@@ -157,7 +157,10 @@ export async function executeDevopsToolCall(
       const parts: string[] = [DEPLOY_EXECUTIONS];
       if (args.pipeline_sys_id) parts.push(`orchestration_task.step.pipeline=${qv(args.pipeline_sys_id)}`);
       if (args.environment) parts.push(`environment.name=${qv(args.environment)}^ORenvironment=${qv(args.environment)}`);
-      if (args.state) parts.push(`result=${qv(args.state)}`);
+      if (args.state) {
+        const state = String(args.state).toLowerCase();
+        parts.push(state === 'in_progress' ? 'resultINpending,building,validating' : `result=${qv(state === 'success' ? 'successful' : state)}`);
+      }
       const resp = await withDevOpsPlugin(() => client.queryRecords({
         table: 'sn_devops_task_execution',
         query: parts.join('^'),

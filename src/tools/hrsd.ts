@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -54,7 +55,7 @@ export function getHrsdToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Filter by state: open, work_in_progress, closed_complete, closed_incomplete' },
+          state: { type: 'string', description: 'open or closed, or one state by label or stored number, e.g. Work in Progress' },
           subject_person: { type: 'string', description: 'User sys_id or username to filter by' },
           hr_service: { type: 'string', description: 'HR service name or sys_id' },
           limit: { type: 'number', description: 'Max records to return (default 25)' },
@@ -130,7 +131,7 @@ export function getHrsdToolDefinitions() {
         type: 'object',
         properties: {
           hr_case_sysid: { type: 'string', description: 'sys_id of the parent HR case' },
-          state: { type: 'string', description: 'Filter by task state (open, closed)' },
+          state: { type: 'string', description: 'open or closed, or one state by label or stored number' },
         },
         required: ['hr_case_sysid'],
       },
@@ -222,6 +223,12 @@ export function getHrsdToolDefinitions() {
   ];
 }
 
+/** The state filter for HR records. "open" and "closed" cover several states, so they use the active flag. */
+async function hrState(client: ServiceNowClient, table: string, state: unknown): Promise<string> {
+  const word = String(state).trim().toLowerCase();
+  return word === 'open' || word === 'closed' ? `active=${word === 'open'}` : `state=${qv(await storedChoice(client, [table, 'task'], 'state', state))}`;
+}
+
 async function withPlugin<T>(plugin: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
@@ -302,9 +309,9 @@ export async function executeHrsdToolCall(
     }
     case 'list_hr_cases': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
-      if (args.subject_person) parts.push(`subject_person.user_name=${qv(args.subject_person)}`);
-      if (args.hr_service) parts.push(`hr_service.name=${qv(args.hr_service)}`);
+      if (args.state) parts.push(await hrState(client, 'sn_hr_core_case', args.state));
+      if (args.subject_person) parts.push(`subject_person.user_name=${qv(args.subject_person)}^ORsubject_person=${qv(args.subject_person)}`);
+      if (args.hr_service) parts.push(`hr_service.name=${qv(args.hr_service)}^ORhr_service=${qv(args.hr_service)}`);
       if (args.query) parts.push(args.query);
       const resp = await client.queryRecords({ table: 'sn_hr_core_case', query: parts.join('^') || '', limit: args.limit ?? 25 });
       return resp;
@@ -353,7 +360,7 @@ export async function executeHrsdToolCall(
     }
     case 'list_hr_tasks': {
       if (!args.hr_case_sysid) throw new ServiceNowError('hr_case_sysid is required', 'INVALID_REQUEST');
-      const q = `parent=${qv(args.hr_case_sysid)}${args.state ? `^state=${qv(args.state)}` : ''}`;
+      const q = `parent=${qv(args.hr_case_sysid)}${args.state ? `^${await hrState(client, 'sn_hr_core_task', args.state)}` : ''}`;
       return await client.queryRecords({ table: 'sn_hr_core_task', query: q, limit: 50 });
     }
     case 'create_hr_task': {

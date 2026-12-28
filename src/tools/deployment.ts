@@ -118,7 +118,7 @@ export async function executeDeploymentToolCall(
       const tableMap: Record<string, string> = { business_rule: 'sys_script', script_include: 'sys_script_include', client_script: 'sys_script_client', ui_policy: 'sys_ui_policy', ui_action: 'sys_ui_action', widget: 'sp_widget', flow: 'sys_hub_flow', sys_properties: 'sys_properties' };
       const table = args.type ? (tableMap[args.type] || args.type) : 'sys_metadata';
       // sys_metadata has no `name` column (an unknown column in a query is ignored, so it would match everything).
-      const field = table === 'sys_metadata' ? 'sys_name' : 'name';
+      const field = table === 'sys_metadata' ? 'sys_name' : table === 'sys_ui_policy' ? 'short_description' : 'name';
       const rest = `${table === 'sys_metadata' ? '^sys_class_name!=sys_metadata_delete' : ''}${args.scope ? `^sys_scope.name=${qv(args.scope)}^ORsys_scope.scope=${qv(args.scope)}` : ''}`;
       const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 200);
       const fields = `sys_id,${field},sys_class_name,sys_scope,${['sys_metadata', 'sp_widget', 'sys_properties'].includes(table) ? '' : 'active,'}sys_updated_on`;
@@ -132,7 +132,7 @@ export async function executeDeploymentToolCall(
         records.push(...near.records);
         moreMatches = near.has_more;
       }
-      return { count: records.length, ...more({ has_more: moreMatches }), exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'sys_name' ? { ...r, name: r.sys_name } : r)) };
+      return { count: records.length, ...more({ has_more: moreMatches }), exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'name' ? r : { ...r, name: r[field] })) };
     }
 
     case 'validate_artifact': {

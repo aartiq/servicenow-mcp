@@ -5,6 +5,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { more } from '../utils/counts.js';
@@ -171,7 +172,7 @@ export function getAgileToolDefinitions() {
         properties: {
           short_description: { type: 'string', description: 'Project name / short description' },
           description: { type: 'string', description: 'Project description' },
-          state: { type: 'string', description: 'Project state (e.g. pending, open, work in progress)' },
+          state: { type: 'string', description: 'Project state, by label or stored number, e.g. Pending, Open or Work in Progress' },
           priority: { type: 'string', description: 'Priority (1-5)' },
           fields: { type: 'object', description: 'Additional pm_project fields (start_date, end_date, project_manager, etc.)' },
         },
@@ -296,8 +297,7 @@ export async function executeAgileToolCall(
       requireWrite();
       const data: Record<string, unknown> = { short_description: args.short_description, ...(args.fields || {}) };
       if (args.description) data.description = args.description;
-      if (args.state) data.state = args.state;
-      if (args.priority) data.priority = args.priority;
+      for (const c of ['state', 'priority']) if (args[c]) data[c] = await storedChoice(client, ['pm_project', 'planned_task', 'task'], c, args[c]);
       const result = await client.createRecord('pm_project', data);
       return { action: 'created', ...result };
     }

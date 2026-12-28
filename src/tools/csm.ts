@@ -4,17 +4,9 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
-
-/** A case stores its resolution code as a number. Accepts the label too, and refuses one ServiceNow does not have. */
-async function resolutionCode(client: ServiceNowClient, code: string): Promise<string> {
-  if (/^\d+$/.test(code)) return code;
-  const choices = await client.queryRecords({ table: 'sys_choice', query: 'name=sn_customerservice_case^element=resolution_code^inactive=false^language=en', fields: 'label,value', limit: 100 });
-  const found = choices.records.find((c: any) => String(c.label).trim().toLowerCase() === code.trim().toLowerCase());
-  if (found) return String(found.value);
-  throw new ServiceNowError(`"${code}" is not a resolution code of a case. Use one of: ${choices.records.map((c: any) => `${c.label} (${c.value})`).join(', ') || 'none could be read'}. Nothing was changed.`, 'INVALID_REQUEST');
-}
 
 export function getCsmToolDefinitions() {
   return [
@@ -206,7 +198,7 @@ export async function executeCsmToolCall(
     case 'close_csm_case': {
       requireWrite();
       if (!args.sys_id || !args.resolution_notes) throw new ServiceNowError('sys_id and resolution_notes are required', 'INVALID_REQUEST');
-      const code = args.resolution_code ? await resolutionCode(client, String(args.resolution_code)) : undefined;
+      const code = args.resolution_code ? await storedChoice(client, ['sn_customerservice_case'], 'resolution_code', args.resolution_code) : undefined;
       const result = await client.updateRecord('sn_customerservice_case', args.sys_id, {
         state: '3', // Closed (sn_customerservice_case.state is an integer choice)
         close_notes: args.resolution_notes,

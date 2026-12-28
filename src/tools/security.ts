@@ -5,6 +5,7 @@
 import { explainUnknownFields } from './core.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { notSupported } from '../utils/not-supported.js';
 import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
@@ -139,7 +140,7 @@ export function getSecurityToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Filter by risk state (draft, assess, review, accepted, closed)' },
+          state: { type: 'string', description: 'Risk state: draft, assess, respond, review, monitor or retired' },
           category: { type: 'string', description: 'Filter by risk category' },
           limit: { type: 'number', description: 'Max records to return (default 25)' },
         },
@@ -577,7 +578,7 @@ export async function executeSecurityToolCall(
     }
     case 'list_grc_risks': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.state) parts.push(`state=${qv(await storedChoice(client, ['sn_risk_risk', 'sn_grc_item'], 'state', args.state))}`);
       if (args.category) parts.push(`category=${qv(args.category)}`);
       return await client.queryRecords({ table: 'sn_risk_risk', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
