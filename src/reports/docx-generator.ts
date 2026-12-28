@@ -9,6 +9,7 @@ import JSZip from 'jszip';
 import type { ReportData, ReportFinding, ReportResult, Severity } from './types.js';
 import { BRAND, pngSize, reportLinkColor, reportPalette, severityColor, severityLabel, textRuns } from './brand.js';
 import { LOGO_ON_LIGHT } from './logo.js';
+import { OFFICE_FONTS, RTL, cjkLanguage, isRtl } from './fonts.js';
 import { NOT_STATED, columnShares, findingCount, markdownBlocks, reportSections, type ProseBlock } from './blocks.js';
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
@@ -35,6 +36,8 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
   const heading = hex(reportPalette(data.brand).heading);
   const linkColor = hex(reportLinkColor(data.brand));
   const logo = data.brand?.logoBase64 ?? (ownBrand ? LOGO_ON_LIGHT : undefined);
+  const language = cjkLanguage(`${data.title}\n${data.rawMarkdown}`);
+  const eastAsian = language ? OFFICE_FONTS[language] : undefined;
   const logoSize = logo ? pngSize(logo) : undefined;
 
   // ─── Building blocks ───────────────────────────────────────────────────
@@ -46,11 +49,12 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
   const run = (text: string, s: RunStyle = {}, link = false): string => {
     const props = [
       link ? '<w:rStyle w:val="Hyperlink"/>' : '',
-      s.bold ? '<w:b/>' : '',
+      s.bold ? `<w:b/>${RTL.test(text) ? '<w:bCs/>' : ''}` : '',
       s.italic ? '<w:i/>' : '',
       s.color && !link ? `<w:color w:val="${hex(s.color)}"/>` : '',
       s.size ? `<w:sz w:val="${s.size * 2}"/><w:szCs w:val="${s.size * 2}"/>` : '',
       s.shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${hex(s.shade)}"/>` : '',
+      RTL.test(text) ? '<w:rtl/>' : '',
     ].join('');
     return `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
   };
@@ -60,7 +64,13 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
     const style = r.bold ? { ...s, bold: true } : s;
     return r.link ? linked(r.text, r.link, style) : run(r.text, style);
   }).join('');
-  const para = (runs: string, props = ''): string => `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
+  const para = (runs: string, more = ''): string => {
+    // A paragraph that starts in Arabic or Hebrew runs right to left. The setting has a fixed place in the list.
+    const rtl = isRtl([...runs.matchAll(/<w:t [^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(''));
+    const at = rtl ? more.search(/<w:(?:spacing|ind|jc|outlineLvl)\b/) : -1;
+    const props = !rtl ? more : at < 0 ? `${more}<w:bidi/>` : `${more.slice(0, at)}<w:bidi/>${more.slice(at)}`;
+    return `<w:p>${props ? `<w:pPr>${props}</w:pPr>` : ''}${runs}</w:p>`;
+  };
   const styled = (style: string, runs: string, more = ''): string => para(runs, `<w:pStyle w:val="${style}"/>${more}`);
 
   let orderedLists = 0;
@@ -178,7 +188,7 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
   const style = (id: string, name: string, pPr: string, rPr: string, next = 'Normal'): string =>
     `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="${next}"/><w:qFormat/><w:pPr>${pPr}</w:pPr><w:rPr>${rPr}</w:rPr></w:style>`;
   const size = (pt: number): string => `<w:sz w:val="${pt * 2}"/><w:szCs w:val="${pt * 2}"/>`;
-  const styles = `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:color w:val="${hex(BRAND.text)}"/>${size(10.5)}<w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`
+  const styles = `<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="${eastAsian?.face ?? 'Arial'}" w:cs="Arial"/><w:color w:val="${hex(BRAND.text)}"/>${size(10.5)}<w:lang w:val="en-US"${eastAsian ? ` w:eastAsia="${eastAsian.lang}"` : ''}/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>`
     + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
     + style('Title', 'Title', `<w:pBdr><w:top w:val="single" w:sz="24" w:space="18" w:color="${accent}"/></w:pBdr><w:spacing w:before="0" w:after="160" w:line="240" w:lineRule="auto"/>`, `<w:b/><w:color w:val="${heading}"/>${size(28)}`)
     + style('Subtitle', 'Subtitle', '<w:spacing w:after="160"/>', `<w:color w:val="${linkColor}"/>${size(15)}`)

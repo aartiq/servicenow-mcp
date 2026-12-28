@@ -48,7 +48,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "tsc && node scripts/extract-tools.mjs",
+    "build": "tsc && node scripts/copy-report-files.mjs && node scripts/extract-tools.mjs",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
     "setup": "node dist/cli/index.js setup",
@@ -151,10 +151,9 @@
     "chalk": "^5.6.2",
     "commander": "^14.0.3",
     "dotenv": "^17.4.2",
-    "ora": "^9.4.1",
     "jszip": "^3.10.1",
+    "ora": "^9.4.1",
     "pdfmake": "^0.3.11",
-    "pptxgenjs": "^4.0.1",
     "undici": "^7.30.5",
     "zod": "^4.6.7"
   },
@@ -165,6 +164,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^9.39.3",
     "globals": "^17.3.0",
+    "pptxgenjs": "^4.0.1",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3",
     "vitest": "^4.0.18"

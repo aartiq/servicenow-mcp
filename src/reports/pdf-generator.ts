@@ -6,7 +6,8 @@ import type { ReportData, ReportResult, Severity } from './types.js';
 import { BRAND, FONT_SIZES, severityColor, severityLabel, buildRecordLink, linkifyTextPdf as linkifyPdf, reportPalette, reportLinkColor } from './brand.js';
 import { LOGO_ON_LIGHT } from './logo.js';
 import { NOT_STATED, columnShares, findingCount, markdownBlocks, reportSections, type ProseBlock } from './blocks.js';
-import { severityPieChart, categoryBarChart } from './charts.js';
+import { cjkLanguage, renderPdf } from './fonts.js';
+import { severityPieChart, categoryBars } from './charts.js';
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -14,20 +15,8 @@ const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
 export async function generatePdf(data: ReportData, outputPath: string): Promise<ReportResult> {
   const { writeFileSync } = await import('fs');
 
-  // pdfmake v0.3: CJS module, use .default from ESM dynamic import
-  // pdfmake's browser build probes localStorage. On Node 25+ the global's getter prints a
-  // "--localstorage-file" warning when read, so shadow it with a plain undefined first.
-  try {
-    const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-    if (desc && typeof desc.get === 'function') {
-      Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true, writable: true });
-    }
-  } catch { /* leave it as is */ }
-  const pdfmake = (await import('pdfmake/build/pdfmake.js')).default;
-  const vfsFonts = (await import('pdfmake/build/vfs_fonts.js')).default;
-
-  // Register virtual file system for embedded Roboto fonts
-  pdfmake.addVirtualFileSystem(vfsFonts);
+  // Japanese and Chinese share characters, so the language is read from the whole report.
+  const language = cjkLanguage(`${data.title}\n${data.rawMarkdown}`);
 
   // White-label branding (falls back to NowAIKit).
   const accent = data.brand?.accent || BRAND.teal;
@@ -149,7 +138,6 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
   // ─── Charts ────────────────────────────────────────────────────────────
   if (data.metrics.totalFindings > 0) {
     const pieSvg = severityPieChart(data.metrics.severityCounts, 180);
-    const barSvg = categoryBarChart(data.metrics.categoryBreakdown, 280, 22, accent);
 
     // One block: it follows the summary when it fits and moves to the next page as a whole when it does not.
     content.push({ unbreakable: true, stack: [{ text: 'Findings Distribution', style: 'sectionHeader', margin: [0, 15, 0, 15] }, {
@@ -164,7 +152,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
         {
           stack: [
             { text: 'By Category', style: 'chartTitle', margin: [0, 0, 0, 8] },
-            { svg: barSvg, width: 280 },
+            categoryBars(data.metrics.categoryBreakdown, accent),
           ],
           width: '55%',
         },
@@ -326,10 +314,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       node.headlineLevel === 1 && (node.startPosition?.verticalRatio ?? 0) > 0.8,
   };
 
-  // Generate PDF buffer using pdfmake v0.3 promise-based API
-  const doc = pdfmake.createPdf(docDefinition);
-  const buffer = await doc.getBuffer();
-  const nodeBuffer = Buffer.from(buffer);
+  const nodeBuffer = await renderPdf(docDefinition, language);
   writeFileSync(outputPath, nodeBuffer);
   return { filePath: outputPath, sizeBytes: nodeBuffer.length };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { severityPieChart, categoryBarChart } from '../../src/reports/charts.js';
+import { severityPieChart, categoryBars } from '../../src/reports/charts.js';
 
 describe('severityPieChart', () => {
   it('generates valid SVG string', () => {
@@ -38,41 +38,22 @@ describe('severityPieChart', () => {
   });
 });
 
-describe('categoryBarChart', () => {
-  it('generates valid SVG string', () => {
-    const breakdown = { 'Plugin Status': 3, 'Scheduled Jobs': 5, 'System Properties': 1 };
-    const svg = categoryBarChart(breakdown);
-    expect(svg).toContain('<svg');
-    expect(svg).toContain('</svg>');
+describe('categoryBars', () => {
+  const rows = (breakdown: Record<string, number>) => categoryBars(breakdown).table.body.map(([label, bar]: any[]) => ({ label: label.text, width: bar.columns[0].canvas[0].w, count: bar.columns[1].text }));
+
+  it('draws one bar per category in the brand colour, longest first', () => {
+    expect(rows({ A: 1, B: 10, C: 5 })).toEqual([{ label: 'B', width: 120, count: '10' }, { label: 'C', width: 60, count: '5' }, { label: 'A', width: 12, count: '1' }]);
+    expect(JSON.stringify(categoryBars({ A: 1 }))).toContain('#00D4AA');
   });
 
-  it('includes bars as rects', () => {
-    const breakdown = { 'Plugin Status': 3, 'System Properties': 1 };
-    const svg = categoryBarChart(breakdown);
-    expect(svg).toContain('<rect');
-    expect(svg).toContain('#00D4AA'); // teal brand color
+  it('handles an empty breakdown', () => {
+    expect(categoryBars({}).text).toBe('No categories');
   });
 
-  it('handles empty breakdown', () => {
-    const svg = categoryBarChart({});
-    expect(svg).toContain('No categories');
-  });
-
-  it('truncates long category names', () => {
-    const breakdown = { 'Very Long Category Name That Exceeds Limit': 5 };
-    const svg = categoryBarChart(breakdown);
-    expect(svg).toContain('...');
-  });
-
-  it('sorts categories by count descending', () => {
-    const breakdown = { 'A': 1, 'B': 10, 'C': 5 };
-    const svg = categoryBarChart(breakdown);
-    // B should appear first (top) in the SVG
-    const bPos = svg.indexOf('>B<');
-    const cPos = svg.indexOf('>C<');
-    const aPos = svg.indexOf('>A<');
-    expect(bPos).toBeLessThan(cPos);
-    expect(cPos).toBeLessThan(aPos);
+  it('cuts long names, and Japanese ones sooner because the characters are wider', () => {
+    expect(rows({ 'Very Long Category Name That Exceeds Limit': 5 })[0].label).toBe('Very Long Catego...');
+    expect(rows({ 'ビジネスルールがループ内で検索を実行': 5 })[0].label).toBe('ビジネスルールがル...');
+    expect(rows({ 'ビジネスルール': 5 })[0].label).toBe('ビジネスルール');
   });
 });
 

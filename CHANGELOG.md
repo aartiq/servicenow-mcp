@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - **Word reports.** `--format docx`, the `generate_report` tool, scheduled reports and the desktop app now write a Word
   document you can edit, with the same cover, scores, findings and links as the PDF, and your own branding.
+- **Reports in every language.** Japanese, Chinese, Korean, Thai, Hindi, Arabic and Hebrew work in PDF, Word and
+  PowerPoint reports, with nothing to install.
 
 Minor fixes and enhancements.
 

@@ -2,9 +2,11 @@
  * PPTX slide deck generator using pptxgenjs.
  * Produces branded presentation with native charts and tables.
  */
+import { existsSync } from 'node:fs';
 import type { ReportData, ReportFinding, ReportResult, ReportTable, Severity } from './types.js';
 import { BRAND, severityColor, severityLabel, buildRecordLink, linkifyTextPptx as linkifyPptx, plainMarks, reportPalette, reportLinkColor, pngSize } from './brand.js';
 import { LOGO_ON_DARK, LOGO_ON_LIGHT } from './logo.js';
+import { OFFICE_FONTS, cjkLanguage, isRtl, type CjkLanguage } from './fonts.js';
 import { NOT_STATED, columnShares, findingCount, markdownBlocks, reportSections, type ProseBlock } from './blocks.js';
 
 const FONT = 'Arial';
@@ -43,15 +45,24 @@ const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
 /**
  * Finish the file pptxgenjs made. It repeats the paragraph settings before every run, which the format only allows
  * once at the start of a paragraph, names itself as the author of each chart's data sheet, and does not compress.
+ * East Asian text gets a font that Office has for that language, and Arabic and Hebrew paragraphs run right to left.
  */
-async function tidyPackage(file: Buffer, company: string): Promise<Buffer> {
+async function tidyPackage(file: Buffer, company: string, language?: CjkLanguage): Promise<Buffer> {
   const JSZip = (await import('jszip')).default;
   const zip = await JSZip.loadAsync(file);
   const author = company.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   for (const name of Object.keys(zip.files)) {
     if (/^ppt\/slides\/slide\d+\.xml$/.test(name)) {
       const xml = await zip.file(name)!.async('string');
-      zip.file(name, xml.replace(/<\/a:r><a:pPr(?:\s[^<>]*)?(?:\/>|>.*?<\/a:pPr>)/gs, '</a:r>'));
+      let text = xml.replace(/<\/a:r><a:pPr(?:\s[^<>]*)?(?:\/>|>.*?<\/a:pPr>)/gs, '</a:r>');
+      if (language) text = text.replace(/<a:ea typeface="[^"]*"/g, `<a:ea typeface="${OFFICE_FONTS[language].face}"`);
+      text = text.replace(/<a:p>.*?<\/a:p>/gs, (p) => {
+        if (!isRtl([...p.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(''))) return p;
+        return /<a:pPr[\s/>]/.test(p)
+          ? p.replace(/<a:pPr((?:\s[^<>/]*)?)/, (_, attrs: string) => `<a:pPr${attrs.replace(/ (?:algn="l"|rtl="\d")/g, '')}${/algn="(?!l")/.test(attrs) ? '' : ' algn="r"'} rtl="1"`)
+          : p.replace('<a:p>', '<a:p><a:pPr algn="r" rtl="1"/>');
+      });
+      zip.file(name, text);
     } else if (/^ppt\/embeddings\/.+\.xlsx$/.test(name)) {
       const sheet = await JSZip.loadAsync(await zip.file(name)!.async('nodebuffer'));
       const core = await sheet.file('docProps/core.xml')?.async('string');
@@ -64,7 +75,9 @@ async function tidyPackage(file: Buffer, company: string): Promise<Buffer> {
 
 /** Generate a branded PPTX from ReportData. Returns file path and size. */
 export async function generatePptx(data: ReportData, outputPath: string): Promise<ReportResult> {
-  const PptxGenJS = (await import('pptxgenjs')).default;
+  // The build ships the library as one file, see scripts/copy-report-files.mjs. Run from source, it is a dev dependency.
+  const shipped = new URL('../vendor/pptxgen.js', import.meta.url);
+  const PptxGenJS = ((existsSync(shipped) ? await import(shipped.href) : await import('pptxgenjs')) as typeof import('pptxgenjs')).default;
   const { writeFileSync } = await import('fs');
 
   // White-label branding (falls back to NowAIKit).
@@ -433,7 +446,7 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
   });
 
   // ─── Write file ────────────────────────────────────────────────────────
-  const file = await tidyPackage(await pptx.write({ outputType: 'nodebuffer' }) as Buffer, company);
+  const file = await tidyPackage(await pptx.write({ outputType: 'nodebuffer' }) as Buffer, company, cjkLanguage(`${data.title}\n${data.rawMarkdown}`));
   writeFileSync(outputPath, file);
   return { filePath: outputPath, sizeBytes: file.length };
 }

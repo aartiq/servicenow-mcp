@@ -90,40 +90,35 @@ export function severityPieChart(
   </svg>`;
 }
 
-/** Generate an SVG horizontal bar chart for category breakdown. */
-export function categoryBarChart(
-  breakdown: Record<string, number>,
-  width = 300,
-  barHeight = 22,
-  color: string = BRAND.teal
-): string {
-  const entries = Object.entries(breakdown)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10); // Top 10 categories
+/** Cuts a label to the room it has. East Asian characters are twice as wide as Latin ones. */
+function shortLabel(label: string): string {
+  const chars = [...label];
+  const width = (c: string): number => /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]/.test(c) ? 1.7 : 1;
+  if (chars.reduce((sum, c) => sum + width(c), 0) <= 18) return label;
+  let used = 0;
+  const kept = chars.filter((c) => (used += width(c)) <= 16);
+  return `${kept.join('').trimEnd()}...`;
+}
 
-  if (entries.length === 0) {
-    return `<svg width="${width}" height="40" xmlns="http://www.w3.org/2000/svg">
-      <text x="${width / 2}" y="20" text-anchor="middle" font-size="12" fill="${BRAND.textLight}">No categories</text>
-    </svg>`;
-  }
-
-  const maxValue = Math.max(...entries.map(e => e[1]));
-  const labelWidth = 120;
-  const chartWidth = width - labelWidth - 40;
-  const padding = 4;
-  const totalHeight = entries.length * (barHeight + padding) + 10;
-
-  const bars = entries.map(([category, count], i) => {
-    const y = i * (barHeight + padding) + 5;
-    const barW = Math.max((count / maxValue) * chartWidth, 2);
-    const truncatedLabel = category.length > 18 ? category.slice(0, 16) + '...' : category;
-
-    return `<text x="${labelWidth - 5}" y="${y + barHeight / 2 + 4}" text-anchor="end" font-size="10" fill="${BRAND.text}">${escXml(truncatedLabel)}</text>
-      <rect x="${labelWidth}" y="${y}" width="${barW}" height="${barHeight}" rx="3" fill="${color}" opacity="0.85"/>
-      <text x="${labelWidth + barW + 5}" y="${y + barHeight / 2 + 4}" font-size="10" fill="${BRAND.textLight}">${count}</text>`;
-  });
-
-  return `<svg width="${width}" height="${totalHeight}" xmlns="http://www.w3.org/2000/svg">
-    ${bars.join('\n    ')}
-  </svg>`;
+/** A horizontal bar chart of the categories as pdfmake content. The labels are normal text, so every language works. */
+export function categoryBars(breakdown: Record<string, number>, color: string = BRAND.teal): any {
+  const entries = Object.entries(breakdown).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  if (!entries.length) return { text: 'No categories', fontSize: 12, color: BRAND.textLight };
+  const most = Math.max(...entries.map(([, n]) => n));
+  return {
+    table: {
+      widths: [115, '*'],
+      body: entries.map(([category, count]) => [
+        { text: shortLabel(category), fontSize: 10, color: BRAND.text, alignment: 'right', margin: [0, 5, 0, 0] },
+        {
+          columns: [
+            { canvas: [{ type: 'rect', x: 0, y: 0, w: Math.max((count / most) * 120, 2), h: 22, r: 3, color, fillOpacity: 0.85 }], width: 'auto' },
+            { text: String(count), fontSize: 10, color: BRAND.textLight, margin: [0, 5, 0, 0], width: 'auto' },
+          ],
+          columnGap: 5,
+        },
+      ]),
+    },
+    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: (i: number) => (i === 0 ? 5 : 0), paddingTop: () => 2, paddingBottom: () => 2 },
+  };
 }
