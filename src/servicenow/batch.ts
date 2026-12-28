@@ -5,6 +5,7 @@
  * correctly" unless each sub-request body is Base64-encoded and headers are an array of
  * { name, value }. Response bodies come back Base64-encoded too (body_encoding: "base64").
  */
+import { withoutSecrets } from '../utils/secrets.js';
 
 /** Maximum operations ServiceNow accepts in one Batch API call. */
 export const BATCH_MAX_REQUESTS = 50;
@@ -98,7 +99,8 @@ function errorText(body: unknown): string | undefined {
 /** Parse a batch response into results, including requests ServiceNow did not run (status_code 0). */
 export function parseBatchResponse(raw: any): BatchResult[] {
   const items: BatchResult[] = (Array.isArray(raw?.serviced_requests) ? raw.serviced_requests : []).map((r: any) => {
-    const body = decodeBatchBody(r.body, r.body_encoding);
+    // The table of a sub-request is not in its answer, so every row is treated as if it could be a property.
+    const body = withoutSecrets(decodeBatchBody(r.body, r.body_encoding), '/table/sys_properties');
     const code = Number(r.status_code);
     const out: BatchResult = { id: String(r.id), status_code: code, body };
     if (r.status_text) out.status_text = String(r.status_text);

@@ -10,6 +10,7 @@
 import { withDescriptions } from './descriptions.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { explainMissingTable } from '../servicenow/products.js';
 import { NOT_SUPPORTED_TOOLS, confirmationPrompt, toolAnnotations, type ToolAnnotations } from './tiers.js';
 import { runGated } from './gate.js';
 import { instanceManager } from '../servicenow/instances.js';
@@ -896,7 +897,7 @@ export async function executeTool(
 
 /** Run a tool, and when it saved something that breaks a team standard, say which rule. */
 async function dispatchChecked(client: ServiceNowClient, name: string, args: Record<string, any>): Promise<any> {
-  const result = await dispatchTool(client, name, args);
+  const result = await dispatchTool(client, name, args).catch((error: unknown) => { throw explainMissingTable(error); });
   const broken = standardsForCall(name, args);
   return broken.length && result && typeof result === 'object' && !Array.isArray(result) ? { ...result, team_standards_broken: broken } : result;
 }

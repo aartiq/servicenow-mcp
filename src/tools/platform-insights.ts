@@ -308,6 +308,7 @@ export async function getProcessMiningFindings(client: ServiceNowClient, args: R
     const ref = safe(args.project, 'project');
     const pq = /^[0-9a-f]{32}$/i.test(ref) ? `sys_id=${qv(ref)}` : `number=${qv(ref)}^ORname=${qv(ref)}`;
     const p = await soft(client, { table: 'promin_project', query: pq, fields: 'sys_id,name', limit: 1 });
+    if (!p.records[0] && /not available/.test(p.note ?? '')) throw new ServiceNowError(`promin_project is not available. It needs ${PM_PLUGIN}.`, 'PLUGIN_NOT_INSTALLED');
     if (!p.records[0]) throw new ServiceNowError(`Process Mining project "${ref}" not found${p.note ? ` (${p.note})` : ''}`, 'NOT_FOUND');
     projectId = String(val(p.records[0].sys_id));
     projectName = String(disp(p.records[0].name));

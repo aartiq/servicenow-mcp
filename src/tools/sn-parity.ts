@@ -254,7 +254,7 @@ export async function executeSnParityToolCall(
       const u = await client.queryRecords({ table: 'sys_user', query: `user_name=${qv(args.user)}^ORemail=${qv(args.user)}^ORsys_id=${qv(args.user)}`, limit: 1 });
       if (u.count === 0) throw new ServiceNowError(`User not found: ${args.user}`, 'NOT_FOUND');
       const user = u.records[0];
-      const svc = await client.queryRecords({ table: 'sn_hr_core_service', query: `sys_id=${qv(args.hr_service)}^ORname=${qv(args.hr_service)}`, limit: 1 }).catch(() => ({ records: [], count: 0 }));
+      const svc = await client.queryRecords({ table: 'sn_hr_core_service', query: `sys_id=${qv(args.hr_service)}^ORname=${qv(args.hr_service)}`, limit: 1 });
       const service = (svc as any).count ? (svc as any).records[0] : { note: `HR service not resolved: ${args.hr_service}` };
       const skill = await tryInvokeSkill(client, 'Case Evaluator', { user: (user as any).sys_id, hr_service: args.hr_service });
       return { user, hr_service: service, now_assist: skill, note: skill ? 'Policy Based HR Case Evaluator result included.' : 'Policy Based HR Case Evaluator skill not found; evaluate eligibility from the employee + HR service context.' };

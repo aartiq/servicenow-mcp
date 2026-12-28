@@ -9,6 +9,7 @@ import type {
   ServiceNowRecord,
 } from './types.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { withoutSecrets } from '../utils/secrets.js';
 import { logger } from '../utils/logging.js';
 import { missingRequiredFields } from './mandatory-fields.js';
 import { BATCH_MAX_REQUESTS, buildBatchPayload, orderResults, parseBatchResponse, type BatchResult } from './batch.js';
@@ -719,7 +720,7 @@ export class ServiceNowClient {
         if (response.status === 204) { gate?.done(204); return undefined as T; }
         const text = await response.text();
         if (!text) { gate?.done(response.status); return undefined as T; }
-        const parsed = JSON.parse(text) as T;
+        const parsed = withoutSecrets(JSON.parse(text) as T, url);
         if (gate) {
           const id = (parsed as { result?: { sys_id?: unknown } } | undefined)?.result?.sys_id;
           const sysId = id && typeof id === 'object' ? (id as { value?: unknown }).value : id;

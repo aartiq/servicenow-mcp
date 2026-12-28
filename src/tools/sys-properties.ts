@@ -299,12 +299,15 @@ export async function executeSysPropertiesToolCall(
         fields: 'name,value,type,description,category',
       });
       const exported: Record<string, string> = {};
+      // Stored secrets have no value here. Exporting them as empty would blank them on an import.
+      const secrets = resp.records.filter((rec) => rec.value === undefined).map((rec) => String(rec.name));
       for (const rec of resp.records) {
-        exported[String(rec.name)] = String(rec.value ?? '');
+        if (rec.value !== undefined) exported[String(rec.name)] = String(rec.value ?? '');
       }
       const total = await totalBehind(client, 'sys_properties', query, resp, 500);
       return {
         count: resp.count, ...more(resp), properties: exported,
+        ...(secrets.length ? { secrets_left_out: secrets } : {}),
         ...(total !== resp.count ? { total_matching: total, note: `Only the first ${resp.count} matching properties were exported. Narrow with category or query to export the rest.` } : {}),
       };
     }

@@ -469,12 +469,16 @@ export async function executeSecurityToolCall(
         return { ...rec, record_type: 'library_entry' };
       }
       if (ref.kind === 'sys_id') {
-        const vit = await one('sn_vul_vulnerable_item', `sys_id=${ref.value}`).catch(() => undefined);
+        // "Not found" is only true when every table could be read.
+        let refusal: unknown;
+        const look = (table: string) => one(table, `sys_id=${ref.value}`).catch((error: unknown) => { refusal ??= error; return undefined; });
+        const vit = await look('sn_vul_vulnerable_item');
         if (vit) return { ...vit, record_type: 'vulnerable_item' };
-        const vul = await one('sn_vul_vulnerability', `sys_id=${ref.value}`).catch(() => undefined);
+        const vul = await look('sn_vul_vulnerability');
         if (vul) return { ...vul, record_type: 'remediation_task' };
-        const entry = await one('sn_vul_entry', `sys_id=${ref.value}`).catch(() => undefined);
+        const entry = await look('sn_vul_entry');
         if (entry) return { ...entry, record_type: 'library_entry' };
+        if (refusal) throw refusal;
         throw new ServiceNowError(`Vulnerability not found: ${ref.value}`, 'NOT_FOUND');
       }
       const entry = await one('sn_vul_entry', `number=${ref.value}^ORid=${ref.value}`);
@@ -487,10 +491,12 @@ export async function executeSecurityToolCall(
       const ref = classifyVulnRef(String(args.sys_id));
       let table = '';
       let id = '';
-      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id,number,state', limit: 1 }).catch(() => ({ records: [] as any[] }))).records[0];
+      let refusal: unknown;
+      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id,number,state', limit: 1 }).catch((error: unknown) => { refusal ??= error; return { records: [] as any[] }; })).records[0];
       if (ref.kind === 'vit' || ref.kind === 'vul') {
         table = ref.kind === 'vit' ? 'sn_vul_vulnerable_item' : 'sn_vul_vulnerability';
         const r = await find(table, `number=${ref.value}`);
+        if (!r && refusal) throw refusal;
         if (!r) throw new ServiceNowError(`Vulnerability not found: ${ref.value}`, 'NOT_FOUND');
         id = String(r.sys_id);
       } else if (ref.kind === 'sys_id') {
@@ -501,6 +507,7 @@ export async function executeSecurityToolCall(
           if (await find('sn_vul_entry', `sys_id=${ref.value}`)) {
             throw new ServiceNowError('That is a CVE library entry (sn_vul_entry). It is shared reference data and is not updated here: update the vulnerable items (VIT) or the remediation task (VUL) instead.', 'INVALID_REQUEST');
           }
+          if (refusal) throw refusal;
           throw new ServiceNowError(`Vulnerability not found: ${ref.value}`, 'NOT_FOUND');
         }
       } else {
