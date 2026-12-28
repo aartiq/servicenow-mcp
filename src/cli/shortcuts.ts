@@ -72,16 +72,24 @@ export function runShortcuts(): void {
 
   const termCommands: [string, string][] = [
     ['nowaikit run <capability>',   'Run an AI capability directly (BYOK)'],
+    ['nowaikit report <skill>',     'Run a skill and save a branded PDF or PowerPoint'],
+    ['nowaikit schedule',           'Run a scan or review every day or week'],
+    ['nowaikit standards',          'Your team\'s naming and coding rules'],
     ['nowaikit web',                'Open the NowAIKit web dashboard'],
     ['nowaikit caps',               'List all capabilities'],
     ['nowaikit shortcuts',          'Show this help'],
     ['nowaikit setup',              'Interactive setup wizard'],
+    ['nowaikit doctor',             'Check the instance, login, roles and AI clients'],
+    ['nowaikit update',             'Update to the newest version'],
+    ['nowaikit serve',              'Start the HTTP server'],
+    ['nowaikit mcp',                'Start the MCP server for an AI client'],
     ['nowaikit setup --add',        'Add another ServiceNow instance'],
     ['nowaikit instances list',     'List all configured instances'],
     ['nowaikit instances remove',   'Remove a configured instance'],
     ['nowaikit auth login',         'Per-user OAuth login'],
     ['nowaikit auth logout',        'Remove stored authentication token'],
     ['nowaikit auth whoami',        'Show current authenticated user'],
+    ['nowaikit auth test',          'Test the saved connection'],
   ];
 
   for (const [cmd, desc] of termCommands) {

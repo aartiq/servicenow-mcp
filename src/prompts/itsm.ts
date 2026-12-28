@@ -121,8 +121,8 @@ export const itsmPrompts: PromptDefinition[] = [
     template:
       'For update set "{updateset_name}":\n' +
       '1. Show the contents (files changed, type of changes)\n' +
-      '2. Check for any conflicts or issues\n' +
-      '3. Ask for confirmation before committing\n' +
-      '4. If confirmed, commit the update set and report the result.',
+      '2. On the target instance, bring it over and preview it with retrieve_update_set, then explain every open problem from get_update_set_preview\n' +
+      '3. Ask for confirmation before committing, and name the target instance\n' +
+      '4. If confirmed, use commit_retrieved_update_set and report the result, with the id back_out_update_set needs to undo it.',
   },
 ];

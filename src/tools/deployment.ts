@@ -36,12 +36,12 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'validate_deployment',
-      description: 'Pre-validate an update set or app before deployment — check for conflicts and missing dependencies',
+      description: 'Check an update set or app before deployment: whether the set is complete, how many changes it has and what they are, or the version and scope of an app. For conflicts, preview the set on the target instance with retrieve_update_set.',
       inputSchema: { type: 'object', properties: { update_set_sys_id: { type: 'string', description: 'Update set sys_id to validate' }, app_sys_id: { type: 'string', description: 'Scoped app sys_id (alternative to update set)' } }, required: [] },
     },
     {
       name: 'rollback_deployment',
-      description: 'Not supported: this does not roll back or back out an update set and changes nothing. ServiceNow has no REST API for it. The result is status "not_supported" with the update set name and state and what to do instead: use "Back Out" on the committed update set on the instance, or fluent_cicd with action "rollback" for an application installed from the repository.',
+      description: 'Not supported: this does not roll back or back out an update set and changes nothing. back_out_update_set does that. The result is status "not_supported" with the update set name and state and what to use instead: back_out_update_set for a committed update set, or fluent_cicd with action "rollback" for an application installed from the repository.',
       inputSchema: { type: 'object', properties: { update_set_sys_id: { type: 'string', description: 'Committed update set sys_id to rollback' }, reason: { type: 'string', description: 'Reason for rollback' } }, required: ['update_set_sys_id'] },
     },
     {
@@ -51,7 +51,7 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'create_solution_package',
-      description: 'Not supported: this does not create a package and changes nothing. ServiceNow has no solution package object. The result is status "not_supported" with what to use instead: export_update_set per update set, batching update sets on the instance, or fluent_cicd with action "publish" for a scoped application.',
+      description: 'Not supported: this does not create a package and changes nothing. ServiceNow has no solution package object. The result is status "not_supported" with what to use instead: batching update sets on the instance, retrieve_update_set on the target instance to move them, or fluent_cicd with action "publish" for a scoped application.',
       inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Package name' }, description: { type: 'string' }, update_sets: { type: 'array', items: { type: 'string' }, description: 'Array of update set sys_ids to include' } }, required: ['name', 'update_sets'] },
     },
     {
@@ -158,13 +158,13 @@ export async function executeDeploymentToolCall(
       if (!args.update_set_sys_id) throw new ServiceNowError('update_set_sys_id is required', 'INVALID_REQUEST');
       // Best effort: the answer is the same whether or not the update set can be read.
       const us: any = await client.getRecord('sys_update_set', args.update_set_sys_id, 'sys_id,name,state,application').catch(() => ({}));
-      // Backing out an update set is a UI action on the instance. There is no REST API for it, and
-      // doing it with a generated script would skip the conflict preview the UI shows first.
+      // back_out_update_set does the work, behind the scripting tier and a confirmation. This older name only
+      // points there, so a saved prompt never backs anything out by surprise.
       return notSupported(
         'rollback_deployment',
-        'ServiceNow has no REST API to back out an update set, so this tool cannot roll a deployment back',
+        'back_out_update_set undoes a committed update set, this tool only points to it',
         [
-          `On the instance, open the committed update set "${String((us as any).name ?? args.update_set_sys_id)}" (Retrieved Update Sets, or Local Update Sets) and use "Back Out". Review the preview of what will be reverted first.`,
+`back_out_update_set { update_set_id: "${args.update_set_sys_id}" } to undo "${String((us as any).name ?? args.update_set_sys_id)}" (needs WRITE_ENABLED=true and SCRIPTING_ENABLED=true). Ask the user first.`,
           'fluent_cicd { action: "rollback" } for an application installed from the application repository.',
           'validate_deployment to see what the update set contains before backing it out.',
         ],
@@ -187,8 +187,8 @@ export async function executeDeploymentToolCall(
         'create_solution_package',
         'ServiceNow has no solution package object, so nothing can be created for one',
         [
-          'export_update_set for each update set, to get the XML to import on the target instance.',
           'Batch the update sets on the instance (set a parent update set) so they preview and commit together.',
+          'retrieve_update_set on the target instance, to move and preview each one there. export_update_set lists what a set contains.',
           'fluent_cicd { action: "publish" } to publish a scoped application to the application repository.',
         ],
         { name: args.name, update_sets: args.update_sets },

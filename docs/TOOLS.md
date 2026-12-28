@@ -520,7 +520,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `find_artifact` |  | Find platform configuration by name: business rules, script includes, client scripts, UI policies, UI actions, widgets, flows and system properties (name LIKE match, optional scope). | `name`*, `type`, `scope`, `limit` |
 | `validate_artifact` |  | Validate an artifact for best practices, security issues, and performance concerns | `table`*, `sys_id`* |
 | `clone_artifact` | Scripting | Clone a platform artifact to a new name/scope. | `table`*, `sys_id`*, `new_name`*, `target_scope` |
-| `validate_deployment` |  | Pre-validate an update set or app before deployment, check for conflicts and missing dependencies | `update_set_sys_id`, `app_sys_id` |
+| `validate_deployment` |  | Check an update set or app before deployment: whether the set is complete, how many changes it has and what they are, or the version and scope of an app. | `update_set_sys_id`, `app_sys_id` |
 | `list_deployment_history` |  | List deployment history, committed update sets and app installs over time | `days`, `limit` |
 | `execute_background_script` | Scripting | Run server-side JavaScript as a background script and return a compact result: action (executed or failed), output and how it ran. | `script`*, `scope` |
 | `import_cmdb_data` | CMDB write (Write for a table that is not a CMDB class) | Load configuration items into a CMDB class, one per item in data, up to 50 per call. | `table`*, `data`*, `data_source`, `use_ire`, `async` |
