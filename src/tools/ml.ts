@@ -121,7 +121,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_virtual_agent_nlu',
-      description: 'Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate and the count per state. It does not measure NLU accuracy or fallbacks. For the conversations use list_va_conversations. Read-only.',
+      description: 'Show how many Virtual Agent conversations (sys_cs_conversation) ended as completed in a period, with the completion rate and the count per state. It does not measure NLU accuracy or fallbacks. For the conversations use list_va_conversations. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -377,7 +377,7 @@ export async function executeMlToolCall(
       if (args.topic_sys_id) query += `^topic=${qv(args.topic_sys_id)}`;
       const byState = await countBy(client, 'sys_cs_conversation', 'state', query);
       const total = byState.reduce((n, r) => n + r.count, 0);
-      const completed = byState.filter((r) => /complete|resolved/i.test(`${r.value} ${r.label}`) && !/incomplete/i.test(`${r.value} ${r.label}`)).reduce((n, r) => n + r.count, 0);
+      const completed = byState.filter((r) => r.value === 'completed').reduce((n, r) => n + r.count, 0);
       return {
         period_days: days, total_conversations: total, completed, completion_rate: total > 0 ? `${Math.round((completed / total) * 100)}%` : 'N/A',
         by_state: Object.fromEntries(byState.map((r) => [r.label || r.value || '(empty)', r.count])),
@@ -440,7 +440,7 @@ export async function executeMlToolCall(
         table: 'incident',
         query,
         limit: 200,
-        fields: 'sys_id,number,short_description,category,priority,resolved_at,resolution_code,close_notes',
+        fields: 'sys_id,number,short_description,category,priority,resolved_at,close_code,close_notes',
       });
 
       // Rank by keyword match count
@@ -448,7 +448,7 @@ export async function executeMlToolCall(
         .map((r: any) => {
           const desc = (r.short_description || '').toLowerCase();
           const matchCount = topKeywords.filter((kw: string) => desc.includes(kw)).length;
-          return { ...r, _match_score: matchCount };
+          return { ...r, resolution_code: r.close_code ?? null, _match_score: matchCount };
         })
         .sort((a: any, b: any) => b._match_score - a._match_score)
         .slice(0, limit);

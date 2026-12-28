@@ -62,7 +62,7 @@ export function getAgileToolDefinitions() {
         properties: {
           short_description: { type: 'string', description: 'Epic title' },
           description: { type: 'string', description: 'Epic description and goals' },
-          project: { type: 'string', description: 'Project sys_id' },
+          project: { type: 'string', description: 'Project sys_id, saved as the parent of the epic' },
         },
         required: ['short_description'],
       },
@@ -236,7 +236,9 @@ export async function executeAgileToolCall(
     case 'create_epic': {
       requireWrite();
       if (!args.short_description) throw new ServiceNowError('short_description is required', 'INVALID_REQUEST');
-      const result = await client.createRecord(epicTable, args);
+      // An epic has no project column: it hangs under the project as its parent task.
+      const { project, ...epic } = args;
+      const result = await client.createRecord(epicTable, project ? { ...epic, parent: project } : epic);
       return { ...result, summary: `Created epic ${result.number || result.sys_id}` };
     }
     case 'update_epic': {
@@ -246,7 +248,7 @@ export async function executeAgileToolCall(
     }
     case 'list_epics': {
       let query = '';
-      if (args.project) query = `project=${qv(args.project)}`;
+      if (args.project) query = `parent=${qv(args.project)}^ORtop_task=${qv(args.project)}`;
       if (args.state) query = query ? `${query}^state=${qv(args.state)}` : `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: epicTable, query: query || undefined, limit: args.limit || 20 });
       return { count: resp.count, ...more(resp), epics: resp.records };

@@ -14,7 +14,32 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
-import { more, totalBehind } from '../utils/counts.js';
+import { more, softIn, totalBehind } from '../utils/counts.js';
+import { named, notUsed } from '../utils/columns.js';
+
+/** Virtual Agent topics with their category names. A topic holds its categories as a list of sys_cb_topic_category ids. */
+export async function listTopics(client: ServiceNowClient, args: Record<string, any>, defaultLimit: number, extraFields = ''): Promise<Record<string, any>> {
+  const parts = args.active !== false ? ['active=true'] : [];
+  if (args.category) {
+    const found = await client.queryRecords({ table: 'sys_cb_topic_category', query: `name=${qv(args.category)}^ORsys_id=${qv(args.category)}`, fields: 'sys_id', limit: 20 });
+    if (!found.records.length) return { count: 0, topics: [], note: `There is no topic category named "${args.category}". See list_va_categories.` };
+    parts.push(found.records.map((c: any) => `design_categoryLIKE${qv(c.sys_id)}`).join('^OR'));
+  }
+  if (args.query) parts.push(args.query);
+  const resp = await client.queryRecords({
+    table: 'sys_cs_topic', query: parts.join('^') || undefined, limit: args.limit || defaultLimit,
+    fields: ['sys_id,name,active,design_category,description', extraFields].filter(Boolean).join(','),
+  });
+  const idsOf = (t: any): string[] => String(t.design_category || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ids = [...new Set(resp.records.flatMap(idsOf))];
+  const lookup = ids.length ? await softIn(client, { table: 'sys_cb_topic_category', fields: 'sys_id,name' }, 'sys_id', ids, 1000) : { records: [] as any[], note: undefined };
+  const names = new Map(lookup.records.map((c: any) => [String(c.sys_id), String(c.name)]));
+  return {
+    count: resp.count, ...more(resp),
+    topics: resp.records.map((t: any) => ({ ...t, category: idsOf(t).map((c) => names.get(c) ?? c).join(', ') || null })),
+    ...(lookup.note ? { note: `Category names could not be read. ${lookup.note}` } : {}),
+  };
+}
 
 export function getVaToolDefinitions() {
   return [
@@ -28,7 +53,7 @@ export function getVaToolDefinitions() {
           description: { type: 'string', description: 'What this topic handles' },
           category: { type: 'string', description: 'Topic category sys_id (see list_va_categories)' },
           active: { type: 'boolean', description: 'Activate immediately (default true)' },
-          fulfillment_type: { type: 'string', description: 'Fulfillment type: "itsm_integration", "custom", "web_service"' },
+          fulfillment_type: { type: 'string', description: 'Not saved: a ServiceNow topic has no fulfillment type. What it does is built in Virtual Agent Designer' },
         },
         required: ['name'],
       },
@@ -58,7 +83,7 @@ export function getVaToolDefinitions() {
     },
     {
       name: 'list_va_topics_full',
-      description: 'List Virtual Agent topics (sys_cs_topic) with category, active flag, description and fulfillment type, filtered by active state, category title or an encoded query. Use get_va_topic for one topic, get_virtual_agent_topics for a shorter list, and list_va_categories for categories. Read-only.',
+      description: 'List Virtual Agent topics (sys_cs_topic) with category, active flag and description, filtered by active state, category name or an encoded query. Use get_va_topic for one topic, get_virtual_agent_topics for a shorter list, and list_va_categories for categories. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -125,10 +150,9 @@ export async function executeVaToolCall(
         active: args.active !== false,
       };
       if (args.description) payload.description = args.description;
-      if (args.category) payload.category = args.category;
-      if (args.fulfillment_type) payload.fulfillment_type = args.fulfillment_type;
+      if (args.category) payload.design_category = args.category;
       const result = await client.createRecord('sys_cs_topic', payload);
-      return { action: 'created', name: args.name, ...result };
+      return { action: 'created', name: args.name, ...result, ...notUsed(args, { fulfillment_type: 'a ServiceNow topic has no such field. Build what the topic does in Virtual Agent Designer.' }) };
     }
 
     case 'update_va_topic': {
@@ -145,16 +169,7 @@ export async function executeVaToolCall(
     }
 
     case 'list_va_topics_full': {
-      let query = args.active !== false ? 'active=true' : '';
-      if (args.category) query = query ? `${query}^category.title=${qv(args.category)}` : `category.title=${qv(args.category)}`;
-      if (args.query) query = query ? `${query}^${args.query}` : args.query;
-      const resp = await client.queryRecords({
-        table: 'sys_cs_topic',
-        query: query || undefined,
-        limit: args.limit || 50,
-        fields: 'sys_id,name,active,category,description,fulfillment_type,sys_updated_on',
-      });
-      return { count: resp.count, ...more(resp), topics: resp.records };
+      return await listTopics(client, args, 50, 'sys_updated_on');
     }
 
     case 'get_va_conversation': {
@@ -178,14 +193,15 @@ export async function executeVaToolCall(
     case 'list_va_conversations': {
       let query = '';
       if (args.topic_sys_id) query = `topic=${qv(args.topic_sys_id)}`;
-      if (args.user_sys_id) query = query ? `${query}^user=${qv(args.user_sys_id)}` : `user=${qv(args.user_sys_id)}`;
+      // A conversation belongs to a consumer record, which points to the user.
+      if (args.user_sys_id) query = [query, `consumer.user_id=${qv(args.user_sys_id)}`].filter(Boolean).join('^');
       const resp = await client.queryRecords({
         table: 'sys_cs_conversation',
         query: query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,topic,user,state,sys_created_on,sys_updated_on',
+        fields: 'sys_id,topic,consumer.user_id,state,sys_created_on,sys_updated_on',
       });
-      return { count: resp.count, ...more(resp), conversations: resp.records };
+      return { count: resp.count, ...more(resp), conversations: named(resp.records, { user: 'consumer.user_id' }) };
     }
 
     case 'list_va_categories': {

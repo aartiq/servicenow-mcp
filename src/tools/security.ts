@@ -6,10 +6,10 @@ import { explainUnknownFields } from './core.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { notSupported } from '../utils/not-supported.js';
-import { qv } from '../utils/query.js';
+import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
-import { countRecords, totalBehind } from '../utils/counts.js';
+import { countRecords, queryAll, totalBehind } from '../utils/counts.js';
 
 export function getSecurityToolDefinitions() {
   return [
@@ -164,7 +164,7 @@ export function getSecurityToolDefinitions() {
         type: 'object',
         properties: {
           risk_sysid: { type: 'string', description: 'sys_id of a related risk' },
-          state: { type: 'string', description: 'Control state value: draft, attest, review, exception, compliant or non_compliant' },
+          state: { type: 'string', description: 'Control state: draft, attest, review, monitor or retired. Or a compliance result: compliant, non_compliant or not_applicable' },
           limit: { type: 'number', description: 'Max controls to return (default 25)' },
         },
         required: [],
@@ -592,9 +592,21 @@ export async function executeSecurityToolCall(
     }
     case 'list_grc_controls': {
       const parts: string[] = [];
-      if (args.risk_sysid) parts.push(`risks=${qv(args.risk_sysid)}`);
-      if (args.state) parts.push(`state=${qv(args.state)}`);
-      return await client.queryRecords({ table: 'sn_compliance_control', query: parts.join('^') || '', limit: args.limit ?? 25 });
+      if (args.risk_sysid) {
+        // Risks and controls are linked in their own table.
+        const links = await queryAll(client, { table: 'sn_risk_m2m_risk_control', query: `sn_risk_risk=${qv(args.risk_sysid)}`, fields: 'sn_compliance_control' }, 1000);
+        const controls = [...new Set(links.records.map((r) => String(r.sn_compliance_control || '')).filter(Boolean))];
+        if (!controls.length) return { count: 0, records: [], has_more: false, note: 'No control is linked to this risk.' };
+        parts.push(inList('sys_id', controls.slice(0, 100)));
+      }
+      if (args.state) {
+        // The result of a control is in status, its place in the process in state.
+        const state = String(args.state).toLowerCase().replace(/[\s-]+/g, '_');
+        const column = ['compliant', 'non_compliant', 'not_applicable'].includes(state) ? 'status' : 'state';
+        parts.push(`${column}=${qv(state)}`);
+      }
+      const resp = await client.queryRecords({ table: 'sn_compliance_control', query: parts.join('^') || '', limit: args.limit ?? 25 });
+      return resp.count || !args.state ? resp : { ...resp, note: 'No control matches. The usual states are draft, attest, review, monitor and retired, and the results compliant, non_compliant and not_applicable.' };
     }
     case 'get_threat_intelligence': {
       if (!args.query) throw new ServiceNowError('query is required', 'INVALID_REQUEST');
