@@ -91,6 +91,14 @@ export class ServerManager {
     return env;
   }
 
+  /** How another program (the Claude CLI) can start the same server for this instance. */
+  commandFor(instance: InstanceConfig): { command: string; args: string[]; env: Record<string, string> } {
+    const node = this.findSystemNode();
+    // A short tool list plus search keeps each question small. The views only draw in the app's own chat.
+    const env = { ...this.buildEnv(instance), MCP_TOOL_DISCOVERY: 'lean', NOWAIKIT_MCP_APPS: 'false' };
+    return { command: node ?? process.execPath, args: [this.getServerPath()], env: node ? env : { ...env, ELECTRON_RUN_AS_NODE: '1' } };
+  }
+
   /**
    * Start the MCP server as a child process.
    */

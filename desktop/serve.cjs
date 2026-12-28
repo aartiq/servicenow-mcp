@@ -621,6 +621,7 @@ function handleClaudeCli(req, res) {
     const args = [
       '-p', '--output-format', 'json',
       '--mcp-config', mcpConfigPath,
+      '--strict-mcp-config',
       '--allowedTools', 'mcp__nowaikit',
       '--disallowedTools', 'Bash,Edit,Write,Read,WebFetch,WebSearch',
     ];

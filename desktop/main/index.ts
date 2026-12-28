@@ -3,6 +3,7 @@ import { join } from 'path';
 import { existsSync } from 'fs';
 import { ServerManager } from './server-manager';
 import { ConfigStore } from './config-store';
+import { askClaude } from './claude-cli';
 
 const isDev = process.argv.includes('--dev');
 let mainWindow: BrowserWindow | null = null;
@@ -91,6 +92,8 @@ function createWindow() {
 // ─── App lifecycle ───────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  // Run from source, macOS would show Electron's own icon in the Dock. The installed app has ours built in.
+  if (!app.isPackaged) app.dock?.setIcon(join(__dirname, '..', '..', 'resources', 'icon.png'));
   createWindow();
   registerIpcHandlers();
 
@@ -157,9 +160,10 @@ function registerIpcHandlers() {
   // ── Server ──
   ipcMain.handle('server:start', async (_event, instanceName?: string) => {
     const instances = configStore.getInstances();
+    // Without a name, start the instance the app shows as active.
     const instance = instanceName
       ? instances.find(i => i.name === instanceName)
-      : instances[0];
+      : instances.find(i => i.name === configStore.get('activeInstance')) ?? instances[0];
 
     if (!instance) return { success: false, error: 'No instance configured. Use Setup Wizard to add one.' };
     const result = await serverManager.start(instance);
@@ -274,10 +278,12 @@ function registerIpcHandlers() {
     messages: Array<{ role: string; content: unknown }>;
     tools?: Array<{ name: string; description: string; inputSchema?: Record<string, unknown> }>;
     baseUrl?: string;
+    authMethod?: string;
   }) => {
-    const { provider, apiKey, model, messages, tools: toolDefs, baseUrl } = params;
+    const { provider, apiKey, model, messages, tools: toolDefs, baseUrl, authMethod } = params;
+    const isSubscription = provider === 'anthropic' && authMethod === 'login';
     const isLocalProvider = provider === 'ollama' || provider === 'lmstudio';
-    if (!apiKey && !isLocalProvider) return { error: 'No API key configured' };
+    if (!apiKey && !isLocalProvider && !isSubscription) return { error: 'No API key configured' };
 
     const chatStart = Date.now();
     const toolCount = toolDefs?.length || 0;
@@ -338,6 +344,18 @@ Set the limit parameter to match what user asks for (e.g. "5 most recent" → li
     }));
 
     try {
+      if (isSubscription) {
+        // Claude Code runs the NowAIKit tools itself and comes back with the finished answer.
+        // The same instance the server is running for, as it is for every other provider.
+        const running = serverManager.getStatus().instance;
+        const instances = configStore.getInstances();
+        const instance = instances.find(i => i.name === (running ?? configStore.get('activeInstance'))) ?? instances[0];
+        if (!instance) return { error: 'Connect a ServiceNow instance first.' };
+        const answer = await askClaude(serverManager.commandFor(instance), messages, 'You are NowAIKit, an AI assistant for ServiceNow. Answer with live data from the NowAIKit tools. Never guess a number or a record.', model);
+        const error = answer.error ? sanitizeError(answer.error) : undefined;
+        configStore.appendAuditLog({ ts: new Date().toISOString(), event: 'chat:send', provider: 'claude-cli', model, toolCount: 0, success: !error, durationMs: Date.now() - chatStart, ...(error ? { error } : {}) });
+        return error ? { error } : answer;
+      }
       if (provider === 'anthropic') {
         const body: Record<string, unknown> = { model, max_tokens: 4096, messages };
         if (systemPrompt) body.system = systemPrompt;
