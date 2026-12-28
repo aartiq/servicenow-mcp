@@ -1,58 +1,48 @@
-# Cursor Setup Guide
+# Grok Build (Cursor) setup
 
-Configure the ServiceNow MCP server with Cursor IDE.
+Connect Grok Build (Cursor) to ServiceNow with NowAIKit.
 
-## Prerequisites
-
-- Node.js 20+ and the server built (`npm install && npm run build` from repo root)
-- Cursor IDE installed ([cursor.sh](https://cursor.sh))
-
-## Step 1: Create the MCP Config
-
-Copy the appropriate config file into your project:
+## The quick way
 
 ```bash
-mkdir -p .cursor
-
-# Basic Auth
-cp /path/to/nowaikit/clients/cursor/.cursor/mcp.basic.json .cursor/mcp.json
-
-# OR: OAuth
-cp /path/to/nowaikit/clients/cursor/.cursor/mcp.oauth.json .cursor/mcp.json
+npm install -g nowaikit
+nowaikit setup     # connects to ServiceNow and writes the config for you
+nowaikit doctor    # checks the instance, sign-in, roles and config
 ```
 
-## Step 2: Edit the Config
+Use the steps below if you'd rather edit the config yourself. You need Node.js 20 or later.
 
-### Basic Auth
+## Edit the config yourself
 
-Edit `.cursor/mcp.json`:
+Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project. The files
+[`mcp.basic.json`](.cursor/mcp.basic.json) and [`mcp.oauth.json`](.cursor/mcp.oauth.json) are ready to copy.
+
 ```json
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "basic",
         "SERVICENOW_BASIC_USERNAME": "your_username",
         "SERVICENOW_BASIC_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false",
-        "MCP_TOOL_PACKAGE": "full"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-### OAuth
+With OAuth:
 
 ```json
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "oauth",
@@ -60,63 +50,54 @@ Edit `.cursor/mcp.json`:
         "SERVICENOW_OAUTH_CLIENT_SECRET": "your_client_secret",
         "SERVICENOW_OAUTH_USERNAME": "your_username",
         "SERVICENOW_OAUTH_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-> **Important**: Use the absolute path to `dist/server.js` — relative paths may not work.
+OAuth here signs in with a service account. To sign in as yourself, run `nowaikit setup`, choose OAuth, then
+run `nowaikit auth login`. No username or password goes in the config.
 
-## Step 3: Add Cursor Rules (Optional)
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+instead, set `MCP_TOOL_PACKAGE`, for example `service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
 
-Copy the `.cursorrules` file to help Cursor understand when to use ServiceNow tools:
+## Allow changes
 
-```bash
-cp /path/to/nowaikit/clients/cursor/.cursorrules .cursorrules
-```
+NowAIKit starts read-only. Add `"WRITE_ENABLED": "true"` to `env`, or `"--allow-write"` to `args`, and restart
+the client. The other permissions are in the [configuration reference](../../docs/CONFIGURATION.md).
 
-This instructs Cursor to use ServiceNow tools when you ask about incidents, changes, knowledge, or IT operations.
-
-## Step 4: Verify
-
-Open Cursor → Settings → MCP (in the left sidebar).
-
-You should see `servicenow` listed with a connected status.
-
-## Step 5: Test
-
-Open Cursor's AI chat (Ctrl+L or Cmd+L) and try:
-
-```
-List my open incidents
-```
-
-```
-Show me the CMDB health dashboard
-```
-
-## Using Environment Variables for Credentials
-
-To avoid putting credentials directly in the config file, you can reference environment variables:
+To keep credentials out of the file, point to environment variables:
 
 ```json
 "SERVICENOW_BASIC_USERNAME": "${env:SN_USERNAME}",
 "SERVICENOW_BASIC_PASSWORD": "${env:SN_PASSWORD}"
 ```
 
-Then set in your shell profile:
-```bash
-export SN_USERNAME=your_username
-export SN_PASSWORD=your_password
+## Project rules (optional)
+
+Copy [`.cursorrules`](.cursorrules) into your project. It tells the assistant when to use the ServiceNow tools.
+
+## Check it
+
+Open **Settings > MCP**. `nowaikit` should be connected. Then ask in chat:
+
 ```
+List my open incidents
+```
+
+## Run a build from this repository
+
+Run `npm install && npm run build`, then use `"command": "node"` and
+`"args": ["/absolute/path/to/nowaikit/dist/server.js"]`. The path has to be absolute.
 
 ## Troubleshooting
 
+Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
+
 | Problem | Solution |
 |---------|----------|
-| Server not connecting | Check absolute path to `dist/server.js` |
-| Auth errors | Verify instance URL has no trailing slash |
-| No MCP option in settings | Update Cursor to the latest version |
-| Tools not appearing | Restart Cursor after editing the config |
+| Server not connecting | Restart the app after editing the config, and check that `npx -y nowaikit --version` runs in a terminal |
+| Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |
+| No MCP section in settings | Update the app to the latest version |

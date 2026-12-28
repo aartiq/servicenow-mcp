@@ -1,17 +1,16 @@
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
-        "SERVICENOW_INSTANCE_URL": "https://YOUR_INSTANCE.service-now.com",
+        "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "oauth",
-        "SERVICENOW_CLIENT_ID": "YOUR_OAUTH_CLIENT_ID",
-        "SERVICENOW_CLIENT_SECRET": "YOUR_OAUTH_CLIENT_SECRET",
-        "SERVICENOW_USERNAME": "YOUR_USERNAME",
-        "SERVICENOW_PASSWORD": "YOUR_PASSWORD",
-        "WRITE_ENABLED": "false",
-        "MCP_TOOL_PACKAGE": "service_desk"
+        "SERVICENOW_OAUTH_CLIENT_ID": "your_client_id",
+        "SERVICENOW_OAUTH_CLIENT_SECRET": "your_client_secret",
+        "SERVICENOW_OAUTH_USERNAME": "your_username",
+        "SERVICENOW_OAUTH_PASSWORD": "your_password",
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }

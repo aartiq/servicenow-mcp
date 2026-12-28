@@ -52,7 +52,7 @@ function parseFinding(line: string, category: string): ReportFinding | null {
   // Try to split on common delimiters: " — ", " - ", ": "
   const parts = body.split(/\s+[—\-]\s+/);
   const title = parts[0]?.trim() || body;
-  const description = parts.slice(1).join(' — ').trim() || title;
+  const description = parts.slice(1).join(' - ').trim() || title;
 
   // A record link in the finding (from the gathered record_url) becomes the finding's "open record" link.
   const ref = findRecordRef(rest);
@@ -139,7 +139,7 @@ function extractSummaryRaw(markdown: string): string {
   const pattern = /(?:^|\n)#+\s*(?:\d+[.)]\s*)?(?:EXECUTIVE\s+SUMMARY|Executive\s+Summary|Summary|Headline)[^\n]*\n([\s\S]*?)(?=\n#|\n---|\n\*{3}|$)/i;
   const match = markdown.match(pattern);
   if (match) {
-    return match[1].trim().split('\n').filter(l => l.trim() && !/^\s*(?:\*\*)?(?:area\s+)?score\b/i.test(l)).slice(0, 10).join('\n');
+    return match[1].trim().split('\n').filter(l => l.trim() && !/^\s*(?:[-*]\s*)?(?:\*\*)?(?:area\s+)?score\b/i.test(l)).slice(0, 10).join('\n');
   }
 
   // The same heading in plain capitals, without Markdown.
@@ -179,6 +179,14 @@ export function parseMarkdown(
   let inTable = false;
   let findingContextLines: string[] = [];
   let lastFinding: ReportFinding | null = null;
+  // The scores have their own place in a report, so their lines are not repeated in the text.
+  // A combined report can state one score per chapter: only the one that is shown is left out.
+  let scoreShown = false;
+  const isShownScore = (l: string): boolean => {
+    if (new RegExp(AREA_SCORE_LINE.source, 'i').test(l)) return true;
+    if (scoreShown || !SCORE_LINE.test(l)) return false;
+    return (scoreShown = true);
+  };
 
   const flushTable = () => {
     if (inTable && tableLines.length > 0 && currentSection) {
@@ -255,6 +263,7 @@ export function parseMarkdown(
     }
 
     // Regular content
+    if (isShownScore(line)) continue;
     if (currentSection) {
       currentSection.content += line + '\n';
     }

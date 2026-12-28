@@ -102,7 +102,7 @@ Starting widget build for: **[description]**
 Widget name: **[widget_name]**
 Primary table: **[table]**
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Build a Service Portal widget for the following requirement:
 **Requirement:** [description]

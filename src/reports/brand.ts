@@ -7,6 +7,10 @@ import type { Severity, BrandKit, BrandOverrides } from './types.js';
 export const BRAND = {
   teal: '#00D4AA',
   tealDark: '#00B899',
+  /** Teal for text on a light ground: the bright teal is too pale to read there. */
+  tealText: '#007A62',
+  /** The dark ground of covers. */
+  ink: '#0A1628',
   navy: '#0F4C81',
   navyLight: '#1A5A94',
   white: '#FFFFFF',
@@ -68,16 +72,16 @@ function shade(hex: string, amount: number): string {
   }).join('').toUpperCase();
 }
 
-/** The colour of links inside report text: NowAIKit teal, or the readable dark version of the caller's accent. */
+/** The colour of links and accent text on a light page: NowAIKit's text teal, or the readable dark version of the caller's accent. */
 export function reportLinkColor(brand?: BrandKit): string {
   const accent = brand?.accent || BRAND.teal;
-  return accent.toUpperCase() === BRAND.teal ? BRAND.teal : reportPalette(brand).heading;
+  return accent.toUpperCase() === BRAND.teal ? BRAND.tealText : reportPalette(brand).heading;
 }
 
 /** The colours a report uses for headings and covers: NowAIKit navy, or a readable dark version of the caller's accent. */
 export function reportPalette(brand?: BrandKit): { heading: string; cover: string; onCover: string } {
   const accent = brand?.accent || BRAND.teal;
-  if (accent.toUpperCase() === BRAND.teal) return { heading: BRAND.navy, cover: BRAND.navy, onCover: BRAND.teal };
+  if (accent.toUpperCase() === BRAND.teal) return { heading: BRAND.navy, cover: BRAND.ink, onCover: BRAND.teal };
   let dark = accent;
   for (let i = 0; i < 12 && 1.05 / (luminance(dark) + 0.05) < 7; i++) dark = shade(dark, -0.12);
   return { heading: dark, cover: dark, onCover: shade(accent, 0.8) };
@@ -236,106 +240,82 @@ export function findAllEntityMatches(text: string, instanceUrl: string): EntityM
   return deduped;
 }
 
-/**
- * Split a plain text string into pdfmake text segments where ServiceNow entities
- * (record numbers, sys_properties, plugins, tables) become clickable hyperlinks.
- * Returns a single string if no entities found, or an array of text objects.
- */
-export function linkifyTextPdf(text: string, instanceUrl: string, baseStyle: Record<string, any> = {}, linkColor: string = BRAND.teal): any {
-  // Model output often carries markdown **bold**; render it as bold rather than literal asterisks.
-  if (/\*\*[^*]+\*\*/.test(text)) {
-    const parts = text.split(/(\*\*[^*]+\*\*)/).filter((p) => p !== '');
-    return parts.flatMap((part) => {
-      const bold = /^\*\*[^*]+\*\*$/.test(part);
-      const runs = linkifyTextPdf(bold ? part.slice(2, -2) : part, instanceUrl, bold ? { ...baseStyle, bold: true } : baseStyle, linkColor);
-      return Array.isArray(runs) ? runs : [runs];
-    });
-  }
-  const matches = findAllEntityMatches(text, instanceUrl);
-  if (matches.length === 0) return { text, ...baseStyle };
+/** A piece of report text: plain, bold, or a link. */
+export interface TextRun { text: string; bold?: boolean; link?: string }
 
-  const segments: any[] = [];
-  let lastIdx = 0;
+/** Text without the markdown marks that only mean something on screen: `code` and *emphasis*. */
+export function plainMarks(text: string): string {
+  return text.replace(/`([^`\n]+)`/g, '$1').replace(/(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])/g, '$1');
+}
 
-  for (const match of matches) {
-    if (match.start > lastIdx) {
-      segments.push({ text: text.slice(lastIdx, match.start), ...baseStyle });
-    }
-    segments.push({
-      text: match.text,
-      ...baseStyle,
-      color: linkColor,
-      decoration: 'underline',
-      link: match.link,
-    });
-    lastIdx = match.end;
-  }
-
-  if (lastIdx < text.length) {
-    segments.push({ text: text.slice(lastIdx), ...baseStyle });
-  }
-
-  return segments;
+/** The words shown for a link: a record URL reads as "incident record", everything else as written. */
+function linkLabel(match: EntityMatch): string {
+  const record = match.text === match.link ? findRecordRef(match.link) : null;
+  return record ? `${record.table} record` : match.text;
 }
 
 /**
- * Split a plain text string into pptxgenjs text parts where ServiceNow entities
- * become clickable hyperlinks. Returns an array of text part objects.
+ * Split report text into runs. Markdown **bold** becomes bold, code marks go, and record numbers, properties,
+ * plugins, tables and URLs become links. Every report format draws these runs in its own way.
  */
+export function textRuns(text: string, instanceUrl: string): TextRun[] {
+  const runs: TextRun[] = [];
+  for (const part of text.split(/(\*\*[^*]+\*\*)/)) {
+    if (!part) continue;
+    const bold = /^\*\*[^*]+\*\*$/.test(part);
+    const words = plainMarks(bold ? part.slice(2, -2) : part);
+    const push = (t: string, link?: string) => { if (t) runs.push({ text: t, ...(bold ? { bold } : {}), ...(link ? { link } : {}) }); };
+    let last = 0;
+    for (const match of findAllEntityMatches(words, instanceUrl)) {
+      push(words.slice(last, match.start));
+      push(linkLabel(match), match.link);
+      last = match.end;
+    }
+    push(words.slice(last));
+  }
+  return runs;
+}
+
+/** Let long ids, names and URLs wrap inside a narrow cell, after punctuation where there is any. Links keep their full target. */
+export function breakLongTokens(text: string): string {
+  return text.replace(/\S{21,}/g, (token) => token
+    .replace(/([/?&=._:-])(?=\w)/g, '$1\u200B')
+    .replace(/[^\s\u200B]{17,}/g, (piece) => piece.replace(/(.{16})(?=.)/g, '$1\u200B')));
+}
+
+/** Report text as pdfmake segments: one object for plain text, an array when it holds bold words or links. */
+export function linkifyTextPdf(text: string, instanceUrl: string, baseStyle: Record<string, any> = {}, linkColor: string = BRAND.tealText): any {
+  const segments = textRuns(text, instanceUrl).map((run) => ({
+    text: breakLongTokens(run.text),
+    ...baseStyle,
+    ...(run.bold ? { bold: true } : {}),
+    ...(run.link ? { color: linkColor, decoration: 'underline', link: run.link } : {}),
+  }));
+  if (segments.length === 0) return { text: '', ...baseStyle };
+  return segments.length === 1 && !segments[0]!.link && !segments[0]!.bold ? segments[0] : segments;
+}
+
+/** Report text as pptxgenjs text parts. */
 export function linkifyTextPptx(
   text: string,
   instanceUrl: string,
   baseOpts: Record<string, any> = {},
-  linkColor: string = BRAND.teal,
+  linkColor: string = BRAND.tealText,
 ): Array<{ text: string; options: Record<string, any> }> {
-  const matches = findAllEntityMatches(text, instanceUrl);
-  if (matches.length === 0) return [{ text, options: baseOpts }];
-
-  const parts: Array<{ text: string; options: Record<string, any> }> = [];
-  let lastIdx = 0;
-
-  for (const match of matches) {
-    if (match.start > lastIdx) {
-      parts.push({ text: text.slice(lastIdx, match.start), options: { ...baseOpts } });
-    }
-    parts.push({
-      text: match.text,
-      options: {
-        ...baseOpts,
-        color: linkColor.replace('#', ''),
-        underline: true,
-        hyperlink: { url: match.link },
-      },
-    });
-    lastIdx = match.end;
-  }
-
-  if (lastIdx < text.length) {
-    parts.push({ text: text.slice(lastIdx), options: { ...baseOpts } });
-  }
-
+  const { breakLine, ...opts } = baseOpts;
+  const parts: Array<{ text: string; options: Record<string, any> }> = textRuns(text, instanceUrl).map((run) => ({
+    text: run.text,
+    options: {
+      ...opts,
+      ...(run.bold ? { bold: true } : {}),
+      ...(run.link ? { color: linkColor.replace('#', ''), underline: { style: 'sng' }, hyperlink: { url: run.link } } : {}),
+    },
+  }));
+  if (parts.length === 0) return [{ text: '', options: baseOpts }];
+  // A line break belongs to the last part only, or every link would start a new line.
+  if (breakLine) parts.at(-1)!.options.breakLine = true;
   return parts;
 }
-
-/** NowAIKit logo as embedded base64 PNG (small 64x64 icon). */
-export const LOGO_BASE64 = [
-  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAACXBIWXMAAAsTAAALEwEAmpwYAAAF',
-  'HGlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0w',
-  'TXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRh',
-  'LyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgNy4xLWMwMDAgNzkuZWRhMmIzZiwgMjAyMS8xMS8x',
-  'NC0xMjozMDo0MiAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y',
-  'Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9',
-  'IiIvPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+AAAB8UlEQVR4',
-  'nO2bMU7DQBBF/0iUVLRUXIALcANOwA24ATdIQUNJR0dBBYiCgoKCikPkCFyA+KfYlSzLWe/Mzux6',
-  'xfwvbex5b+1xdrwkiIiIiIiIiIiIiGgEXAF4BPACYJu4nkXNAN4C+ATgO4BX+j9pU5gF8AzAVwA7',
-  'AE/1PXG9ZwB2ALwH8APAT/0c1fcFgCcA3gF4AuAhgAcA7gO4V29PANwBcBvATQDXAVwFcLnenkLV',
-  'QHITQiLgaQQcPcC+CPCb/VsHuBkB6wDXI2AdYBcBe0XAfhGwBHAvAtYA7kXACsDdCFhZz+x3ADcj',
-  'YGU9M98BXI+AlfXMegdwLwJW1jPbHcC9CKj0BH0HcCcCKuuZ5Q7gZgRU1jOrHcCdCKisZ0Y7gLsR',
-  'UFnPTHYAdyOgsp7Z7ADuRMDSemayA7gVAUvrmcUO4HYELKxn+juA+xGwsJ5Z7ACeRADpM6sdgCcR',
-  'QPrMYgfwMgL4xjoXO4CXEUB8Zr4DeB0BxGemO4AfEUB6pt8B/IoA4jP9DuBnBBCf6XcAvyKA+Ey/',
-  'A/gZAcRn+h3ArwggPtPvAH5GAPGZfgfwKwKIz/Q7gJ8RQHym3wH8igDiM/0O4GcEEJ/pd4AOcHCw',
-  'h4NdHBwQEREREREREREREY3gF4RZMZGMo+ENAAAAAElFTkSuQmCC',
-].join('');
 
 /** Font sizes used in reports */
 export const FONT_SIZES = {

@@ -57,7 +57,7 @@ export function assessmentPrompt(spec: AssessmentPromptSpec): AgentMessage[] {
     '',
     'Write in plain British English. Quote only numbers that appear in the data. Never invent records, links, scores or counts.',
     '',
-    'After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.',
+    'After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the `generate_report` tool with your full analysis.',
   ].join('\n');
   return [
     { role: 'assistant', content: { type: 'text', text } },

@@ -202,6 +202,6 @@ The documentation should be ready for direct use in a wiki, Confluence, or markd
 
 Starting application documentation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 [app]

@@ -63,6 +63,6 @@ Number each finding with a stable ID made from the area and a number, for exampl
 
 Write in plain British English. Quote only numbers that appear in the data. Never invent records, links, scores or counts.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Run a field service triage for [group] for the next 24 hours.

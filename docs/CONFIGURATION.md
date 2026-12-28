@@ -269,7 +269,7 @@ Full contract (headers, error codes, capability model): [Delegated auth](DELEGAT
 | `LLM_PROVIDER` | `anthropic` | Default provider for `nowaikit run` / `report` (`anthropic`, `openai`, `gemini`, `ollama`, `lmstudio`, `claude-cli`, `codex-cli`). API keys come from `<PROVIDER>_API_KEY`, e.g. `ANTHROPIC_API_KEY`. |
 | `NOWAIKIT_APEX_ENABLED` | `true` | `false` hides the AI skills (MCP prompts). |
 | `SCRIPT_EXEC_ENDPOINT` | | Custom script execution endpoint, see [Script execution helper](SCRIPT-EXEC-HELPER.md). |
-| `NOWAIKIT_REPORT_COMPANY`, `NOWAIKIT_REPORT_ACCENT`, `NOWAIKIT_REPORT_LOGO`, `NOWAIKIT_REPORT_FOOTER` | | White-label branding for PDF and PPTX reports. |
+| `NOWAIKIT_REPORT_COMPANY`, `NOWAIKIT_REPORT_ACCENT`, `NOWAIKIT_REPORT_LOGO`, `NOWAIKIT_REPORT_FOOTER` | | White-label branding for PDF, PowerPoint and Word reports. |
 
 The setup wizard may also write `SN_INSTANCE_GROUP`, `SN_INSTANCE_ENVIRONMENT` and `SERVICENOW_AUTH_MODE`.
 They are labels for the wizard and dashboard only and don't change how the server behaves.

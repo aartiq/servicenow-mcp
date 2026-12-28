@@ -310,6 +310,6 @@ Compile ALL findings into this structure:
 Beginning upgrade readiness check. Every finding must include the artifact type,
 name, exact code evidence, risk level, and specific remediation steps.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Run an upgrade readiness check on my ServiceNow instance for the [target_release] release. Scan every artifact type and give me a migration risk matrix.

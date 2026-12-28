@@ -411,7 +411,7 @@ const capability: CapabilityDefinition = {
             'Beginning security audit. Every finding must include its Finding ID, severity,',
             'category, concrete evidence, and a specific recommendation.',
             '',
-            'After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the `generate_report` tool with your full analysis.',
+            'After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the `generate_report` tool with your full analysis.',
           ].join('\n'),
         },
       },

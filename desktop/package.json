@@ -44,5 +44,11 @@
     "typescript": "^5.3.3",
     "vite": "^6.0.7",
     "vite-plugin-electron": "^0.28.8"
+  },
+  "overrides": {
+    "semver@~7.7.3": "^7.8.6",
+    "minimatch@^9.0.3": "^11.0.8",
+    "minimatch@^10.2.5": "^11.0.8",
+    "tar@^7.5.4": "8.1.12"
   }
 }

@@ -320,6 +320,6 @@ Compile ALL findings into this structure:
 Beginning flow audit. Every finding must include its Finding ID, severity,
 category, concrete evidence, and a specific recommendation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Run a Flow Designer audit for scope [scope]. Focus: [focus]. Analyze every flow and subflow in this scope and give me a structured report with severity ratings.

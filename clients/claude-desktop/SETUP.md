@@ -1,69 +1,55 @@
-# Claude Desktop Setup Guide
+# Claude Desktop setup
 
-Configure the ServiceNow MCP server with Claude Desktop.
+Connect Claude Desktop to ServiceNow with NowAIKit. If you'd rather install nothing, use the
+[hosted connector](https://nowaikit.com/docs/connect-claude).
 
-## Prerequisites
-
-- Node.js 20+ (`node --version`)
-- Claude Desktop installed ([download here](https://claude.ai/download))
-- ServiceNow instance URL and credentials
-
-## Step 1: Build the Server
+## The quick way
 
 ```bash
-git clone https://github.com/aartiq/nowaikit.git
-cd nowaikit
-npm install
-npm run build
+npm install -g nowaikit
+nowaikit setup     # connects to ServiceNow and writes the config for you
+nowaikit doctor    # checks the instance, sign-in, roles and config
 ```
 
-Note the absolute path to `dist/server.js` — you'll need it below.
+Use the steps below if you'd rather edit the config yourself. You need Node.js 20 or later.
 
-## Step 2: Find Your Config File
+## Edit the config yourself
 
-| OS | Config File Location |
-|----|---------------------|
+| OS | Config file |
+|----|-------------|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` (Microsoft Store build: open **Settings > Developer > Edit Config** to find it) |
 | Linux | `~/.config/Claude/claude_desktop_config.json` |
 
-## Step 3: Add the ServiceNow Server
-
-Open the config file and add the `servicenow` entry under `mcpServers`.
-
-### Basic Auth
-
-Use the ready-to-edit file at [`claude_desktop_config.basic.json`](claude_desktop_config.basic.json):
+The files [`claude_desktop_config.basic.json`](claude_desktop_config.basic.json) and
+[`claude_desktop_config.oauth.json`](claude_desktop_config.oauth.json) are ready to copy.
 
 ```json
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "basic",
         "SERVICENOW_BASIC_USERNAME": "your_username",
         "SERVICENOW_BASIC_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false",
-        "MCP_TOOL_PACKAGE": "service_desk"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-### OAuth (Recommended for Production)
-
-Use the ready-to-edit file at [`claude_desktop_config.oauth.json`](claude_desktop_config.oauth.json):
+With OAuth:
 
 ```json
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "oauth",
@@ -71,65 +57,44 @@ Use the ready-to-edit file at [`claude_desktop_config.oauth.json`](claude_deskto
         "SERVICENOW_OAUTH_CLIENT_SECRET": "your_client_secret",
         "SERVICENOW_OAUTH_USERNAME": "your_username",
         "SERVICENOW_OAUTH_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-> **Important**: Replace `/ABSOLUTE/PATH/TO` with the real path on your system. On macOS this might be `/Users/yourname/projects/servicenow-mcp/dist/server.js`.
+OAuth here signs in with a service account. To sign in as yourself, run `nowaikit setup`, choose OAuth, then
+run `nowaikit auth login`. No username or password goes in the config.
 
-## Step 4: Restart Claude Desktop
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+instead, set `MCP_TOOL_PACKAGE`, for example `service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
 
-Fully quit and reopen Claude Desktop.
+## Allow changes
 
-## Step 5: Verify
+NowAIKit starts read-only. Add `"WRITE_ENABLED": "true"` to `env`, or `"--allow-write"` to `args`, and restart
+the client. The other permissions are in the [configuration reference](../../docs/CONFIGURATION.md).
 
-Open Claude Desktop → Settings (gear icon) → Developer → MCP Servers.
+To create the OAuth app by hand, follow [ServiceNow OAuth setup](../../docs/SERVICENOW_OAUTH_SETUP.md).
 
-You should see `servicenow` listed with a **green** status indicator.
+## Check it
 
-## Step 6: Test It
-
-Start a new chat and try:
+Quit Claude Desktop fully and open it again. **Settings > Developer** should show `nowaikit` as running. Then ask:
 
 ```
 List my 5 most recent open incidents
 ```
 
-```
-Search the knowledge base for "VPN reset"
-```
+## Run a build from this repository
 
-## Enable Writes
+Run `npm install && npm run build`, then use `"command": "node"` and
+`"args": ["/absolute/path/to/nowaikit/dist/server.js"]`. The path has to be absolute.
 
-To create and update records, set `WRITE_ENABLED` to `"true"` in the config, then restart Claude Desktop:
+## Troubleshooting
 
-```json
-"WRITE_ENABLED": "true"
-```
+Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
 
-## OAuth Setup in ServiceNow
-
-1. Navigate to: **System OAuth → Application Registry → New**
-2. Select: **Create an OAuth API endpoint for external clients**
-3. Fill in:
-   - Name: `MCP Server`
-   - Redirect URL: `https://localhost/oauth_callback` (not used, but required)
-4. Save and note down the **Client ID** and **Client Secret**
-
-Full OAuth guide: [../../docs/SERVICENOW_OAUTH_SETUP.md](../../docs/SERVICENOW_OAUTH_SETUP.md)
-
-## Available Packages
-
-Set `MCP_TOOL_PACKAGE` to limit which tools are visible:
-
-| Package | Best For |
+| Problem | Solution |
 |---------|----------|
-| `service_desk` | Help desk agents |
-| `change_coordinator` | Change managers |
-| `platform_developer` | Developers |
-| `full` | All tools (default) |
-
-See [../../docs/TOOL_PACKAGES.md](../../docs/TOOL_PACKAGES.md) for the full list.
+| `nowaikit` is not running | Open **Settings > Developer** and read its log, and check that `npx -y nowaikit --version` runs in a terminal |
+| Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |

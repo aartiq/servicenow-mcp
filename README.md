@@ -41,18 +41,9 @@ nowaikit setup
 
 ## Get started (2 minutes)
 
-> Requires **Node.js 20+**.
+You need Node.js 20 or later. The wizard connects you to ServiceNow and writes your AI client's config. With OAuth it finds an existing OAuth app or creates one for you, so there are no manual steps in ServiceNow.
 
-**1. Install and run the wizard.** It connects you to ServiceNow and writes your AI client's config for you.
-
-```bash
-npm install -g nowaikit
-nowaikit setup
-```
-
-For OAuth the wizard signs in once, detects an existing OAuth app or creates one for you (with an admin sign-in), or falls back to username and password. No manual OAuth app steps. It creates the app with JWT tokens and the scopes ServiceNow's MCP servers and A2A agents expect, and on newer releases it uses a public client with PKCE (no secret).
-
-**2. Check everything.**
+**1. Check everything.**
 
 ```bash
 nowaikit doctor
@@ -60,13 +51,13 @@ nowaikit doctor
 
 It tests your instance, login, roles and AI client configs and prints a fix for anything that's wrong.
 
-**3. Sign in as yourself (per-user OAuth only).** Each user runs this once. The browser opens, you approve, and your queries run in your own ServiceNow permission context. If port 8765 is busy it falls back to 8766 or 8767.
+**2. Sign in as yourself (per-user OAuth only).** Each user runs this once. The browser opens, you approve, and your queries run in your own ServiceNow permission context. If port 8765 is busy it falls back to 8766 or 8767.
 
 ```bash
 nowaikit auth login
 ```
 
-**4. Restart your AI client** (Claude Desktop, Cursor, VS Code and so on) and start asking.
+**3. Restart your AI client** (Claude Desktop, Cursor, VS Code and so on) and start asking.
 
 **Keeping it up to date:** NowAIKit checks on startup and, when a newer version is out, asks a single **"Update now?"**. Say yes and it updates itself. You can also run `nowaikit update` any time, or `npm install -g nowaikit@latest`.
 
@@ -193,7 +184,7 @@ Set `SN_PERSONA` (or `--persona`) to a short name, or `MCP_TOOL_PACKAGE` to the 
 - **Platform development:** business rules, script includes, flows, catalog items, portals, UI Builder, scoped apps and the ServiceNow SDK (Fluent), built to [your team's own standards](docs/TEAM_STANDARDS.md).
 - **Testing and release:** [write and run ATF tests](docs/ATF.md), scan the instance, and [move update sets between instances](docs/UPDATE_SETS.md) with every preview problem explained.
 - **AI on your instance:** Otto (Now Assist) skills, AI agents, AI Control Tower, and ServiceNow's own MCP servers and A2A agents.
-- **Reports:** 40 AI skills for scans, reviews, builds and documentation, as branded PDF or PowerPoint, on demand or [on a schedule](docs/SKILLS_AND_REPORTS.md#scheduled-reports).
+- **Reports:** 40 AI skills for scans, reviews, builds and documentation, as branded PDF, PowerPoint or Word, on demand or [on a schedule](docs/SKILLS_AND_REPORTS.md#scheduled-reports).
 
 New in each version: [changelog](CHANGELOG.md).
 

@@ -78,6 +78,6 @@ Write in plain British English, use sentence-case headings, and quote only numbe
 
 ---
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Run the Instance Scan "[run_scan]" on my ServiceNow instance, then give me the Instance Scan report for [scope].

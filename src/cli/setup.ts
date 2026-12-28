@@ -1244,7 +1244,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     }
     console.log('');
     console.log(dim('  Run any capability with: ') + brand('npx nowaikit run <capability>'));
-    console.log(dim('  Supports: markdown, ') + accent('PDF (branded)') + dim(', ') + accent('PPTX (slide deck)') + dim(' output'));
+    console.log(dim('  Supports: markdown, ') + accent('PDF (branded)') + dim(', ') + accent('PPTX (slide deck)') + dim(', ') + accent('DOCX (Word)') + dim(' output'));
     console.log(dim('  Generate reports:      ') + brand('npx nowaikit report scan-health --format pdf'));
     console.log(dim('  Supports: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Ollama') + dim(' (BYOK — bring your own key)'));
     console.log('');

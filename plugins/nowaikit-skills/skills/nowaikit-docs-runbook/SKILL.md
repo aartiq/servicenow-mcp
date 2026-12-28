@@ -192,6 +192,6 @@ Use query_records and list_flows to document:
 
 Starting runbook generation.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 [service]

@@ -25,16 +25,16 @@ scheduled job needs `WRITE_ENABLED=true` and `SCRIPTING_ENABLED=true`. Updating 
 | `get_instance_audit` | Things that go wrong quietly on the instance | Table and Stats API | Read |
 | `get_product_usage` | Subscriptions, and what people use | Table and Stats API | Read |
 
-## PDF and PPTX reports
+## PDF, PowerPoint and Word reports
 
-`generate_report` turns any skill's analysis into a branded PDF or slide deck, with a cover page, an
+`generate_report` turns any skill's analysis into a branded PDF, slide deck or Word document, with a cover page, an
 executive summary, severity charts, a findings table and links to your instance. A findings register (CSV
 and JSON) is saved next to it.
 
 ```
 generate_report:
   content: <markdown from any skill>
-  format: pdf             # or pptx
+  format: pdf             # or pptx, or docx
   title: "Instance Health Scan"
   capability: scan-health # optional, used in the filename
 # Returns: { success, file_path, size_bytes, format, sections, message }
