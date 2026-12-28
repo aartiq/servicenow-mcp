@@ -12,6 +12,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
+import { totalBehind } from '../utils/counts.js';
 
 export interface PlanContext {
   /** Capability arguments (CLI -t, -s, -f and --arg key=value). */
@@ -475,7 +476,8 @@ export async function gatherPlan(
           return id && SYS_ID_RE.test(String(id)) ? { ...rec, record_url: url(recTable, String(id)) } : rec;
         });
         // For a step built from earlier results, `why` explains a skip. It must not reach the model when the step ran.
-        results[s.key] = { table: q.table, count: records.length, list_url: listUrlFor(client, q.table, q.query ?? ''), records, ...(s.why && typeof s.query !== 'function' ? { about: s.why } : {}) };
+        const total = await totalBehind(client, q.table, q.query ?? '', r, q.limit ?? 25);
+        results[s.key] = { table: q.table, count: records.length, ...(total !== records.length ? { total_matching: total } : {}), list_url: listUrlFor(client, q.table, q.query ?? ''), records, ...(s.why && typeof s.query !== 'function' ? { about: s.why } : {}) };
         coverage.push({ key: s.key, status: records.length ? 'gathered' : 'empty', detail: q.table });
       } else {
         const st = typeof s.stats === 'function' ? s.stats(ctx) : s.stats;
@@ -488,7 +490,7 @@ export async function gatherPlan(
           const o: Record<string, unknown> = {};
           for (const g of r.groupby_fields || []) o[g.field] = g.display_value || g.value || '';
           o.count = Number(r.stats?.count ?? 0);
-          for (const [k, v] of Object.entries(r.stats?.avg || {})) o[`avg_${k}`] = Math.round((Number(v) || 0) * 100) / 100;
+          for (const [k, v] of Object.entries(r.stats?.avg || {})) o[`avg_${k}`] = v === '' || v === null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100) / 100;
           for (const [k, v] of Object.entries(r.stats?.sum || {})) o[`sum_${k}`] = Number(v) || 0;
           return o;
         }).sort((a, b) => Number(b.count) - Number(a.count)).slice(0, 40);

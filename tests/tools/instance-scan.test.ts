@@ -67,6 +67,7 @@ function fakeScanInstance() {
     if (table === 'scan_finding' && groupBy === 'source_table') return agg([['sys_user', 5], ['sys_script', 2]]);
     if (table === 'scan_check' && groupBy === 'category') return agg([['security', 10], ['performance', 4]]);
     if (table === 'scan_result' && groupBy === 'state') return agg([['complete', 2]]);
+    if (table === 'scan_check_suite' && groupBy === 'active') return agg([['true', 1]]);
     return [];
   });
   return {

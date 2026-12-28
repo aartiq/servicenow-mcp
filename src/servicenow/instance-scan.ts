@@ -25,6 +25,7 @@
 import type { ServiceNowClient } from './client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { queryIn } from '../utils/counts.js';
 
 export const SCAN_CATEGORIES = ['security', 'performance', 'upgradability', 'manageability', 'user_experience'] as const;
 
@@ -143,10 +144,10 @@ async function comboLabels(client: ServiceNowClient, combos: any[]): Promise<Map
   const sourceIds = [...new Set(combos.flatMap((c) => refValue(c.sources).split(',').filter(Boolean)))];
   const labels = new Map<string, string[]>();
   if (!sourceIds.length) return labels;
-  const sources = await client.queryRecords({ table: 'scan_source', query: `sys_idIN${sourceIds.join(',')}`, fields: 'sys_id,table,record_id', limit: 500 });
+  const sources = await queryIn(client, { table: 'scan_source', fields: 'sys_id,table,record_id' }, 'sys_id', sourceIds, 5000);
   const suiteIds = sources.records.filter((s: any) => refValue(s.table) === 'scan_check_suite').map((s: any) => refValue(s.record_id));
   const suites = suiteIds.length
-    ? await client.queryRecords({ table: 'scan_check_suite', query: `sys_idIN${suiteIds.join(',')}`, fields: 'sys_id,name', limit: 500 })
+    ? await queryIn(client, { table: 'scan_check_suite', fields: 'sys_id,name' }, 'sys_id', suiteIds, 5000)
     : { records: [] as any[] };
   const suiteName = new Map(suites.records.map((s: any) => [refValue(s.sys_id), refValue(s.name)]));
   const sourceLabel = new Map(sources.records.map((s: any) => {
@@ -171,10 +172,11 @@ export async function listScanRuns(client: ServiceNowClient, maxCombos = 25): Pr
     const id = refValue(c.sys_id);
     const [results, recent] = await Promise.all([
       client.queryRecords({ table: 'scan_result', query: `combo=${id}^ORDERBYDESCsys_created_on`, fields: RESULT_FIELDS, limit: 2 }),
-      safe(() => client.runAggregateQuery('scan_result', 'state', 'COUNT', `combo=${id}^sys_created_on>=javascript:gs.daysAgoStart(30)`), [] as any[]),
+      safe(() => client.runAggregateQuery('scan_result', 'state', 'COUNT', `combo=${id}^sys_created_on>=javascript:gs.daysAgoStart(30)`), null as any),
     ]);
     const [latest, previous] = results.records.map(toResultRow);
-    const recentCount = (Array.isArray(recent) ? recent : []).reduce((n: number, r: any) => n + num(r?.stats?.count), 0);
+    // A refused count is left out rather than shown as no runs.
+    const recentCount = recent === null ? undefined : (Array.isArray(recent) ? recent : []).reduce((n: number, r: any) => n + num(r?.stats?.count), 0);
     return {
       combo: id,
       scans: labels.get(id) ?? [],
@@ -323,6 +325,7 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
   const perTable = new Map<string, number>();
   const perApp = new Map<string, number>();
   let muted = 0;
+  let mutedUnknown = false;
   await Promise.all(focus.map(async (f) => {
     const [nowRows, prevRows, tableRows, appRows, famRows, mutedRows] = await Promise.all([
       aggregate(client, 'scan_finding', 'check', `result=${f.current.sys_id}^muted=false`),
@@ -330,14 +333,15 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
       aggregate(client, 'scan_finding', 'source_table', `result=${f.current.sys_id}^muted=false`),
       safe(() => aggregate(client, 'scan_finding', 'sys_package.name', `result=${f.current.sys_id}^muted=false^sys_packageISNOTEMPTY`), []),
       safe(() => aggregate(client, 'scan_finding', 'product_family', `result=${f.current.sys_id}^muted=false^product_familyISNOTEMPTY`), []),
-      safe(() => aggregate(client, 'scan_finding', 'muted', `result=${f.current.sys_id}^muted=true`), []),
+      safe(() => aggregate(client, 'scan_finding', 'muted', `result=${f.current.sys_id}^muted=true`), null as Awaited<ReturnType<typeof aggregate>> | null),
     ]);
     for (const r of nowRows) perCheckNow.set(r.key, (perCheckNow.get(r.key) ?? 0) + r.count);
     for (const r of prevRows) perCheckPrev.set(r.key, (perCheckPrev.get(r.key) ?? 0) + r.count);
     for (const r of tableRows) perTable.set(r.key || '(no table)', (perTable.get(r.key || '(no table)') ?? 0) + r.count);
     const apps = appRows.length ? appRows : famRows;
     for (const r of apps) perApp.set(r.key, (perApp.get(r.key) ?? 0) + r.count);
-    muted += mutedRows.reduce((n, r) => n + r.count, 0);
+    if (mutedRows) muted += mutedRows.reduce((n, r) => n + r.count, 0);
+    else mutedUnknown = true;
   }));
 
   const checkIds = [...new Set([...perCheckNow.keys(), ...perCheckPrev.keys()])].filter(Boolean);
@@ -434,6 +438,7 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
   };
   if (categories) notes.push(`Only checks in categories: ${categories.join(', ')}. Table and app counts cover all categories of the analysed results.`);
   if (muted) notes.push(`${muted} findings in the analysed results are muted and left out of the counts.`);
+  if (mutedUnknown) notes.push('Muted findings could not be counted. They are left out of the counts either way.');
   if (ranked.length > topIds.length) notes.push(`${ranked.length - topIds.length} more checks with findings are not listed.`);
 
   if (opts.compact) return summary;
@@ -444,10 +449,10 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
       aggregate(client, 'scan_check', 'category', 'active=true'),
       aggregate(client, 'scan_check', 'priority', 'active=true'),
       aggregate(client, 'scan_check', 'sys_class_name', 'active=true'),
-      client.queryRecords({ table: 'scan_check_suite', query: 'active=true', fields: 'sys_id', limit: 1000 }),
+      aggregate(client, 'scan_check_suite', 'active', 'active=true'),
       aggregate(client, 'scan_check', 'active', 'active=false'),
-      safe(() => aggregate(client, 'scan_mute_rule', 'sys_class_name'), []),
-      safe(() => aggregate(client, 'scan_queue', 'status'), []),
+      safe(() => aggregate(client, 'scan_mute_rule', 'sys_class_name'), null as Awaited<ReturnType<typeof aggregate>> | null),
+      safe(() => aggregate(client, 'scan_queue', 'status'), null as Awaited<ReturnType<typeof aggregate>> | null),
       safe(() => client.queryRecords({ table: 'sys_properties', query: 'nameSTARTSWITHglide.scan.^ORname=glide.buildtag.last', fields: 'name,value', limit: 30 }), { count: 0, records: [] as any[] }),
       aggregate(client, 'scan_result', 'state', 'sys_created_on>=javascript:gs.daysAgoStart(30)'),
     ]);
@@ -456,9 +461,9 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
       active_checks_by_priority: sumByKey(byPrio, (k) => PRIORITY_LABEL[k] ?? (k || '(none)')),
       active_checks_by_type: sumByKey(byType, (k) => k.replace(/^scan_/, '')),
       inactive_checks: inactive.reduce((n, r) => n + r.count, 0),
-      active_suites: suites.records.length,
-      mute_rules: mutes.reduce((n, r) => n + r.count, 0),
-      queued_scans: sumByKey(queued),
+      active_suites: suites.reduce((n, r) => n + r.count, 0),
+      mute_rules: mutes ? mutes.reduce((n, r) => n + r.count, 0) : 'not readable',
+      queued_scans: queued ? sumByKey(queued) : 'not readable',
       scan_results_last_30_days: sumByKey(recent),
       // The release the instance runs (e.g. glide-australia-...), so the report can name it.
       release: refValue((props.records as any[]).find((p) => refValue(p.name) === 'glide.buildtag.last')?.value) || undefined,
@@ -488,6 +493,7 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
     }));
     return {
       ai_related_checks: list.length,
+      ...(aiChecks.has_more ? { ai_related_checks_note: `More than ${list.length} checks match, so the figures here cover the first ${list.length}.` } : {}),
       active_ai_related_checks: list.filter((c) => c.active).length,
       checks: list.slice(0, 30),
       ai_agents_on_instance: agents.length ? agents.reduce((n, r) => n + r.count, 0) : 'not readable or not installed',

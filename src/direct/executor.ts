@@ -16,6 +16,7 @@ import type { CapabilityDefinition } from '../prompts/types.js';
 import { getInstanceScanSummary, isScanCategory, parseScanSpec, startInstanceScan, waitForInstanceScan } from '../servicenow/instance-scan.js';
 import { executeTool, getCatalogTool } from '../tools/index.js';
 import { DATA_PLANS, gatherPlan, type CoverageEntry } from './data-plans.js';
+import { totalBehind } from '../utils/counts.js';
 
 const SYS_ID_RE = /^[0-9a-f]{32}$/i;
 
@@ -252,7 +253,7 @@ async function gatherData(
         case 'query_records': {
           if (table) {
             const data = withUrls(client, table, await client.queryRecords({ table, limit: 50 }));
-            results[`${table}_records`] = { count: data.count, sample: data.records.slice(0, 10) };
+            results[`${table}_records`] = { count: await totalBehind(client, table, '', data, 50), sample: data.records.slice(0, 10) };
           }
           break;
         }
