@@ -88,7 +88,7 @@ describe('machine learning risk', () => {
 
 describe('get_license_compliance', () => {
   it('calls more use than licenses under-licensed, with the shortfall', async () => {
-    const r = await start({ alm_license: [{ sys_id: X, display_name: 'CAD', license_count: '10', license_inuse: '14', rights: '10', allocated: '14' }] }).run('get_license_compliance');
+    const r = await start({ alm_license: [{ sys_id: X, display_name: 'CAD', rights: '10', allocations_available: '-4' }] }).run('get_license_compliance');
     expect(JSON.stringify(r)).toContain('under-licensed');
     expect(JSON.stringify(r)).toContain('"shortfall":4');
   });

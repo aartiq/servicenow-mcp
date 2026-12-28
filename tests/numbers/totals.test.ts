@@ -52,13 +52,18 @@ describe('record counts', () => {
   });
 
   it('list_property_categories counts every property', async () => {
-    const r = await run({ sys_properties: many(2500, (i) => ({ name: `p${i}`, category: i < 2100 ? 'mail' : 'ui' })) }, 'list_property_categories');
-    expect(JSON.stringify(r)).toContain('2100');
-    expect(JSON.stringify(r)).toContain('400');
+    const r = await run({
+      sys_properties: many(2600, (i) => ({ name: `p${i}` })),
+      sys_properties_category_m2m: many(2500, (i) => ({ property: id(i), 'category.name': i < 2100 ? 'mail' : 'ui', 'category.title': '' }), 'b'),
+    }, 'list_property_categories');
+    expect(r).toMatchObject({ total_categories: 2, uncategorised: 100, categories: [{ category: 'mail', count: 2100 }, { category: 'ui', count: 400 }] });
   });
 
   it('export_properties says how many properties were left out', async () => {
-    const r = await run({ sys_properties: many(800, (i) => ({ name: `p${i}`, value: '1', category: 'mail' })) }, 'export_properties', { category: 'mail' });
+    const r = await run({
+      sys_properties: many(900, (i) => ({ name: `p${i}`, value: '1' })),
+      sys_properties_category_m2m: many(800, (i) => ({ property: id(i), 'category.name': 'mail', 'category.title': '' }), 'b'),
+    }, 'export_properties', { category: 'mail' });
     expect(r).toMatchObject({ count: 500, total_matching: 800 });
     expect(r.note).toContain('first 500');
   });
@@ -186,11 +191,11 @@ describe('machine learning helpers', () => {
 
 describe('assets, performance analytics and DevOps', () => {
   it('get_license_compliance says how many licenses are not in the report', async () => {
-    const r = await run({ alm_license: many(260, { display_name: 'L', license_count: '10', license_inuse: '5' }) }, 'get_license_compliance');
+    const r = await run({ alm_license: many(260, { display_name: 'L', rights: '10', allocations_available: '5' }) }, 'get_license_compliance');
     expect(r.total_licenses).toBe(260);
   });
   it('get_license_optimization says how many licenses were checked', async () => {
-    const r = await run({ alm_license: many(260, { display_name: 'L', license_count: '10', license_inuse: '5', rights: '10', allocated: '5' }) }, 'get_license_optimization');
+    const r = await run({ alm_license: many(260, { display_name: 'L', rights: '10', allocations_available: '5' }) }, 'get_license_optimization');
     expect(r).toMatchObject({ total_licenses: 260, licenses_checked: 100 });
   });
   it('get_pa_job counts every indicator', async () => {
