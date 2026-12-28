@@ -90,10 +90,11 @@ describe('executeDiscoveryToolCall', () => {
   });
 
   it('returns schema from record probe when sys_dictionary is empty', async () => {
-    // First call: sys_dictionary returns no results
+    // The table hierarchy and sys_dictionary return no results
     (mockClient.queryRecords as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ count: 0, records: [] })
-      // Second call: table probe returns a record
+      .mockResolvedValueOnce({ count: 0, records: [] })
+      // Then the table probe returns a record
       .mockResolvedValueOnce({
         count: 1,
         records: [{ sys_id: 'abc123', name: 'Test Server', ip_address: '10.0.0.1', sys_class_name: 'cmdb_ci_server' }],
@@ -110,6 +111,7 @@ describe('executeDiscoveryToolCall', () => {
 
   it('throws for non-existent tables when both sys_dictionary and probe are empty', async () => {
     (mockClient.queryRecords as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ count: 0, records: [] })
       .mockResolvedValueOnce({ count: 0, records: [] })
       .mockResolvedValueOnce({ count: 0, records: [] });
 

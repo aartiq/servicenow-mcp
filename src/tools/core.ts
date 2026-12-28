@@ -25,6 +25,7 @@ import { runWithToolCall } from '../utils/call-context.js';
 import { getDelegatedAuth } from '../utils/request-context.js';
 import { interpretSearch } from './nl-search.js';
 import { contextFor } from './gate.js';
+import { hasMore, more, queryAll, totalBehind } from '../utils/counts.js';
 
 /** Compute a before→after diff for the fields being changed. */
 function computeDiff(before: Record<string, any>, fields: Record<string, any>) {
@@ -57,7 +58,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'get_table_schema',
-      description: 'List a table\'s field names with one sample value each, read from a single record. Types, labels and mandatory flags are not included, and an empty or unreadable table returns no columns. Use discover_table for the dictionary definition, get_mandatory_fields for required fields, and list_table_config for scripts and rules on the table. Read-only.',
+      description: 'List a table\'s fields from sys_dictionary, including those inherited from parent tables: name, label, type, length, mandatory flag, reference table and one sample value. If the dictionary cannot be read, the names come from one sample record and a note says so. Use get_mandatory_fields for what a form requires, and list_table_config for scripts and rules on the table. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -237,7 +238,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'cmdb_health_dashboard',
-      description: 'Measure how many servers (cmdb_ci_server) have an IP address, OS and serial number, and how many network adapters have an IP and MAC address. It reads up to 1000 rows of each class and says when the figures are a sample. For CSDM maturity use get_csdm_health, for other tables check_table_completeness, and for duplicates cmdb_find_duplicates. Read-only.',
+      description: 'Measure how many servers (cmdb_ci_server) have an IP address, OS and serial number, and how many network adapters have an IP and MAC address. Every CI of both classes is counted. For CSDM maturity use get_csdm_health, for other tables check_table_completeness, and for duplicates cmdb_find_duplicates. Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
     },
     {
@@ -421,13 +422,14 @@ export async function executeCoreToolCall(
       // A full page means there may be more. Say so, and say where the next page starts.
       const pageSize = Math.min(Number(params.limit) > 0 ? Number(params.limit) : 10, 1000);
       const offset = Number(params.offset) > 0 ? Number(params.offset) : 0;
-      const more = response.count >= pageSize;
+      const morePages = hasMore(response, pageSize);
       return {
         count: response.count,
+        has_more: morePages,
         records: response.records,
-        ...(more ? { has_more: true, next_offset: offset + response.count } : {}),
+        ...(morePages ? { next_offset: offset + pageSize } : {}),
         summary: `Found ${response.count} record(s) in "${params.table}"` +
-          (more ? `. This is a full page of ${pageSize}, so more may match: call again with offset ${offset + response.count}, or use get_table_record_count for the total.` : ''),
+          (morePages ? `. More records match than this page of ${pageSize}: call again with offset ${offset + pageSize}, or use get_table_record_count for the total.` : ''),
       };
     }
     case 'get_table_schema':
@@ -556,14 +558,16 @@ export async function executeCoreToolCall(
       const interpreted = interpretSearch(args.query);
       const limit = Math.min(Number(args.limit) > 0 ? Number(args.limit) : 10, 100);
       const found = await client.queryRecords({ table: interpreted.table, query: `${interpreted.query}^ORDERBYDESCsys_updated_on`, limit, displayValue: 'all' });
+      const total = await totalBehind(client, interpreted.table, interpreted.query, found, limit);
       return {
-        count: found.count,
+        count: found.count, ...more(found),
         records: found.records,
         interpreted,
-        summary: `Found ${found.count} of ${interpreted.table_label} (${interpreted.table})` +
+        total_matching: total,
+        summary: `Found ${total} of ${interpreted.table_label} (${interpreted.table})` +
           `${interpreted.filters.length ? `, ${interpreted.filters.join(', ')}` : ''}` +
           `${interpreted.keywords.length ? `, matching ${interpreted.keywords.map((k) => `"${k}"`).join(' and ')}` : ''}.` +
-          `${found.count >= limit ? ` Showing the first ${limit}: raise limit or narrow the request.` : ''}`,
+          `${total !== found.count ? ` Showing the first ${found.count}: raise limit or narrow the request.` : ''}`,
         note: 'Keyword search: the table and filters were picked from the words in the request, and every keyword must appear in a text field. ' +
           'It is not semantic. Use ai_search for meaning-based search, or query_records with the query above to refine.',
       };
@@ -740,9 +744,9 @@ export async function explainUnknownFields(client: ServiceNowClient, params: Que
   if (!wanted.length) return err;
   try {
     const tables = await tableHierarchy(client, params.table);
-    const dict = await client.queryRecords({
-      table: 'sys_dictionary', query: `nameIN${tables.join(',')}^elementISNOTEMPTY`, fields: 'element', limit: 2000,
-    });
+    const dict = await queryAll(client, {
+      table: 'sys_dictionary', query: `nameIN${tables.join(',')}^elementISNOTEMPTY`, fields: 'element',
+    }, 10_000);
     const known = new Set((dict.records as any[]).map((r) => String(r.element?.value ?? r.element ?? '').toLowerCase()));
     if (known.size === 0) return err;
     known.add('sys_id');

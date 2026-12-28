@@ -57,7 +57,10 @@ export interface QueryRecordsParams {
 }
 
 export interface QueryRecordsResponse {
+  /** Rows in this page, not how many match. */
   count: number;
+  /** True when more records match than this page and the pages before it hold. */
+  has_more?: boolean;
   records: ServiceNowRecord[];
 }
 

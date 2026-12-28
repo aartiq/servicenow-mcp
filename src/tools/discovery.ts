@@ -5,11 +5,13 @@
  * Tools:
  *   discover_table: Discover a table's schema and register dynamic CRUD tools
  */
-import type { ServiceNowClient } from '../servicenow/client.js';
+import { validateTableName, type ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { schemaCache, type ColumnSchema } from './schema-cache.js';
 import { requireWrite } from '../utils/permissions.js';
+import { queryAll } from '../utils/counts.js';
+import { tableHierarchy } from '../servicenow/mandatory-fields.js';
 
 export function getDiscoveryToolDefinitions() {
   return [
@@ -47,6 +49,7 @@ export async function executeDiscoveryToolCall(
   if (!table || typeof table !== 'string') {
     throw new ServiceNowError('table is required', 'INVALID_REQUEST');
   }
+  validateTableName(table);
 
   // Check cache first (scoped to this instance so tenants never share discovered schema)
   const cached = schemaCache.get(table, client.instanceHost);
@@ -64,14 +67,19 @@ export async function executeDiscoveryToolCall(
   }
 
   // Query sys_dictionary for detailed schema
-  const dictResult = await client.queryRecords({
-    table: 'sys_dictionary',
-    query: `name=${qv(table)}^elementISNOTEMPTY^internal_type!=collection`,
-    fields: 'element,internal_type,column_label,max_length,mandatory,reference,read_only,default_value',
-    limit: 200,
+  // A table also has the columns of the tables it extends (incident has those of task).
+  let inheritedNote: string | undefined;
+  const chain = await tableHierarchy(client, table).catch(() => {
+    inheritedNote = 'The parent tables could not be read (sys_db_object), so inherited columns are missing here.';
+    return [table];
   });
+  const dictResult = await queryAll(client, {
+    table: 'sys_dictionary',
+    query: `${chain.length > 1 ? `nameIN${chain.map((t) => qv(t)).join(',')}` : `name=${qv(table)}`}^elementISNOTEMPTY^internal_type!=collection`,
+    fields: 'name,element,internal_type,column_label,max_length,mandatory,reference,read_only,default_value',
+  }, 10_000);
 
-  if (dictResult.count === 0) {
+  if (dictResult.records.length === 0) {
     // Fallback: try to query the table directly to verify it exists
     try {
       const probe = await client.queryRecords({ table, limit: 1 });
@@ -107,7 +115,11 @@ export async function executeDiscoveryToolCall(
   }
 
   // Parse sys_dictionary results into ColumnSchema
-  const columns: ColumnSchema[] = dictResult.records.map((r: any) => ({
+  // The table's own columns first; an override on a child table wins over the parent's entry.
+  const rank = (r: any) => Math.max(chain.indexOf(String(r.name?.value ?? r.name ?? table)), 0);
+  const byElement = new Map<string, any>();
+  for (const r of [...dictResult.records].sort((a, b) => rank(a) - rank(b))) if (!byElement.has(r.element)) byElement.set(r.element, r);
+  const columns: ColumnSchema[] = [...byElement.values()].map((r: any) => ({
     element: r.element,
     internal_type: r.internal_type || 'string',
     label: r.column_label || r.element,
@@ -133,6 +145,7 @@ export async function executeDiscoveryToolCall(
       reference: c.reference,
     })),
     available_tools: toolNames,
+    ...(inheritedNote ? { note: inheritedNote } : {}),
   };
 }
 

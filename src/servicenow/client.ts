@@ -216,11 +216,22 @@ export function validateQuery(query: string): string {
 
 /** Row cap for the list helpers that used to send no limit at all. */
 const LIST_LIMIT = 1000;
-/** Rows sampled per class by the CMDB health dashboard. */
-const HEALTH_SAMPLE = 1000;
-function limitNote(returned: number): { truncated?: true; note?: string } {
-  return returned >= LIST_LIMIT
-    ? { truncated: true, note: `Showing the first ${LIST_LIMIT} rows. More may exist: use query_records with limit and offset to page.` }
+
+/** One field of a table, as sys_dictionary defines it. */
+export interface TableField {
+  element: string;
+  label: string;
+  type: string;
+  max_length?: number;
+  mandatory: boolean;
+  reference?: string;
+  display?: boolean;
+  inherited_from?: string;
+}
+
+function limitNote(hasMore: boolean): { truncated?: true; note?: string } {
+  return hasMore
+    ? { truncated: true, note: `Showing the first ${LIST_LIMIT} rows. More exist: use query_records with limit and offset to page.` }
     : {};
 }
 
@@ -588,7 +599,8 @@ export class ServiceNowClient {
    */
   private async request<T>(
     url: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    onHeaders?: (headers: Headers) => void
   ): Promise<T> {
     let lastError: Error | undefined;
     let reauthed = false;   // one-shot OAuth token refresh on a 401
@@ -699,6 +711,7 @@ export class ServiceNowClient {
           throw new ServiceNowError(errorMessage, errorCode);
         }
 
+        onHeaders?.(response.headers);
         // A successful DELETE (and some other 2xx responses) return 204 No Content with an empty
         // body. Calling response.json() on an empty body throws, which previously surfaced a
         // *successful* delete as a bogus "No Record found"/parse error. Treat an empty or
@@ -779,6 +792,28 @@ export class ServiceNowClient {
     throw new Error('Request failed after retries');
   }
 
+  /** One page of a list. `has_more` says whether further rows match. */
+  private async listPage(url: string, limit: number, offset = 0): Promise<{ rows: ServiceNowRecord[]; has_more: boolean }> {
+    // X-Total-Count is how many rows the query matches before access rules hide any, so it is right
+    // for "is there another page" (a page can be short of its limit and still not be the last one),
+    // but it is not a total to report.
+    let matching: number | undefined;
+    const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url, {}, (headers) => {
+      const raw = headers?.get?.('x-total-count');
+      if (raw && /^\d+$/.test(raw)) matching = Number(raw);
+    });
+    const rows = response.result;
+    return { rows, has_more: matching === undefined ? rows.length >= limit : offset + limit < matching };
+  }
+
+  /** How many records match, counted by the stats API. Throws when it gives no count. */
+  private async countOf(table: string, query = ''): Promise<number> {
+    const rows = await this.runStats(table, { query });
+    const raw = rows[0]?.stats?.count;
+    if (raw === undefined || raw === '' || !Number.isFinite(Number(raw))) throw new ServiceNowError(`ServiceNow did not return a record count for ${table}.`, 'QUERY_FAILED');
+    return Number(raw);
+  }
+
   /**
    * Query records from a ServiceNow table
    */
@@ -844,12 +879,9 @@ export class ServiceNowClient {
     logger.debug(`Query: ${params.query || 'none'}`);
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')), params.offset ?? 0);
 
-      return {
-        count: response.result.length,
-        records: response.result,
-      };
+      return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
       if (error instanceof ServiceNowError) {
         throw error;
@@ -925,6 +957,57 @@ export class ServiceNowClient {
   }
 
   /**
+   * The fields of a table from sys_dictionary, including those inherited from its parent tables.
+   * Throws when the dictionary is not readable.
+   */
+  async tableFields(tableName: string): Promise<{ tables: string[]; fields: TableField[]; note?: string }> {
+    validateTableName(tableName);
+    const text = (v: any): string => String((v && typeof v === 'object' ? v.value : v) ?? '');
+    const tables = [tableName];
+    let note: string | undefined;
+    for (let current = tableName; tables.length < 10;) {
+      const row = await this.queryRecords({ table: 'sys_db_object', query: `name=${current}`, fields: 'name,super_class.name', limit: 1 })
+        .then((r) => r.records[0] as any)
+        .catch(() => undefined);
+      if (!row) { note = `The parent of ${current} could not be read (sys_db_object), so inherited fields may be missing.`; break; }
+      const parent = text(row['super_class.name']);
+      if (!parent || tables.includes(parent)) break;
+      tables.push(parent);
+      current = parent;
+    }
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += LIST_LIMIT) {
+      const page = await this.queryRecords({
+        table: 'sys_dictionary',
+        query: `nameIN${tables.join(',')}^elementISNOTEMPTY^ORDERBYelement^ORDERBYsys_id`,
+        fields: 'name,element,column_label,internal_type,max_length,mandatory,reference,display,active',
+        limit: LIST_LIMIT,
+        ...(offset ? { offset } : {}),
+      });
+      rows.push(...page.records);
+      if (!page.has_more) break;
+    }
+    // A field defined on the table itself wins over the same field on a parent.
+    const byName = new Map<string, any>();
+    for (const r of rows) {
+      if (text(r.active) === 'false') continue;
+      const seen = byName.get(text(r.element));
+      if (!seen || tables.indexOf(text(r.name)) < tables.indexOf(text(seen.name))) byName.set(text(r.element), r);
+    }
+    const fields = [...byName.entries()].map(([element, r]): TableField => ({
+      element,
+      label: text(r.column_label),
+      type: text(r.internal_type),
+      ...(text(r.max_length) ? { max_length: Number(text(r.max_length)) } : {}),
+      mandatory: text(r.mandatory) === 'true',
+      ...(text(r.reference) ? { reference: text(r.reference) } : {}),
+      ...(text(r.display) === 'true' ? { display: true } : {}),
+      ...(text(r.name) !== tableName ? { inherited_from: text(r.name) } : {}),
+    }));
+    return { tables, fields, ...(note ? { note } : {}) };
+  }
+
+  /**
    * Get table schema/structure
    */
   async getTableSchema(tableName: string): Promise<any> {
@@ -937,26 +1020,29 @@ export class ServiceNowClient {
     logger.info(`Getting schema for table: ${tableName}`);
 
     try {
-      // Get table structure by querying with limit=1
+      // One record, for an example value of each field.
       const response = await this.request<ServiceNowApiResponse<any[]>>(url);
+      const sample: Record<string, any> = response.result?.[0] ?? {};
+      const withSample = (element: string) => (element in sample ? { value_sample: sample[element] } : {});
 
-      // Extract field names and types from the result
-      if (response.result && response.result.length > 0) {
-        const sample = response.result[0];
-        const columns = Object.keys(sample).map(key => ({
-          element: key,
-          value_sample: sample[key],
-        }));
-
+      const dictionary = await this.tableFields(tableName)
+        .catch((err: unknown) => ({ tables: [tableName], fields: [] as TableField[], note: `sys_dictionary could not be read (${(err instanceof Error ? err.message : String(err)).split('\n')[0]})` }));
+      if (!dictionary.fields.length) {
         return {
           table: tableName,
-          columns,
+          columns: Object.keys(sample).map((element) => ({ element, value_sample: sample[element] })),
+          note: `${dictionary.note ?? 'sys_dictionary returned no fields for this table'}. The columns come from one sample record, without types or labels, so some may be missing.`,
         };
       }
-
+      const known = new Set(dictionary.fields.map((f) => f.element));
       return {
         table: tableName,
-        columns: [],
+        inherits_from: dictionary.tables.slice(1),
+        columns: [
+          ...dictionary.fields.map((f) => ({ ...f, ...withSample(f.element) })),
+          ...Object.keys(sample).filter((k) => !known.has(k)).map((element) => ({ element, value_sample: sample[element] })),
+        ],
+        ...(dictionary.note ? { note: dictionary.note } : {}),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1098,12 +1184,9 @@ export class ServiceNowClient {
     logger.info('Searching CMDB CIs');
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')));
 
-      return {
-        count: response.result.length,
-        records: response.result,
-      };
+      return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
       if (error instanceof ServiceNowError) {
         throw error;
@@ -1135,12 +1218,13 @@ export class ServiceNowClient {
     logger.info(`Listing relationships for CI: ${ciSysId}`);
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, LIST_LIMIT);
 
       return {
-        count: response.result.length,
-        relationships: response.result,
-        ...limitNote(response.result.length),
+        count: page.rows.length,
+        has_more: page.has_more,
+        relationships: page.rows,
+        ...limitNote(page.has_more),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1166,12 +1250,13 @@ export class ServiceNowClient {
     logger.info('Listing discovery schedules');
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, LIST_LIMIT);
 
       return {
-        count: response.result.length,
-        schedules: response.result,
-        ...limitNote(response.result.length),
+        count: page.rows.length,
+        has_more: page.has_more,
+        schedules: page.rows,
+        ...limitNote(page.has_more),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1197,12 +1282,13 @@ export class ServiceNowClient {
     logger.info('Listing MID servers');
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, LIST_LIMIT);
 
       return {
-        count: response.result.length,
-        mid_servers: response.result,
-        ...limitNote(response.result.length),
+        count: page.rows.length,
+        has_more: page.has_more,
+        mid_servers: page.rows,
+        ...limitNote(page.has_more),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1233,12 +1319,9 @@ export class ServiceNowClient {
     logger.info('Listing active events');
 
     try {
-      const response = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(url);
+      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')));
 
-      return {
-        count: response.result.length,
-        records: response.result,
-      };
+      return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
       if (error instanceof ServiceNowError) {
         throw error;
@@ -1259,44 +1342,34 @@ export class ServiceNowClient {
     logger.info('Getting CMDB health metrics');
 
     try {
-      // Get server metrics
-      const serversUrl = `${this.baseUrl}/api/now/table/cmdb_ci_server?sysparm_fields=sys_id,ip_address,os,serial_number&sysparm_limit=${HEALTH_SAMPLE}`;
-      const serversResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(serversUrl);
-
-      const servers = serversResponse.result;
-      const serversWithIp = servers.filter(s => s.ip_address).length;
-      const serversWithOs = servers.filter(s => s.os).length;
-      const serversWithSerial = servers.filter(s => s.serial_number).length;
-
-      // Get network device metrics
-      const networkUrl = `${this.baseUrl}/api/now/table/cmdb_ci_network_adapter?sysparm_fields=sys_id,ip_address,mac_address&sysparm_limit=${HEALTH_SAMPLE}`;
-      const networkResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(networkUrl);
-
-      const network = networkResponse.result;
-      const networkWithIp = network.filter(n => n.ip_address).length;
-      const networkWithMac = network.filter(n => n.mac_address).length;
+      // Counted by the stats API over the whole class, so nothing here is a sample.
+      const [servers, serversWithIp, serversWithOs, serversWithSerial, network, networkWithIp, networkWithMac] = await Promise.all([
+        this.countOf('cmdb_ci_server'),
+        this.countOf('cmdb_ci_server', 'ip_addressISNOTEMPTY'),
+        this.countOf('cmdb_ci_server', 'osISNOTEMPTY'),
+        this.countOf('cmdb_ci_server', 'serial_numberISNOTEMPTY'),
+        this.countOf('cmdb_ci_network_adapter'),
+        this.countOf('cmdb_ci_network_adapter', 'ip_addressISNOTEMPTY'),
+        this.countOf('cmdb_ci_network_adapter', 'mac_addressISNOTEMPTY'),
+      ]);
+      const pct = (part: number, of: number) => (of > 0 ? ((part / of) * 100).toFixed(2) : '0');
 
       return {
         server_metrics: {
-          total: servers.length,
+          total: servers,
           with_ip: serversWithIp,
           with_os: serversWithOs,
           with_serial: serversWithSerial,
-          ip_completeness: servers.length > 0 ? ((serversWithIp / servers.length) * 100).toFixed(2) : '0',
-          os_completeness: servers.length > 0 ? ((serversWithOs / servers.length) * 100).toFixed(2) : '0',
+          ip_completeness: pct(serversWithIp, servers),
+          os_completeness: pct(serversWithOs, servers),
         },
         network_metrics: {
-          total: network.length,
+          total: network,
           with_ip: networkWithIp,
           with_mac: networkWithMac,
-          ip_completeness: network.length > 0 ? ((networkWithIp / network.length) * 100).toFixed(2) : '0',
-          mac_completeness: network.length > 0 ? ((networkWithMac / network.length) * 100).toFixed(2) : '0',
+          ip_completeness: pct(networkWithIp, network),
+          mac_completeness: pct(networkWithMac, network),
         },
-        // Completeness is measured on at most HEALTH_SAMPLE rows per class. When a class has more,
-        // "total" is the sample size, not the class size: say so instead of passing it off as a total.
-        ...(servers.length >= HEALTH_SAMPLE || network.length >= HEALTH_SAMPLE
-          ? { sampled: true, note: `Figures are based on the first ${HEALTH_SAMPLE} rows of each class, not the whole class. Use get_table_record_count for true totals.` }
-          : {}),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1326,13 +1399,19 @@ export class ServiceNowClient {
       // Get related CIs
       const relatedParams = new URLSearchParams({ sysparm_query: `parent=${serviceSysId}^ORchild=${serviceSysId}`, sysparm_limit: String(LIST_LIMIT) });
       const relatedUrl = `${this.baseUrl}/api/now/table/cmdb_rel_ci?${relatedParams.toString()}`;
-      const relatedResponse = await this.request<ServiceNowApiResponse<ServiceNowRecord[]>>(relatedUrl);
+      const page = await this.listPage(relatedUrl, LIST_LIMIT);
+      let total: number | string = page.rows.length;
+      if (page.has_more) {
+        total = await this.countOf('cmdb_rel_ci', `parent=${serviceSysId}^ORchild=${serviceSysId}`)
+          .catch((err: unknown) => `at least ${page.rows.length} (not counted: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]})`);
+      }
 
       return {
         service: serviceResponse.result,
-        related_cis_count: relatedResponse.result.length,
-        related_cis: relatedResponse.result,
-        ...limitNote(relatedResponse.result.length),
+        related_cis_count: total,
+        has_more: page.has_more,
+        related_cis: page.rows,
+        ...limitNote(page.has_more),
       };
     } catch (error) {
       if (error instanceof ServiceNowError) {
@@ -1597,7 +1676,7 @@ export class ServiceNowClient {
    */
   async runStats(
     table: string,
-    opts: { groupBy?: string; query?: string; count?: boolean; avgFields?: string[]; sumFields?: string[]; minFields?: string[]; maxFields?: string[]; displayValue?: boolean },
+    opts: { groupBy?: string; query?: string; count?: boolean; avgFields?: string[]; sumFields?: string[]; minFields?: string[]; maxFields?: string[]; displayValue?: boolean; minCount?: number },
   ): Promise<any[]> {
     validateTableName(table);
     if (opts.query) validateQuery(opts.query);
@@ -1616,6 +1695,8 @@ export class ServiceNowClient {
     if (opts.sumFields?.length) params.set('sysparm_sum_fields', opts.sumFields.join(','));
     if (opts.minFields?.length) params.set('sysparm_min_fields', opts.minFields.join(','));
     if (opts.maxFields?.length) params.set('sysparm_max_fields', opts.maxFields.join(','));
+    // Only groups with at least this many records.
+    if (opts.minCount && opts.groupBy) params.set('sysparm_having', `count^${opts.groupBy.split(',')[0]!.trim()}^>^${opts.minCount - 1}`);
     if (opts.query) params.set('sysparm_query', opts.query);
     const url = `${this.baseUrl}/api/now/stats/${table}?${params.toString()}`;
     const response = await this.request<any>(url);

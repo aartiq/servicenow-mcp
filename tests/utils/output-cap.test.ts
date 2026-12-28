@@ -125,7 +125,6 @@ describe('list tools ask for a bounded result', () => {
     ['list_discovery_schedules', {}],
     ['list_mid_servers', {}],
     ['service_mapping_summary', { service_sys_id: 'a'.repeat(32) }],
-    ['cmdb_health_dashboard', {}],
     ['list_csm_products', {}],
     ['list_portal_themes', {}],
     ['list_subflows', {}],
@@ -148,14 +147,18 @@ describe('list tools ask for a bounded result', () => {
     expect(page).toMatchObject({ count: 10, has_more: true, next_offset: 30 });
     expect(page.summary).toMatch(/offset 30/);
     const partial: any = await executeTool(client(), 'query_records', { table: 'incident', limit: 50 });
-    expect(partial.has_more).toBeUndefined();
+    expect(partial.has_more).toBe(false);
     expect(partial.summary).toBe('Found 10 record(s) in "incident"');
   });
 
-  it('the CMDB health dashboard says when its figures are a sample', async () => {
-    (globalThis as any).fetch = vi.fn(async () => new Response(JSON.stringify({ result: Array.from({ length: 1000 }, (_, i) => ({ sys_id: String(i), ip_address: '10.0.0.1' })) }), { status: 200 }));
+  it('the CMDB health dashboard counts whole classes and lists no records', async () => {
+    (globalThis as any).fetch = vi.fn(async (input: any) => {
+      const u = new URL(String(input));
+      urls.push(u);
+      return new Response(JSON.stringify({ result: { stats: { count: u.searchParams.get('sysparm_query') ? '1500' : '6000' } } }), { status: 200 });
+    });
     const r: any = await executeTool(client(), 'cmdb_health_dashboard', {});
-    expect(r.sampled).toBe(true);
-    expect(r.note).toMatch(/first 1000 rows of each class, not the whole class/);
+    expect(r.server_metrics).toMatchObject({ total: 6000, with_ip: 1500, ip_completeness: '25.00' });
+    expect(urls.every((u) => u.pathname.startsWith('/api/now/stats/'))).toBe(true);
   });
 });
