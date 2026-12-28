@@ -6,6 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { storedChoice } from '../utils/choices.js';
 
 export function getIncidentToolDefinitions() {
   return [
@@ -105,23 +106,6 @@ export function getIncidentToolDefinitions() {
 }
 
 
-/**
- * The instance's own spelling of a resolution code. ServiceNow accepts any text here and may then store a
- * different code, so an unknown one is refused with the list. When the list can't be read, the code goes through as given.
- */
-async function resolutionCode(client: ServiceNowClient, wanted: string): Promise<string> {
-  let codes: Array<{ value: string; label: string }> = [];
-  try {
-    const resp = await client.queryRecords({ table: 'sys_choice', query: 'name=incident^element=close_code^inactive=false^language=en', fields: 'value,label', limit: 100 });
-    codes = (resp?.records ?? []).map((r: any) => ({ value: String(r.value?.value ?? r.value ?? ''), label: String(r.label?.display ?? r.label?.value ?? r.label ?? '') })).filter(c => c.value);
-  } catch { /* no access to the list */ }
-  if (codes.length === 0) return wanted;
-  const same = (a: string): boolean => a.trim().toLowerCase() === wanted.trim().toLowerCase();
-  const found = codes.find(c => same(c.value)) ?? codes.find(c => same(c.label));
-  if (!found) throw new ServiceNowError(`This instance has no resolution code "${wanted}". Choose one of: ${codes.map(c => c.value).join(', ')}`, 'INVALID_REQUEST');
-  return found.value;
-}
-
 export async function executeIncidentToolCall(
   client: ServiceNowClient,
   name: string,
@@ -155,7 +139,7 @@ export async function executeIncidentToolCall(
       requireWrite();
       if (!args.sys_id || !args.resolution_code || !args.resolution_notes)
         throw new ServiceNowError('sys_id, resolution_code, and resolution_notes are required', 'INVALID_REQUEST');
-      const closeCode = await resolutionCode(client, String(args.resolution_code));
+      const closeCode = await storedChoice(client, ['incident', 'task'], 'close_code', args.resolution_code);
       const result = await client.updateRecord('incident', args.sys_id, {
         state: '6',
         close_code: closeCode,

@@ -108,6 +108,10 @@ declare global {
     readResource: (uri: string) => Promise<McpReadResourceResult | null>;
     /** Run the `nowaikit doctor` checks against the stored NowAIKit config. */
     runDoctor: (instance?: string) => Promise<{ checks?: DoctorCheck[]; instance?: string | null; error?: string }>;
+    /** Desktop only: build a branded report in the main process. The web version asks its server. */
+    generateReport?: (params: { markdown: string; title: string; format: 'pdf' | 'pptx' | 'docx' }) => Promise<{ data?: Uint8Array; error?: string }>;
+    /** Desktop only: the raw model list of a hosted AI provider, for the picker. */
+    listModels?: (provider: string, apiKey: string) => Promise<unknown>;
     sendChat: (params: {
       provider: string;
       apiKey: string;

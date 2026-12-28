@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron';
 import { join } from 'path';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync, rmSync } from 'fs';
+import { pathToFileURL } from 'url';
 import { ServerManager } from './server-manager';
 import { ConfigStore } from './config-store';
 import { askClaude } from './claude-cli';
@@ -231,12 +232,51 @@ function registerIpcHandlers() {
       if (!existsSync(doctorPath)) return { error: `Doctor not found at ${doctorPath}. Build the nowaikit root first.` };
       // The server build is ESM; load it with a real dynamic import (tsc would turn import() into require()).
       const esmImport = new Function('p', 'return import(p)') as (p: string) => Promise<{ runDoctorChecks: (o: { instance?: string }) => Promise<unknown[]> }>;
-      const { pathToFileURL } = await import('url');
       const doctor = await esmImport(pathToFileURL(doctorPath).href);
       const checks = await doctor.runDoctorChecks({ instance: instance || undefined });
       return { checks, instance: instance || null };
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  // ── Reports ──
+  ipcMain.handle('report:generate', async (_event, params: { markdown?: string; title?: string; format?: string }) => {
+    const { markdown, title, format } = params ?? {};
+    if (!markdown || !title || !['pdf', 'pptx', 'docx'].includes(String(format))) return { error: 'A report needs a title, some text, and PDF, PowerPoint or Word as the format.' };
+    const made: string[] = [];
+    try {
+      const reportsPath = join(serverManager.getServerPath(), '..', 'reports', 'index.js');
+      const esmImport = new Function('p', 'return import(p)') as (p: string) => Promise<{ generateReport: (md: string, f: string, o: object) => Promise<{ filePath: string; registerPaths?: { csv?: string; json?: string } }> }>;
+      const reports = await esmImport(pathToFileURL(reportsPath).href);
+      const instance = configStore.getInstances().find(i => i.name === configStore.get('activeInstance'));
+      const result = await reports.generateReport(markdown, String(format), { title, instanceUrl: instance?.instanceUrl ?? '', instanceName: instance?.name ?? 'instance', capability: '' });
+      made.push(...[result.filePath, result.registerPaths?.csv, result.registerPaths?.json].filter((f): f is string => Boolean(f)));
+      return { data: new Uint8Array(readFileSync(result.filePath)) };
+    } catch (err) {
+      return { error: `The report could not be made: ${err instanceof Error ? err.message : String(err)}` };
+    } finally {
+      for (const file of made) rmSync(file, { force: true });
+    }
+  });
+
+  // ── Model lists of the hosted AI providers ──
+  ipcMain.handle('models:list', async (_event, provider: string, apiKey: string) => {
+    const bearer = { Authorization: `Bearer ${apiKey}` };
+    const lists = new Map<string, [string, Record<string, string>]>([
+      ['anthropic', ['https://api.anthropic.com/v1/models', { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }]],
+      ['openai', ['https://api.openai.com/v1/models', bearer]],
+      ['google', ['https://generativelanguage.googleapis.com/v1beta/models', { 'x-goog-api-key': apiKey }]],
+      ['groq', ['https://api.groq.com/openai/v1/models', bearer]],
+      ['openrouter', ['https://openrouter.ai/api/v1/models', bearer]],
+    ]);
+    const list = lists.get(provider);
+    if (!list || !apiKey) return null;
+    try {
+      const res = await fetch(list[0], { headers: list[1], signal: AbortSignal.timeout(8000) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
     }
   });
 

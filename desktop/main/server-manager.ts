@@ -127,12 +127,15 @@ export class ServerManager {
         ? { ...env }
         : { ...env, ELECTRON_RUN_AS_NODE: '1' };
 
-      this.process = spawn(nodeBin, [serverPath], {
+      const child = spawn(nodeBin, [serverPath], {
         env: spawnEnv,
         cwd: serverDir,
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });
+      this.process = child;
+      // A server that was stopped reports its exit late, when the next one may already be running. It must not touch that one.
+      const isCurrent = (): boolean => this.process === child;
 
       // Wait briefly to detect early crashes (e.g., missing modules, bad config)
       const result = await new Promise<{ success: boolean; error?: string }>((resolve) => {
@@ -142,16 +145,16 @@ export class ServerManager {
         const onError = (err: Error) => {
           if (resolved) return;
           resolved = true;
-          this.status = { running: false };
-          this.process = null;
+          clearTimeout(settled);
+          if (isCurrent()) { this.status = { running: false }; this.process = null; }
           resolve({ success: false, error: `Failed to start server: ${err.message}` });
         };
 
         const onExit = (code: number | null) => {
           if (resolved) return;
           resolved = true;
-          this.status = { running: false };
-          this.process = null;
+          clearTimeout(settled);
+          if (isCurrent()) { this.status = { running: false }; this.process = null; }
           const detail = stderrOutput.trim() ? `: ${stderrOutput.trim().split('\n').slice(-3).join(' | ')}` : '';
           resolve({ success: false, error: `Server exited immediately with code ${code}${detail}` });
         };
@@ -161,33 +164,35 @@ export class ServerManager {
           console.error(`MCP server stderr: ${data}`);
         };
 
-        this.process!.on('error', onError);
-        this.process!.on('exit', onExit);
-        this.process!.stderr?.on('data', onStderr);
+        child.on('error', onError);
+        child.on('exit', onExit);
+        child.stderr?.on('data', onStderr);
 
         // If still running after 3 seconds, consider it started
-        setTimeout(() => {
+        const settled = setTimeout(() => {
           if (resolved) return;
           resolved = true;
           // Remove early-exit handler, replace with long-term one
-          this.process!.removeListener('exit', onExit);
-          this.process!.removeListener('error', onError);
+          child.removeListener('exit', onExit);
+          child.removeListener('error', onError);
 
-          this.process!.on('exit', (code) => {
+          child.on('error', (err) => console.error(`MCP server error: ${err.message}`));
+          child.on('exit', (code) => {
             console.log(`MCP server exited with code ${code}`);
-            this.status = { running: false };
+            if (!isCurrent()) return;
             this.process = null;
+            this.status = { running: false };
             this.stopAll();
           });
 
           this.status = {
             running: true,
             instance: instance.name,
-            pid: this.process!.pid,
+            pid: child.pid,
             startedAt: new Date().toISOString(),
           };
 
-          this.process!.stdout?.on('data', (d: Buffer) => this.onStdout(d));
+          child.stdout?.on('data', (d: Buffer) => { if (isCurrent()) this.onStdout(d); });
           this.initialized = this.initialize();
           resolve({ success: true });
         }, 3000);

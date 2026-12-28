@@ -40,5 +40,7 @@ contextBridge.exposeInMainWorld('api', {
   getServerPath: () => ipcRenderer.invoke('system:getServerPath'),
 
   // ── AI Chat ──
+  generateReport: (params: unknown) => ipcRenderer.invoke('report:generate', params),
+  listModels: (provider: string, apiKey: string) => ipcRenderer.invoke('models:list', provider, apiKey),
   sendChat: (params: unknown) => ipcRenderer.invoke('chat:send', params),
 });

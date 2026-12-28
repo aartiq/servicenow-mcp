@@ -322,10 +322,10 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
   }
 
   // Live cloud-provider model discovery via the AI proxy, so the picker self-updates as
-  // providers ship new models. Populates detectedModels; falls back silently to the static
-  // list (e.g. Electron file:// mode where the proxy path is unavailable).
+  // providers ship new models. The desktop app asks through its own process. Falls back to the static list.
   async function fetchCloudModels(providerId: AiProviderId, key: string): Promise<void> {
     const jget = async (path: string, headers: Record<string, string>) => {
+      if (window.api?.listModels) return window.api.listModels(providerId, key) as Promise<any>;
       const r = await fetch(path, { signal: AbortSignal.timeout(6000), headers: { 'X-NowAIKit-Proxy': '1', ...headers } });
       if (!r.ok) return null;
       return r.json();

@@ -4,6 +4,7 @@ import { PROVIDER_ICONS } from '../components/ProviderIcons.js';
 import { api as unifiedApi } from '../api.js';
 import { useTheme } from '../App.js';
 import McpAppFrame, { viewUriOf, isAppOnlyTool } from '../components/McpAppFrame.js';
+import { downloadReport } from '../report-download';
 import { installedModels, localName, pickInstalled, type LocalModels, type LocalProvider } from '../local-models';
 
 // ── Message types (Anthropic format, used across all providers) ───────────────
@@ -74,25 +75,7 @@ function renderInline(text: string, key: number): React.ReactNode {
   );
 }
 
-// ── Report export helper ─────────────────────────────────────────────────────
-async function downloadReport(markdown: string, format: 'pdf' | 'pptx' | 'docx') {
-  const res = await fetch('/api/report/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' },
-    body: JSON.stringify({ markdown, title: 'NowAIKit Chat Export', format }),
-  });
-  if (!res.ok) throw new Error(`Report generation failed: ${res.status}`);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `chat-export-${Date.now()}.${format}`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
+// ── Report export ────────────────────────────────────────────────────────────
 /** Check if text qualifies for report export (long + has markdown headings) */
 function isExportable(text: string): boolean {
   return text.length > 500 && /^#{1,3}\s/m.test(text);
@@ -100,11 +83,13 @@ function isExportable(text: string): boolean {
 
 function ExportToolbar({ text }: { text: string }) {
   const [busy, setBusy] = useState<'pdf' | 'pptx' | 'docx' | null>(null);
+  const [failed, setFailed] = useState('');
 
   async function handleExport(format: 'pdf' | 'pptx' | 'docx') {
     setBusy(format);
-    try { await downloadReport(text, format); }
-    catch { /* toast/notification could go here */ }
+    setFailed('');
+    try { await downloadReport(text, 'NowAIKit Chat Export', format, `chat-export-${Date.now()}`); }
+    catch (e) { setFailed(e instanceof Error ? e.message : 'The report could not be made'); }
     finally { setBusy(null); }
   }
 
@@ -126,6 +111,7 @@ function ExportToolbar({ text }: { text: string }) {
       <button onClick={() => handleExport('docx')} disabled={busy !== null} style={{ ...btnStyle, opacity: busy ? 0.5 : 1 }}>
         {busy === 'docx' ? '…' : 'Word'}
       </button>
+      {failed && <span style={{ fontSize:'0.72rem', color:'var(--red)' }}>{failed}</span>}
     </div>
   );
 }

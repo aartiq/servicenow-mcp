@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { AppInstance, Page } from '../App.js';
 import { api as getApi } from '../api.js';
+import { downloadReport } from '../report-download';
 
 const PACKAGE_COUNTS: Record<string, string> = {
   full: '500+', service_desk: '47', change_coordinator: '32',
@@ -42,25 +43,6 @@ function StatCard({ label, value, sub, subTitle, accent, valueColor }: {
       )}
     </div>
   );
-}
-
-// ── Report generation helper ────────────────────────────────────────────────
-async function downloadReport(markdown: string, title: string, format: 'pdf' | 'pptx' | 'docx') {
-  const res = await fetch('/api/report/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' },
-    body: JSON.stringify({ markdown, title, format }),
-  });
-  if (!res.ok) throw new Error(`Report generation failed: ${res.status}`);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${title.replace(/[^a-zA-Z0-9_-]/g, '_') || 'report'}.${format}`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 // ── Report generation card ──────────────────────────────────────────────────
@@ -157,7 +139,7 @@ function ServerPanel({ serverOnline, serverUrl, onRefresh }: { serverOnline: boo
           setStatusMsg(r.error ?? 'Start failed');
         }
       }
-      setTimeout(onRefresh, 1500);
+      onRefresh();
     } catch (e) {
       setStatusMsg(`Error: ${e instanceof Error ? e.message : 'unknown'}`);
     } finally {
@@ -173,7 +155,7 @@ function ServerPanel({ serverOnline, serverUrl, onRefresh }: { serverOnline: boo
       await a.stopServer();
       const r = await a.startServer();
       setStatusMsg(r.success ? 'Server restarted' : (r.error ?? 'Restart failed'));
-      setTimeout(onRefresh, 1500);
+      onRefresh();
     } catch (e) {
       setStatusMsg(`Error: ${e instanceof Error ? e.message : 'unknown'}`);
     } finally {

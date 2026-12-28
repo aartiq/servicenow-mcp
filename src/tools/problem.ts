@@ -6,6 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
+import { storedChoice } from '../utils/choices.js';
 
 export function getProblemToolDefinitions() {
   return [
@@ -55,7 +56,7 @@ export function getProblemToolDefinitions() {
           sys_id: { type: 'string', description: 'System ID of the problem' },
           root_cause: { type: 'string', description: 'Root cause of the problem' },
           resolution_notes: { type: 'string', description: 'How the problem was resolved' },
-          resolution_code: { type: 'string', description: 'Resolution code (default fix_applied)' },
+          resolution_code: { type: 'string', description: 'Resolution code as set up on the instance, by value or label (default fix_applied). An unknown one is refused, with the list' },
           assigned_to: { type: 'string', description: 'Assignee sys_id (the problem model needs one to leave New)' },
         },
         required: ['sys_id', 'root_cause', 'resolution_notes'],
@@ -104,7 +105,7 @@ export async function executeProblemToolCall(
         cause_notes: args.root_cause,
         fix_notes: args.resolution_notes,
         close_notes: args.resolution_notes,
-        resolution_code: args.resolution_code || 'fix_applied',
+        resolution_code: args.resolution_code ? await storedChoice(client, ['problem', 'task'], 'resolution_code', args.resolution_code) : 'fix_applied',
       };
       if (args.assigned_to) fields.assigned_to = args.assigned_to;
       await client.updateRecord('problem', args.sys_id, fields);
