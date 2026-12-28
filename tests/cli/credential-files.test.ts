@@ -94,16 +94,48 @@ describe('generated client configs', () => {
   });
 });
 
+describe('an existing client config', () => {
+  it('that is not JSON is left exactly as it was', () => {
+    const json = join(home, 'broken.json');
+    const text = '{ "mcpServers": { "other": { "command": "x" } ';
+    writeFileSync(json, text);
+    const result = writeClientConfig(client('json-mcpServers', json), instance());
+    expect(result).toMatchObject({ success: false, message: expect.stringContaining('nothing was changed') });
+    expect(readFileSync(json, 'utf8')).toBe(text);
+  });
+
+  it('with comments keeps its other servers, and a copy of the original', () => {
+    const json = join(home, 'commented.json');
+    const text = '\uFEFF{\n  // mine\n  "mcpServers": { "other": { "url": "https://x.example/a,}" /* keep */, }, },\n}';
+    writeFileSync(json, text);
+    expect(writeClientConfig(client('json-mcpServers', json), instance()).success).toBe(true);
+    const now = JSON.parse(readFileSync(json, 'utf8')).mcpServers;
+    expect(now.other).toEqual({ url: 'https://x.example/a,}' });
+    expect(now.nowaikit.command).toBe('node');
+    expect(readFileSync(`${json}.before-nowaikit`, 'utf8')).toBe(text);
+  });
+
+  it('that is empty is filled in', () => {
+    const json = join(home, 'empty.json');
+    writeFileSync(json, '');
+    expect(writeClientConfig(client('json-mcpServers', json), instance()).success).toBe(true);
+    expect(JSON.parse(readFileSync(json, 'utf8')).mcpServers.nowaikit.command).toBe('node');
+  });
+});
+
 describe('claude mcp add', () => {
   it('passes the password as one literal argument, never through a shell string', () => {
     const result = writeClientConfig(client('command', ''), instance());
     expect(result.success).toBe(true);
     expect(cp.execSync).not.toHaveBeenCalled();
-    expect(cp.execFileSync).toHaveBeenCalledTimes(1);
-    const [bin, args, opts] = cp.execFileSync.mock.calls[0];
+    const calls = cp.execFileSync.mock.calls;
+    // An entry from an earlier setup is replaced, in this folder and for every folder.
+    expect(calls.slice(0, 2).map((c: any) => c[1].join(' '))).toEqual(['mcp remove --scope user nowaikit', 'mcp remove --scope local nowaikit']);
+    expect(calls).toHaveLength(3);
+    const [bin, args, opts] = calls[2];
     expect(bin).toBe('claude');
     expect(Array.isArray(args)).toBe(true);
-    expect(args.slice(0, 4)).toEqual(['mcp', 'add', 'nowaikit', 'node']);
+    expect(args.slice(0, 6)).toEqual(['mcp', 'add', '--scope', 'user', 'nowaikit', 'node']);
     expect(args).toContain(`SERVICENOW_BASIC_PASSWORD=${NASTY}`);
     expect(args[args.indexOf(`SERVICENOW_BASIC_PASSWORD=${NASTY}`) - 1]).toBe('--env');
     if (posix) expect(opts.shell).toBeUndefined();
@@ -111,8 +143,8 @@ describe('claude mcp add', () => {
 
   it('builds one --env pair per variable', () => {
     const args = claudeMcpAddArgs(instance(), '/opt/nowaikit/dist/server.js');
-    expect(args.slice(0, 5)).toEqual(['mcp', 'add', 'nowaikit', 'node', '/opt/nowaikit/dist/server.js']);
-    const pairs = args.slice(5);
+    expect(args.slice(0, 7)).toEqual(['mcp', 'add', '--scope', 'user', 'nowaikit', 'node', '/opt/nowaikit/dist/server.js']);
+    const pairs = args.slice(7);
     expect(pairs.length % 2).toBe(0);
     for (let i = 0; i < pairs.length; i += 2) {
       expect(pairs[i]).toBe('--env');

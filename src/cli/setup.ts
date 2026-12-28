@@ -232,6 +232,15 @@ async function testConnection(
   }
 }
 
+/** The instance address and a short name from what was typed: a name, a host, or a URL copied from the browser. */
+export function parseInstanceInput(typed: string): { url: string; name: string } {
+  const value = typed.trim().toLowerCase();
+  const [, scheme, host] = /^(?:(https?):\/\/)?([^/?#]*)/.exec(value)!;
+  const insecure = scheme === 'http' && process.env.NOWAIKIT_ALLOW_INSECURE_HTTP === 'true';
+  const full = scheme || host.includes('.') ? host : `${host}.service-now.com`;
+  return { url: `${insecure ? 'http' : 'https'}://${full}`, name: full.replace(/\.service-now\.com$/, '') };
+}
+
 /** Returns true if `cmd` is resolvable on PATH. */
 function isCommandAvailable(cmd: string): boolean {
   try {
@@ -579,17 +588,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       },
     });
 
-    trimmed = instanceId.trim().toLowerCase();
-    // Strip full URL if user pasted one
-    if (trimmed.startsWith('https://')) {
-      instanceUrl = trimmed.replace(/\/+$/, '');
-      trimmed = instanceUrl.replace('https://', '').replace('.service-now.com', '');
-    } else if (trimmed.includes('.service-now.com')) {
-      trimmed = trimmed.replace('.service-now.com', '').replace(/\/+$/, '');
-      instanceUrl = `https://${trimmed}.service-now.com`;
-    } else {
-      instanceUrl = `https://${trimmed}.service-now.com`;
-    }
+    ({ url: instanceUrl, name: trimmed } = parseInstanceInput(instanceId));
 
     console.log(`  ${success('→')} ${dim('URL:')} ${accent(instanceUrl)}`);
     console.log('');
@@ -605,51 +604,25 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     // Not reachable: offer auto-fix options
     reachSpinner.warn(warn('  Instance not reachable: it may be offline or the name may be wrong'));
     console.log('');
-    const fixAction = await select<'retry' | 'try_api' | 'try_https' | 'continue' | 'reenter'>({
-      message: warn('?') + ' Auto-fix options' + brand(':'),
+    const next = await select<'retry' | 'continue' | 'reenter'>({
+      message: warn('?') + ' What would you like to do' + brand('?'),
       choices: [
-        { name: `${brand('↻')} Try again with same URL`,                                 value: 'retry' },
-        { name: `${accent('/')} Try with /api prefix ${dim(`(${instanceUrl}/api)`)}`,   value: 'try_api' },
-        { name: `${brand('🔒')} Try HTTPS variant ${dim('(already HTTPS, refresh)')}`, value: 'try_https' },
-        { name: `${dim('✏')} Re-enter instance name`,                                    value: 'reenter' },
-        { name: `${subtle('→')} Continue anyway ${dim('(fix manually later)')}`,         value: 'continue' },
+        { name: `${brand('↻')} Try again`,                                        value: 'retry' },
+        { name: `${dim('✏')} Re-enter instance name`,                             value: 'reenter' },
+        { name: `${subtle('→')} Continue anyway ${dim('(fix manually later)')}`,  value: 'continue' },
       ],
     });
-
-    if (fixAction === 'continue') {
+    if (next === 'continue') {
       console.log(`  ${dim('→')} Continuing with unreachable instance: you can fix this in your config later.`);
       break;
     }
-    if (fixAction === 'try_api') {
-      const apiUrl = `${instanceUrl}/api`;
-      const apiReachable = await isUrlReachable(apiUrl);
-      if (apiReachable) {
-        console.log(`  ${success('✓')} Reachable with /api prefix: continuing`);
-        break;
-      }
-      console.log(`  ${warn('→')} Still not reachable. Try re-entering the instance name.`);
-    }
-    if (fixAction === 'try_https' || fixAction === 'retry') {
-      const recheck = await isUrlReachable(instanceUrl);
-      if (recheck) {
+    if (next === 'retry') {
+      if (await isUrlReachable(instanceUrl)) {
         console.log(`  ${success('✓')} Instance is now reachable`);
         break;
       }
-      console.log(`  ${warn('→')} Still not reachable.`);
+      console.log(`  ${warn('→')} Still not reachable. Check the instance name.`);
     }
-    // 'reenter' falls through to top of loop naturally
-    if (fixAction !== 'reenter') {
-      // For all non-reenter choices that didn't break, offer to continue or reenter
-      const nextAction = await select<'continue' | 'reenter'>({
-        message: warn('?') + ' What next' + brand(':'),
-        choices: [
-          { name: `${dim('→')} Continue anyway`, value: 'continue' },
-          { name: `${accent('✏')} Re-enter instance name`, value: 'reenter' },
-        ],
-      });
-      if (nextAction === 'continue') break;
-    }
-    // loop continues for 'reenter'
   }
 
   const instanceName = await input({
@@ -865,13 +838,11 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     }
 
     console.log('');
-    const action = await select<'retry' | 'creds' | 'fix_api' | 'fix_https' | 'save' | 'cancel'>({
+    const action = await select<'retry' | 'creds' | 'save' | 'cancel'>({
       message: warn('?') + ' Connection failed: what would you like to do?' + brand(':'),
       choices: [
         { name: `${brand('↻')} Retry connection`,                                                    value: 'retry' },
         { name: `${accent('✏')} Re-enter credentials`,                                               value: 'creds' },
-        { name: `${brand('/')} Auto-fix: try with /api prefix`,                                      value: 'fix_api' },
-        { name: `${brand('🔒')} Auto-fix: switch to HTTPS`,                                          value: 'fix_https' },
         { name: `${subtle('💾')} Save config anyway ${dim('(fix later)')}`,                          value: 'save' },
         { name: `${err('✕')} Cancel setup`,                                                          value: 'cancel' },
       ],
@@ -884,29 +855,6 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       return;
     }
     if (action === 'save') break;
-
-    if (action === 'fix_api') {
-      // Try appending /api to the URL
-      const apiUrl = instanceUrl.endsWith('/api') ? instanceUrl : `${instanceUrl}/api`;
-      console.log(`  ${dim('→')} Trying ${accent(apiUrl)}…`);
-      const reachable = await isUrlReachable(apiUrl);
-      if (reachable) {
-        instanceUrl = apiUrl;
-        console.log(`  ${success('✓')} URL updated to ${accent(instanceUrl)}`);
-      } else {
-        console.log(`  ${warn('→')} /api prefix did not help. Try re-entering credentials.`);
-      }
-    }
-
-    if (action === 'fix_https') {
-      // Ensure URL uses HTTPS
-      if (instanceUrl.startsWith('http://')) {
-        instanceUrl = instanceUrl.replace('http://', 'https://');
-        console.log(`  ${success('✓')} Switched to HTTPS: ${accent(instanceUrl)}`);
-      } else {
-        console.log(`  ${dim('→')} URL is already HTTPS: ${accent(instanceUrl)}`);
-      }
-    }
 
     if (action === 'creds') {
       console.log('');
@@ -1421,8 +1369,9 @@ async function runAutoConfiguration(
 ): Promise<void> {
   step(11, 'Auto-Configuration');
 
-  // npm link (already handled by ensureGlobalCommand, but we surface it here)
-  console.log(`  ${accent('▸')} ${white('Global command')} ${dim('- already handled by npm link above')}`);
+  console.log(isCommandAvailable('nowaikit')
+    ? `  ${success('✓')} The ${brand('nowaikit')} command is ready to use`
+    : `  ${dim('→')} Use ${brand('npx nowaikit')} where the steps below say nowaikit`);
   console.log('');
 
   // MCP: detect ALL clients and offer to configure any that weren't already chosen

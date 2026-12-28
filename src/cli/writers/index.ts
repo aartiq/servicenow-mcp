@@ -61,18 +61,43 @@ function serverPath(): string {
   return join(pkgDir, 'dist', 'server.js');
 }
 
-/** Read + merge JSON config, creating it if needed. */
+const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** Remove comments and trailing commas (both allowed by VS Code and others) without touching strings. */
+function plainJson(text: string): string {
+  return text
+    .replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ' '))
+    .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (m) => (m[0] === '"' ? m : ''));
+}
+
+/**
+ * Read + merge JSON config, creating it if needed. A file that cannot be read as JSON is left alone:
+ * it holds the user's other servers. One with comments is read, and a copy is kept beside it because
+ * the comments cannot be written back.
+ */
 function mergeJsonConfig(path: string, key: string, entry: Record<string, unknown>): void {
   const dir = dirname(path);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 
   let existing: Record<string, unknown> = {};
-  if (existsSync(path)) {
+  const raw = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const text = raw.replace(/^\uFEFF/, '');
+  if (text.trim()) {
+    let parsed: unknown;
     try {
-      existing = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+      parsed = JSON.parse(text);
     } catch {
-      existing = {};
+      try {
+        parsed = JSON.parse(plainJson(text));
+      } catch {
+        throw new Error('the file is not valid JSON, so nothing was changed. Correct it and run setup again');
+      }
+      writeSecretFile(`${path}.before-nowaikit`, raw);
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('the file does not hold a JSON object, so nothing was changed. Correct it and run setup again');
+    }
+    existing = parsed as Record<string, unknown>;
   }
 
   if (!existing[key] || typeof existing[key] !== 'object') {
@@ -99,7 +124,7 @@ function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig): 
     }
     return { success: true, message: `Written to ${written.join(' and ')}` };
   } catch (err) {
-    return { success: false, message: `Failed to write ${client.configPath}: ${err}` };
+    return { success: false, message: `Could not update ${client.configPath}: ${reason(err)}` };
   }
 }
 
@@ -122,17 +147,17 @@ function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): Writ
     mergeJsonConfig(native, 'mcpServers', entry);
     written.push(native);
   } catch (err) {
-    failed.push(`${native}: ${err}`);
+    failed.push(`${native}: ${reason(err)}`);
   }
   if (client.configPath && client.configPath !== native) {
     try {
       mergeJsonConfig(client.configPath, 'servers', entry);
       written.push(client.configPath);
     } catch (err) {
-      failed.push(`${client.configPath}: ${err}`);
+      failed.push(`${client.configPath}: ${reason(err)}`);
     }
   }
-  if (written.length === 0) return { success: false, message: `Failed to write VS Code config: ${failed.join('; ')}` };
+  if (written.length === 0) return { success: false, message: `Could not update the VS Code config: ${failed.join('; ')}` };
   return { success: true, message: `Written to ${written.join(' and ')}` };
 }
 
@@ -161,7 +186,7 @@ function writeContinueYaml(client: DetectedClient, instance: InstanceConfig): Wr
     writeSecretFile(client.configPath, yaml);
     return { success: true, message: `Written to ${client.configPath}` };
   } catch (err) {
-    return { success: false, message: `Failed to write ${client.configPath}: ${err}` };
+    return { success: false, message: `Could not update ${client.configPath}: ${reason(err)}` };
   }
 }
 
@@ -169,37 +194,42 @@ function writeContinueYaml(client: DetectedClient, instance: InstanceConfig): Wr
 const CMD_UNSAFE = /["%^&|<>!\r\n]/;
 
 /**
- * Arguments for `claude mcp add`, as an array. Values are never joined into a shell string, so a
+ * Arguments for `claude mcp add`, as an array. The user scope makes NowAIKit available in every folder;
+ * the default scope is only the folder setup was run in. Values are never joined into a shell string, so a
  * password with a space, `$`, `;` or a backtick is passed through as one literal argument.
  */
 export function claudeMcpAddArgs(instance: InstanceConfig, server: string = serverPath()): string[] {
-  const args = ['mcp', 'add', 'nowaikit', 'node', server];
+  const args = ['mcp', 'add', '--scope', 'user', 'nowaikit', 'node', server];
   for (const [k, v] of Object.entries(buildEnvBlock(instance))) args.push('--env', `${k}=${v}`);
   return args;
 }
 
-/** Run `claude mcp add` for Claude Code. */
+/** Run `claude mcp add` for Claude Code, replacing an entry from an earlier setup. */
 function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig): WriteResult {
   const args = claudeMcpAddArgs(instance);
+  const windows = process.platform === 'win32';
+  // `claude` is a .cmd shim on Windows, which Node only runs through cmd.exe. cmd re-parses the line, so
+  // values it could reinterpret are not passed at all.
+  if (windows && args.some((a) => CMD_UNSAFE.test(a))) {
+    return {
+      success: false,
+      message: 'A value (usually the password) contains characters cmd.exe cannot pass safely. Add the server by hand: run `claude mcp add --scope user nowaikit node <path to dist/server.js>` with the --env values from `nowaikit setup`, or use a JSON-configured client.',
+    };
+  }
+  const claude = (a: string[]) => windows
+    ? execFileSync('claude', a.map((v) => (/[\s]/.test(v) ? `"${v}"` : v)), { stdio: 'pipe', shell: true })
+    : execFileSync('claude', a, { stdio: 'pipe' });
   try {
-    if (process.platform === 'win32') {
-      // `claude` is a .cmd shim on Windows, which Node only runs through cmd.exe. cmd re-parses the
-      // line, so values it could reinterpret are not passed at all.
-      if (args.some((a) => CMD_UNSAFE.test(a))) {
-        return {
-          success: false,
-          message: 'A value (usually the password) contains characters cmd.exe cannot pass safely. Add the server by hand: run `claude mcp add nowaikit node <path to dist/server.js>` with the --env values from `nowaikit setup`, or use a JSON-configured client.',
-        };
-      }
-      execFileSync('claude', args.map((a) => (/[\s]/.test(a) ? `"${a}"` : a)), { stdio: 'pipe', shell: true });
-    } else {
-      execFileSync('claude', args, { stdio: 'pipe' });
+    // `mcp add` refuses a name that exists, and an entry for this folder wins over the one for every folder.
+    for (const scope of ['user', 'local']) {
+      try { claude(['mcp', 'remove', '--scope', scope, 'nowaikit']); } catch { /* there was none */ }
     }
-    return { success: true, message: 'Added via `claude mcp add nowaikit`' };
+    claude(args);
+    return { success: true, message: 'Added for every folder via `claude mcp add nowaikit`' };
   } catch (err) {
     // The failed command line is part of the error text, and it contains the credentials.
-    const reason = (err as { code?: string })?.code === 'ENOENT' ? 'the `claude` command was not found' : 'the command exited with an error';
-    return { success: false, message: `claude mcp add failed: ${reason}` };
+    const why = (err as { code?: string })?.code === 'ENOENT' ? 'the `claude` command was not found' : 'the command exited with an error';
+    return { success: false, message: `claude mcp add failed: ${why}` };
   }
 }
 
@@ -221,7 +251,9 @@ function writeDotEnv(client: DetectedClient, instance: InstanceConfig): WriteRes
  */
 function printManualInstructions(_client: DetectedClient, instance: InstanceConfig): WriteResult {
   const env = buildEnvBlock(instance);
-  const envLines = Object.entries(env).map(([k, v]) => `      ${k} = ${v}`).join('\n');
+  // Never print a secret: setup is often run on a shared screen or recorded.
+  const envLines = Object.entries(env)
+    .map(([k, v]) => `      ${k} = ${v && /PASSWORD|SECRET/.test(k) ? '(the one you entered above)' : v}`).join('\n');
   const msg = [
     'ChatGPT has no config file: add the server in its UI:',
     '  Settings → Connectors (Developer mode) → MCP servers → Add → STDIO',

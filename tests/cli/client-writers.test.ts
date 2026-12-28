@@ -47,6 +47,15 @@ describe('Continue', () => {
   });
 });
 
+describe('ChatGPT', () => {
+  it('prints the steps without the password', () => {
+    const { message } = writeClientConfig(client('chatgpt'), { ...instance, password: 'hunter2-long' });
+    expect(message).toContain('SERVICENOW_BASIC_USERNAME = svc');
+    expect(message).toContain('SERVICENOW_BASIC_PASSWORD = (the one you entered above)');
+    expect(message).not.toContain('hunter2-long');
+  });
+});
+
 describe('Windsurf', () => {
   it('writes the current file, and the older one only where that version is in use', () => {
     const current = join(fake.home, '.config', 'devin', 'mcp_config.json');

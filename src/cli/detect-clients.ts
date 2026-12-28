@@ -255,7 +255,7 @@ export function detectClients(): DetectedClient[] {
       configKey: '',
       writeMethod: 'command',
       requiresRestart: false,
-      note: 'The `claude mcp add` command will be run automatically.',
+      note: 'Start a new Claude Code session, in any folder, to use it.',
     },
     {
       id: 'chatgpt',

@@ -46,7 +46,7 @@ Claude Code adds MCP servers with `claude mcp add`. Everything after `--` is the
 ### Basic auth
 
 ```bash
-claude mcp add nowaikit \
+claude mcp add --scope user nowaikit \
   -e SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com \
   -e SERVICENOW_AUTH_METHOD=basic \
   -e SERVICENOW_BASIC_USERNAME=your_username \
@@ -61,13 +61,13 @@ Run `nowaikit setup`, choose OAuth, and sign in as yourself with `nowaikit auth 
 instance and your sign-in on this computer, so the client needs no credentials:
 
 ```bash
-claude mcp add nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+claude mcp add --scope user nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
 ```
 
 For a service account, pass the settings instead:
 
 ```bash
-claude mcp add nowaikit \
+claude mcp add --scope user nowaikit \
   -e SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com \
   -e SERVICENOW_AUTH_METHOD=oauth \
   -e SERVICENOW_OAUTH_CLIENT_ID=your_client_id \
@@ -78,8 +78,8 @@ claude mcp add nowaikit \
   -- npx -y nowaikit
 ```
 
-Add `--allow-write` after `nowaikit` to enable writes, and `--scope user` before `-e` to use NowAIKit in
-every project.
+Add `--allow-write` after the last `nowaikit` to enable writes. `--scope user` makes NowAIKit available in
+every project: leave it out to use it only in the current one.
 
 ### Test
 
