@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   document you can edit, with the same cover, scores, findings and links as the PDF, and your own branding.
 - **Reports in every language.** Japanese, Chinese, Korean, Thai, Hindi, Arabic and Hebrew work in PDF, Word and
   PowerPoint reports, with nothing to install.
+- **Decision tables from start to finish.** Add result columns, add and change rows, publish, and read the whole table
+  back in one answer.
 
 Minor fixes and enhancements.
 

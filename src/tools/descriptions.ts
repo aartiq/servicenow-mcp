@@ -79,7 +79,7 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   list_compliance_policies: "List GRC compliance policies and their status. For one assessment's results use get_compliance_assessment.",
   list_credential_aliases: "List connection and credential aliases used by integrations. Secrets are never returned.",
   list_csm_contacts: "List customer contacts for one account, or search contacts across accounts. For the accounts themselves use list_csm_accounts.",
-  list_decision_answers: "List the answer rows of one decision table. For its inputs use list_decision_inputs, and for the table definition use get_decision_table.",
+  list_decision_answers: "List the raw row records of one decision table. For rows with their result values, inputs and columns in one answer use get_decision_table.",
   list_decision_inputs: "List the inputs of one decision table. For its answer rows use list_decision_answers.",
   list_deployments: "List recent application deployments. For one deployment's details use get_deployment.",
   list_discovery_schedules: "List Discovery schedules and when they last ran. To start a scan use run_discovery_scan.",

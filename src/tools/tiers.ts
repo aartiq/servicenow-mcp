@@ -42,7 +42,7 @@ const WRITE_TOOLS = [
   'create_security_incident', 'update_security_incident', 'update_vulnerability',
   'create_change_from_remediation_task', 'create_grc_risk', 'create_flow', 'create_subflow',
   'fsm_dispatch_task', 'fsm_update_task_status', 'cpq_apply_price_change',
-  'update_flow', 'create_decision_table', 'create_decision_input', 'publish_decision_table', 'create_demand',
+  'update_flow', 'create_decision_table', 'create_decision_input', 'add_decision_result', 'set_decision_row', 'publish_decision_table', 'create_demand',
   'create_sla_definition', 'update_sla_definition', 'create_rota_schedule', 'add_roster_member',
   'create_on_call_override', 'update_request_item', 'complete_catalog_task', 'create_catalog_category',
   'create_user_criteria', 'assign_user_criteria', 'grant_role', 'revoke_role', 'create_role', 'deactivate_user',
