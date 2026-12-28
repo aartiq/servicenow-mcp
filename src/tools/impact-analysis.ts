@@ -172,7 +172,7 @@ export async function executeImpactAnalysisToolCall(
         safeQuery(client, 'sys_ui_policy', `table=${qv(t)}`, 'sys_id,short_description,active', limit),
         safeQuery(client, 'sys_security_acl', `name=${qv(t)}^ORnameSTARTSWITH${qv(t)}.`, 'sys_id,name,operation,active', limit),
         safeQuery(client, 'sys_ui_action', `table=${qv(t)}`, 'sys_id,name,action_name,active', limit),
-        safeQuery(client, 'sys_data_policy2', `table=${qv(t)}`, 'sys_id,short_description,active', limit),
+        safeQuery(client, 'sys_data_policy2', `model_table=${qv(t)}`, 'sys_id,short_description,active', limit),
         safeQuery(client, 'sys_dictionary', `name=${qv(t)}^elementISNOTEMPTY`, 'element,column_label,internal_type', limit),
       ]);
       const lanes = { business_rules, client_scripts, ui_policies, acls, ui_actions, data_policies, dictionary_fields };
