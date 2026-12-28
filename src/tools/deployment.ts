@@ -22,7 +22,7 @@ export function getDeploymentToolDefinitions() {
   return [
     {
       name: 'find_artifact',
-      description: 'Find platform configuration by name: business rules, script includes, client scripts, UI policies, UI actions, widgets, flows and system properties (name LIKE match, optional scope). Without a type it searches all application files (sys_metadata). Returns sys_id, name, class, scope, active and last update. Use find_script_references to search inside script bodies, and get_business_rule, get_script_include and similar tools to read one artifact. Read-only.',
+      description: 'Find platform configuration by name: business rules, script includes, client scripts, UI policies, UI actions, widgets, flows and system properties (name LIKE match, optional scope). Without a type it searches all application files (sys_metadata). Returns sys_id, name, class, scope, last update and, where the type has one, the active flag. Use find_script_references to search inside script bodies, and get_business_rule, get_script_include and similar tools to read one artifact. Read-only.',
       inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Artifact name or pattern' }, type: { type: 'string', description: 'Artifact type: business_rule, script_include, client_script, ui_policy, ui_action, widget, flow, sys_properties' }, scope: { type: 'string', description: 'Application scope name' }, limit: { type: 'number', description: 'Max results (default 25)' } }, required: ['name'] },
     },
     {
@@ -118,10 +118,10 @@ export async function executeDeploymentToolCall(
       const tableMap: Record<string, string> = { business_rule: 'sys_script', script_include: 'sys_script_include', client_script: 'sys_script_client', ui_policy: 'sys_ui_policy', ui_action: 'sys_ui_action', widget: 'sp_widget', flow: 'sys_hub_flow', sys_properties: 'sys_properties' };
       const table = args.type ? (tableMap[args.type] || args.type) : 'sys_metadata';
       // sys_metadata has no `name` column (an unknown column in a query is ignored, so it would match everything).
-      const field = table === 'sys_metadata' ? 'sys_name' : 'name';
+      const field = table === 'sys_metadata' ? 'sys_name' : table === 'sys_ui_policy' ? 'short_description' : 'name';
       const rest = `${table === 'sys_metadata' ? '^sys_class_name!=sys_metadata_delete' : ''}${args.scope ? `^sys_scope.name=${qv(args.scope)}^ORsys_scope.scope=${qv(args.scope)}` : ''}`;
       const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 200);
-      const fields = `sys_id,${field},sys_class_name,sys_scope,active,sys_updated_on`;
+      const fields = `sys_id,${field},sys_class_name,sys_scope,${['sys_metadata', 'sp_widget', 'sys_properties'].includes(table) ? '' : 'active,'}sys_updated_on`;
       // Exact names first, then names that contain the text.
       const exact = await client.queryRecords({ table, query: `${field}=${qv(args.name)}${rest}^ORDERBYDESCsys_updated_on`, limit, fields });
       const records: any[] = [...exact.records];
@@ -132,7 +132,7 @@ export async function executeDeploymentToolCall(
         records.push(...near.records);
         moreMatches = near.has_more;
       }
-      return { count: records.length, ...more({ has_more: moreMatches }), exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'sys_name' ? { ...r, name: r.sys_name } : r)) };
+      return { count: records.length, ...more({ has_more: moreMatches }), exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'name' ? r : { ...r, name: r[field] })) };
     }
 
     case 'validate_artifact': {

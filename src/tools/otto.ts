@@ -441,7 +441,7 @@ export function getOttoToolDefinitions() {
       description:
         'List the guardrails that apply to Otto: sensitive-topic filters and their groups and attachments (sys_gen_ai_filter, ' +
         'sys_gen_ai_filter_group, sys_gen_ai_filter_config), Guardian providers and custom transformers, and guardrail properties. ' +
-        'AI Control Tower policy tables are included when the installed version has them (none exist on sn_ai_governance 5.0.6).',
+        'Policies of the AI Policy Framework are not read. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -454,9 +454,6 @@ export function getOttoToolDefinitions() {
     },
   ];
 }
-
-/** AI Control Tower policy tables named in newer releases; queried only if they exist on the instance. */
-const OPTIONAL_POLICY_TABLES = ['sn_ai_governance_policy', 'sn_ai_governance_guardrail', 'sn_aia_guardrail'];
 
 const GUARDRAIL_PROPERTIES = [
   'sn_aia.external_agent_guardian_check',
@@ -671,14 +668,14 @@ export async function executeOttoToolCall(client: ServiceNowClient, name: string
       const generic = (r: any) => Object.fromEntries(Object.keys(r).filter((k) => !k.startsWith('sys_') || k === 'sys_id' || k === 'sys_scope').map((k) => [k, disp(r, k)]));
       await tryQuery('guardian_providers', { table: 'sys_gen_ai_guardian_provider' }, generic);
       await tryQuery('guardian_transformers', { table: 'sys_generative_ai_custom_guardian_transformer' }, generic);
-      for (const table of OPTIONAL_POLICY_TABLES) await tryQuery(table, { table }, generic);
+      notes.push('Policies made with the AI Policy Framework (sn_ai_policy_fwk) are not included. Open them in AI Control Tower.');
       try {
         const props = await client.queryRecords({ table: 'sys_properties', query: `nameIN${GUARDRAIL_PROPERTIES.join(',')}`, fields: 'name,value', limit: GUARDRAIL_PROPERTIES.length });
         sources.guardrail_properties = Object.fromEntries((props.records as any[]).map((p) => [val(p, 'name'), val(p, 'value')]));
       } catch (e) {
         notes.push(`sys_properties: ${(e as Error).message.split('\n')[0]}`);
       }
-      return { ...sources, notes: notes.length ? notes : undefined };
+      return { ...sources, notes };
     }
 
     default:

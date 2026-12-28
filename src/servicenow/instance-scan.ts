@@ -451,7 +451,7 @@ export async function getInstanceScanSummary(client: ServiceNowClient, opts: Sca
       aggregate(client, 'scan_check', 'sys_class_name', 'active=true'),
       aggregate(client, 'scan_check_suite', 'active', 'active=true'),
       aggregate(client, 'scan_check', 'active', 'active=false'),
-      safe(() => aggregate(client, 'scan_mute_rule', 'sys_class_name'), null as Awaited<ReturnType<typeof aggregate>> | null),
+      safe(() => aggregate(client, 'scan_mute_rule', 'source_table'), null as Awaited<ReturnType<typeof aggregate>> | null),
       safe(() => aggregate(client, 'scan_queue', 'status'), null as Awaited<ReturnType<typeof aggregate>> | null),
       safe(() => client.queryRecords({ table: 'sys_properties', query: 'nameSTARTSWITHglide.scan.^ORname=glide.buildtag.last', fields: 'name,value', limit: 30 }), { count: 0, records: [] as any[] }),
       aggregate(client, 'scan_result', 'state', 'sys_created_on>=javascript:gs.daysAgoStart(30)'),

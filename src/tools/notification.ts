@@ -9,6 +9,13 @@ import { notSupported } from '../utils/not-supported.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { queryAll } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
+
+/** The words people use for an outbound email, as conditions on sys_email. */
+const EMAIL_STATES: Record<string, string> = {
+  sent: 'type=sent', failed: 'type=send-failed', ready: 'type=send-ready', sending: 'type=send-ready', ignored: 'type=send-ignored',
+  error: 'state=error', processed: 'state=processed',
+};
 
 export function getNotificationToolDefinitions() {
   return [
@@ -82,7 +89,7 @@ export function getNotificationToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Filter by state: sent, failed, ready, sending, ignored' },
+          state: { type: 'string', description: 'Filter by state: sent, failed, ready (waiting to be sent), ignored, error or processed' },
           recipient: { type: 'string', description: 'Filter by recipient email address' },
           subject: { type: 'string', description: 'Filter emails by subject (partial match)' },
           limit: { type: 'number', description: 'Max records to return (default 25)' },
@@ -237,7 +244,7 @@ export function getNotificationToolDefinitions() {
     // ── Subscriptions ────────────────────────────────────────────────────────
     {
       name: 'list_notification_subscriptions',
-      description: 'List user subscriptions to notifications (who has opted in/out)',
+      description: 'List user subscriptions to notifications, with whether each one is active',
       inputSchema: {
         type: 'object',
         properties: {
@@ -376,16 +383,22 @@ export async function executeNotificationToolCall(
     // ── Email Log ────────────────────────────────────────────────────────────
     case 'list_email_logs': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
-      if (args.recipient) parts.push(`receiverCONTAINS${qv(args.recipient)}`);
+      if (args.state) {
+        // Whether a message was sent is in type. state only says how far ServiceNow got with the record.
+        const condition = EMAIL_STATES[String(args.state).toLowerCase()];
+        if (!condition) throw new ServiceNowError(`Unknown email state "${args.state}". Use one of: ${Object.keys(EMAIL_STATES).join(', ')}.`, 'INVALID_REQUEST');
+        parts.push(condition);
+      }
+      if (args.recipient) parts.push(`recipientsCONTAINS${qv(args.recipient)}`);
       if (args.subject) parts.push(`subjectCONTAINS${qv(args.subject)}`);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sys_email',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
         orderBy: '-sys_created_on',
-        fields: 'sys_id,state,subject,receiver,sys_created_on,error_string',
+        fields: 'sys_id,type,state,subject,recipients,sys_created_on,error_string',
       });
+      return { ...resp, records: named(resp.records, { receiver: 'recipients' }) };
     }
     case 'get_email_log': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -521,7 +534,7 @@ export async function executeNotificationToolCall(
         table: 'sys_notif_subscription',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
-        fields: 'sys_id,user,notification,receive_emails,sys_updated_on',
+        fields: 'sys_id,name,user,notification,active,sys_updated_on',
       });
     }
     case 'send_emergency_broadcast': {

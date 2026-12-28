@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -74,7 +75,7 @@ export function getCsmToolDefinitions() {
         type: 'object',
         properties: {
           sys_id: { type: 'string', description: 'System ID of the CSM case' },
-          resolution_code: { type: 'string', description: 'How the case was resolved' },
+          resolution_code: { type: 'string', description: 'Resolution code, as its label or stored number' },
           resolution_notes: { type: 'string', description: 'Detailed resolution notes' },
         },
         required: ['sys_id', 'resolution_notes'],
@@ -197,10 +198,11 @@ export async function executeCsmToolCall(
     case 'close_csm_case': {
       requireWrite();
       if (!args.sys_id || !args.resolution_notes) throw new ServiceNowError('sys_id and resolution_notes are required', 'INVALID_REQUEST');
+      const code = args.resolution_code ? await storedChoice(client, ['sn_customerservice_case'], 'resolution_code', args.resolution_code) : undefined;
       const result = await client.updateRecord('sn_customerservice_case', args.sys_id, {
         state: '3', // Closed (sn_customerservice_case.state is an integer choice)
         close_notes: args.resolution_notes,
-        ...(args.resolution_code ? { close_code: args.resolution_code } : {}),
+        ...(code ? { resolution_code: code } : {}),
       });
       return { ...result, summary: `Closed CSM case ${args.sys_id}` };
     }

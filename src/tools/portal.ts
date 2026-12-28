@@ -5,8 +5,13 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { qv } from '../utils/query.js';
+import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { queryAll, softAll } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
+
+/** The columns of sp_portal that point to a page. */
+const PORTAL_PAGES = ['homepage', 'login_page', 'notfound_page', 'kb_knowledge_page', 'sc_catalog_page', 'sc_category_page'];
 
 export function getPortalToolDefinitions() {
   return [
@@ -72,7 +77,7 @@ export function getPortalToolDefinitions() {
     },
     {
       name: 'list_portal_pages',
-      description: 'List pages that belong to a Service Portal',
+      description: 'List the pages one Service Portal points to: its home, login, not found, knowledge and catalog pages and its menu items.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -193,7 +198,7 @@ export function getPortalToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          app_sys_id: { type: 'string', description: 'App config sys_id, matched against ux_app_config' },
+          app_sys_id: { type: 'string', description: 'App config sys_id, from list_ux_apps' },
           query: { type: 'string', description: 'Text to find in the page name' },
           limit: { type: 'number', description: 'Max pages to return (default 50)' },
         },
@@ -267,12 +272,13 @@ export async function executePortalToolCall(
     case 'list_portals': {
       const parts: string[] = [];
       if (args.query) parts.push(`titleCONTAINS${qv(args.query)}^ORurl_suffixCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sp_portal',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
-        fields: 'sys_id,title,url_suffix,default_homepage,theme,sys_updated_on',
+        fields: 'sys_id,title,url_suffix,homepage,theme,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { default_homepage: 'homepage' }) };
     }
     case 'get_portal': {
       if (!args.id) throw new ServiceNowError('id is required', 'INVALID_REQUEST');
@@ -289,14 +295,25 @@ export async function executePortalToolCall(
     }
     case 'list_portal_pages': {
       if (!args.portal_sys_id) throw new ServiceNowError('portal_sys_id is required', 'INVALID_REQUEST');
-      const parts = [`sp_portal=${qv(args.portal_sys_id)}`];
+      // A page has no portal column. Any page opens in any portal, so list the pages this portal points to.
+      const portal: any = await client.getRecord('sp_portal', args.portal_sys_id, `sys_id,sp_rectangle_menu,${PORTAL_PAGES.join(',')}`);
+      const usedAs = new Map<string, string[]>();
+      const use = (page: unknown, as: string) => { if (page) usedAs.set(String(page), [...(usedAs.get(String(page)) ?? []), as]); };
+      for (const column of PORTAL_PAGES) use(portal[column], column);
+      const menu = portal.sp_rectangle_menu
+        ? await softAll(client, { table: 'sp_rectangle_menu_item', query: `sp_rectangle_menu=${qv(portal.sp_rectangle_menu)}`, fields: 'sp_page' }, 500) : { records: [] as any[], note: undefined };
+      for (const item of menu.records) use(item.sp_page, 'menu item');
+      const note = `ServiceNow does not store which portal a page belongs to. These are the pages this portal points to; other pages can also be opened in it.${menu.note ? ` Menu items could not be read. ${menu.note}` : ''}`;
+      if (!usedAs.size) return { count: 0, records: [], has_more: false, note };
+      const parts = [inList('sys_id', [...usedAs.keys()].slice(0, 100))];
       if (args.query) parts.push(`titleCONTAINS${qv(args.query)}^ORidCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      const pages = await client.queryRecords({
         table: 'sp_page',
         query: parts.join('^'),
         limit: args.limit ?? 50,
-        fields: 'sys_id,title,id,sp_portal,sys_updated_on',
+        fields: 'sys_id,title,id,sys_updated_on',
       });
+      return { ...pages, records: pages.records.map((p: any) => ({ ...p, sp_portal: args.portal_sys_id, used_as: usedAs.get(String(p.sys_id)) ?? [] })), note };
     }
     case 'get_portal_page': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -355,12 +372,14 @@ export async function executePortalToolCall(
     }
     case 'list_widget_instances': {
       if (!args.widget_sys_id) throw new ServiceNowError('widget_sys_id is required', 'INVALID_REQUEST');
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sp_instance',
         query: `sp_widget=${qv(args.widget_sys_id)}`,
         limit: args.limit ?? 25,
-        fields: 'sys_id,sp_widget,sp_container,sp_page,sys_updated_on',
+        fields: 'sys_id,sp_widget,sp_column.sp_row.sp_container,sp_column.sp_row.sp_container.sp_page,sp_column.sp_row.sp_container.sp_page.id,sys_updated_on',
       });
+      // An instance sits in a column, in a row, in a container, on a page.
+      return { ...resp, records: named(resp.records, { sp_container: 'sp_column.sp_row.sp_container', sp_page: 'sp_column.sp_row.sp_container.sp_page', page_id: 'sp_column.sp_row.sp_container.sp_page.id' }) };
     }
     // ── UI Builder ──────────────────────────────────────────────────────────
     case 'list_ux_apps': {
@@ -388,14 +407,19 @@ export async function executePortalToolCall(
     }
     case 'list_ux_pages': {
       if (!args.app_sys_id) throw new ServiceNowError('app_sys_id is required', 'INVALID_REQUEST');
-      const parts = [`ux_app_config=${qv(args.app_sys_id)}`];
-      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      // The page does not name its app. The experience (sys_ux_page_registry) links the two.
+      const registry = await queryAll(client, { table: 'sys_ux_page_registry', query: `admin_panel=${qv(args.app_sys_id)}^pageISNOTEMPTY`, fields: 'page' }, 200);
+      const pages = [...new Set(registry.records.map((r) => String(r.page || '')).filter(Boolean))];
+      if (!pages.length) return { count: 0, records: [], has_more: false, note: 'No legacy page is linked to this app. Pages built in UI Builder are listed by list_uib_pages.' };
+      const parts = [inList('sys_id', pages.slice(0, 100))];
+      if (args.query) parts.push(`titleCONTAINS${qv(args.query)}`);
+      const resp = await client.queryRecords({
         table: 'sys_ux_page',
         query: parts.join('^'),
         limit: args.limit ?? 50,
-        fields: 'sys_id,name,ux_app_config,sys_updated_on',
+        fields: 'sys_id,title,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { name: 'title' }).map((r) => ({ ...r, ux_app_config: args.app_sys_id })) };
     }
     // ── Themes ──────────────────────────────────────────────────────────────
     case 'list_portal_themes': {

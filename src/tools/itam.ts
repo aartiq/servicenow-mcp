@@ -9,9 +9,38 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { qv } from '../utils/query.js';
+import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
-import { more, totalBehind } from '../utils/counts.js';
+import { more, queryAll, totalBehind } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
+
+/** Our stage names for alm_asset.install_status, which stores a number. */
+const STAGES: Record<string, { install_status: string; substatus?: string }> = {
+  in_use: { install_status: '1' },
+  in_maintenance: { install_status: '3' },
+  in_stock: { install_status: '6', substatus: 'available' },
+  retired: { install_status: '7' },
+  disposed: { install_status: '7', substatus: 'disposed' },
+  missing: { install_status: '8' },
+  in_transit: { install_status: '9' },
+};
+
+const LICENSE_FIELDS = 'sys_id,display_name,software_model,software_model.display_name,rights,allocations_available,unlimited_license,cost,vendor,end_date,sys_updated_on';
+
+/**
+ * The counts of a license record. ServiceNow stores the rights owned and the rights still free to allocate,
+ * so "in use" is the rights allocated to people and devices. Blank counts stay null, which is not zero.
+ */
+function licensePosition(r: any) {
+  const num = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const [rights, available] = [num(r.rights), num(r.allocations_available)];
+  return {
+    product: r['software_model.display_name'] || r.software_model || null,
+    rights, available, unlimited: String(r.unlimited_license) === 'true',
+    inUse: rights === null || available === null ? null : rights - available,
+    expires: r.end_date || null,
+  };
+}
 
 export function getItamToolDefinitions() {
   return [
@@ -22,7 +51,7 @@ export function getItamToolDefinitions() {
         type: 'object',
         properties: {
           asset_class: { type: 'string', description: 'Asset class: "alm_hardware", "alm_license", "alm_consumable"' },
-          state: { type: 'string', description: 'Asset state: "in_use", "in_stock", "retired", "missing"' },
+          state: { type: 'string', description: 'Asset state: in_use, in_stock, in_maintenance, in_transit, retired, disposed, missing, or an install_status number' },
           assigned_to: { type: 'string', description: 'User sys_id to filter by assignee' },
           location: { type: 'string', description: 'Location name or sys_id' },
           query: { type: 'string', description: 'Additional encoded query' },
@@ -89,7 +118,7 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'list_software_licenses',
-      description: 'List software license records with compliance status',
+      description: 'List software license records with their rights, allocations and end date',
       inputSchema: {
         type: 'object',
         properties: {
@@ -101,7 +130,7 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'get_license_compliance',
-      description: 'Compare purchased and in-use counts per software license (alm_license), with availability and expiry. When more are in use than purchased the license is "under-licensed", with the shortfall. Covers the first 100 licenses and gives the total. For raw records use list_software_licenses, and for licenses to reclaim get_license_optimization. Read-only.',
+      description: 'Compare the rights owned with the rights allocated per software license (alm_license), with availability and end date. When more are allocated than owned the license is "under-licensed", with the shortfall. It does not measure installed software. Covers the first 100 licenses and gives the total. For raw records use list_software_licenses, and for licenses to reclaim get_license_optimization. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -159,7 +188,10 @@ export async function executeItamToolCall(
   switch (name) {
     case 'list_assets': {
       let query = '';
-      if (args.state) query = `install_status=${qv(args.state)}`;
+      if (args.state) {
+        const stage = STAGES[String(args.state).toLowerCase()];
+        query = `install_status=${qv(stage?.install_status ?? args.state)}${stage?.substatus === 'disposed' ? '^substatus=disposed' : ''}`;
+      }
       if (args.assigned_to) query = query ? `${query}^assigned_to=${qv(args.assigned_to)}` : `assigned_to=${qv(args.assigned_to)}`;
       if (args.location) query = query ? `${query}^locationLIKE${qv(args.location)}` : `locationLIKE${qv(args.location)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
@@ -215,9 +247,11 @@ export async function executeItamToolCall(
         table: 'alm_license',
         query: args.query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,display_name,license_count,license_available,license_inuse,cost,product,vendor,expiry_date,sys_updated_on',
+        fields: LICENSE_FIELDS,
       });
-      return { count: resp.count, ...more(resp), licenses: resp.records };
+      const licenses = named(resp.records, { license_count: 'rights', license_available: 'allocations_available', expiry_date: 'end_date' })
+        .map(({ 'software_model.display_name': _name, ...r }, i) => ({ ...r, license_inuse: licensePosition(resp.records[i]).inUse, product: licensePosition(resp.records[i]).product }));
+      return { count: resp.count, ...more(resp), licenses };
     }
 
     case 'get_license_compliance': {
@@ -226,24 +260,16 @@ export async function executeItamToolCall(
         table: 'alm_license',
         query,
         limit: args.license_sys_id ? 1 : 100,
-        fields: 'sys_id,display_name,product,license_count,license_available,license_inuse,cost,expiry_date',
+        fields: LICENSE_FIELDS,
       });
-      // Blank counts mean the entitlement was never filled in: that is not the same as compliant.
-      const num = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? NaN : Number(v));
-      const position = (r: any) => {
-        const [bought, used] = [num(r.license_count), num(r.license_inuse)];
-        if (!Number.isFinite(bought) || !Number.isFinite(used)) return { compliance: 'unknown' };
-        return used <= bought ? { compliance: 'compliant' } : { compliance: 'under-licensed', shortfall: used - bought };
-      };
-      const summary = resp.records.map((r: any) => ({
-        license: r.display_name,
-        product: r.product,
-        purchased: r.license_count,
-        in_use: r.license_inuse,
-        available: r.license_available,
-        ...position(r),
-        expires: r.expiry_date,
-      }));
+      const summary = resp.records.map((r: any) => {
+        const p = licensePosition(r);
+        // Blank counts mean the entitlement was never filled in: that is not the same as compliant.
+        const verdict = p.unlimited ? { compliance: 'compliant', unlimited: true }
+          : p.rights === null || p.inUse === null ? { compliance: 'unknown' }
+            : p.inUse <= p.rights ? { compliance: 'compliant' } : { compliance: 'under-licensed', shortfall: p.inUse - p.rights };
+        return { license: r.display_name, product: p.product, purchased: p.rights, in_use: p.inUse, available: p.available, ...verdict, expires: p.expires };
+      });
       const total = args.license_sys_id ? resp.count : await totalBehind(client, 'alm_license', '', resp, 100);
       return {
         count: resp.count, ...more(resp), compliance_report: summary,
@@ -253,37 +279,34 @@ export async function executeItamToolCall(
 
     case 'list_asset_contracts': {
       let query = args.active !== false ? 'active=true' : '';
-      if (args.asset_sys_id) query = query ? `${query}^asset=${qv(args.asset_sys_id)}` : `asset=${qv(args.asset_sys_id)}`;
+      if (args.asset_sys_id) {
+        // Contracts and assets are linked in their own table. "removed" is set when an asset leaves the contract.
+        const links = await queryAll(client, { table: 'clm_m2m_contract_asset', query: `asset=${qv(args.asset_sys_id)}^removedISEMPTY`, fields: 'contract' }, 1000);
+        const contracts = [...new Set(links.records.map((r) => String(r.contract || '')).filter(Boolean))];
+        if (!contracts.length) return { count: 0, has_more: false, contracts: [], note: 'No contract covers this asset.' };
+        query = [query, inList('sys_id', contracts.slice(0, 100))].filter(Boolean).join('^');
+      }
       const resp = await client.queryRecords({
         table: 'ast_contract',
         query: query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,number,short_description,vendor,start_date,end_date,cost,active,sys_updated_on',
+        fields: 'sys_id,number,short_description,vendor,starts,ends,total_cost,active,sys_updated_on',
       });
-      return { count: resp.count, ...more(resp), contracts: resp.records };
+      return { count: resp.count, ...more(resp), contracts: named(resp.records, { start_date: 'starts', end_date: 'ends', cost: 'total_cost' }) };
     }
 
     case 'track_asset_lifecycle': {
       if (!args.asset_id || !args.new_stage)
         throw new ServiceNowError('asset_id and new_stage are required', 'INVALID_REQUEST');
       requireWrite();
-      // alm_asset install_status choices: 1 In use, 3 In maintenance, 6 In stock, 7 Retired, 8 Missing, 9 In transit.
-      const stageMap: Record<string, { install_status: string; substatus?: string }> = {
-        in_use: { install_status: '1' },
-        in_maintenance: { install_status: '3' },
-        in_stock: { install_status: '6', substatus: 'available' },
-        retired: { install_status: '7' },
-        disposed: { install_status: '7', substatus: 'disposed' },
-        missing: { install_status: '8' },
-        in_transit: { install_status: '9' },
-      };
+      const stage = STAGES[String(args.new_stage).toLowerCase()] ?? (/^\d+$/.test(String(args.new_stage)) ? { install_status: String(args.new_stage) } : null);
+      if (!stage) throw new ServiceNowError(`Unknown stage "${args.new_stage}". Use one of: ${Object.keys(STAGES).join(', ')}.`, 'INVALID_REQUEST');
       let sysId = args.asset_id;
       if (!/^[0-9a-f]{32}$/i.test(args.asset_id)) {
         const resp = await client.queryRecords({ table: 'alm_asset', query: `asset_tag=${qv(args.asset_id)}^ORsys_id=${qv(args.asset_id)}`, limit: 1 });
         if (resp.count === 0) throw new ServiceNowError(`Asset not found: ${args.asset_id}`, 'NOT_FOUND');
         sysId = resp.records[0].sys_id;
       }
-      const stage = stageMap[String(args.new_stage).toLowerCase()] || { install_status: String(args.new_stage) };
       const update: Record<string, any> = { install_status: stage.install_status };
       if (stage.substatus) update.substatus = stage.substatus;
       if (args.notes) update.work_notes = args.notes;
@@ -299,26 +322,24 @@ export async function executeItamToolCall(
         table: 'alm_license',
         query: query || undefined,
         limit: 100,
-        fields: 'sys_id,display_name,product,license_count,license_available,license_inuse,cost,expiry_date',
+        fields: LICENSE_FIELDS,
       });
       const recommendations = resp.records.map((r: any) => {
-        const total = Number(r.license_count) || 0;
-        const inUse = Number(r.license_inuse) || 0;
-        const available = Number(r.license_available) || 0;
-        // Without a license count there is no share to work out.
-        const usagePct = total > 0 ? Math.round((inUse / total) * 100) : null;
-        let recommendation = usagePct === null ? 'unknown: no license count is recorded' : 'optimal';
+        const { product, rights: total, inUse, available, unlimited, expires } = licensePosition(r);
+        // Without a license count there is no share to work out, and an unlimited license has none.
+        const usagePct = !unlimited && total && inUse !== null ? Math.round((inUse / total) * 100) : null;
+        let recommendation = unlimited ? 'optimal: unlimited license' : usagePct === null ? 'unknown: rights or allocations are not recorded' : 'optimal';
         if (usagePct !== null && usagePct < threshold) recommendation = 'underutilized: consider reducing licenses';
-        if (inUse > total) recommendation = 'over-allocated: purchase additional licenses';
+        if (!unlimited && total !== null && inUse !== null && inUse > total) recommendation = 'over-allocated: purchase additional licenses';
         return {
           license: r.display_name,
-          product: r.product,
+          product,
           total,
           in_use: inUse,
           available,
           usage_pct: usagePct,
           cost: r.cost,
-          expires: r.expiry_date,
+          expires,
           recommendation,
         };
       });

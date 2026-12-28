@@ -5,11 +5,12 @@
 import { explainUnknownFields } from './core.js';
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { notSupported } from '../utils/not-supported.js';
-import { qv } from '../utils/query.js';
+import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
-import { countRecords, totalBehind } from '../utils/counts.js';
+import { countRecords, queryAll, queryIn, totalBehind } from '../utils/counts.js';
 
 export function getSecurityToolDefinitions() {
   return [
@@ -139,7 +140,7 @@ export function getSecurityToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Filter by risk state (draft, assess, review, accepted, closed)' },
+          state: { type: 'string', description: 'Risk state: draft, assess, respond, review, monitor or retired' },
           category: { type: 'string', description: 'Filter by risk category' },
           limit: { type: 'number', description: 'Max records to return (default 25)' },
         },
@@ -164,7 +165,7 @@ export function getSecurityToolDefinitions() {
         type: 'object',
         properties: {
           risk_sysid: { type: 'string', description: 'sys_id of a related risk' },
-          state: { type: 'string', description: 'Control state value: draft, attest, review, exception, compliant or non_compliant' },
+          state: { type: 'string', description: 'Control state: draft, attest, review, monitor or retired. Or a compliance result: compliant, non_compliant or not_applicable' },
           limit: { type: 'number', description: 'Max controls to return (default 25)' },
         },
         required: [],
@@ -266,7 +267,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'get_compliance_assessment',
-      description: 'Get compliance assessment results for a policy or control',
+      description: 'Get the compliance of a GRC policy or control: the status of each control and its attestations (asmt_assessment_instance). For the list of policies use list_compliance_policies. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -492,7 +493,7 @@ export async function executeSecurityToolCall(
       let table = '';
       let id = '';
       let refusal: unknown;
-      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id,number,state', limit: 1 }).catch((error: unknown) => { refusal ??= error; return { records: [] as any[] }; })).records[0];
+      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id', limit: 1 }).catch((error: unknown) => { refusal ??= error; return { records: [] as any[] }; })).records[0];
       if (ref.kind === 'vit' || ref.kind === 'vul') {
         table = ref.kind === 'vit' ? 'sn_vul_vulnerable_item' : 'sn_vul_vulnerability';
         const r = await find(table, `number=${ref.value}`);
@@ -584,7 +585,7 @@ export async function executeSecurityToolCall(
     }
     case 'list_grc_risks': {
       const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
+      if (args.state) parts.push(`state=${qv(await storedChoice(client, ['sn_risk_risk', 'sn_grc_item'], 'state', args.state))}`);
       if (args.category) parts.push(`category=${qv(args.category)}`);
       return await client.queryRecords({ table: 'sn_risk_risk', query: parts.join('^') || '', limit: args.limit ?? 25 });
     }
@@ -599,9 +600,21 @@ export async function executeSecurityToolCall(
     }
     case 'list_grc_controls': {
       const parts: string[] = [];
-      if (args.risk_sysid) parts.push(`risks=${qv(args.risk_sysid)}`);
-      if (args.state) parts.push(`state=${qv(args.state)}`);
-      return await client.queryRecords({ table: 'sn_compliance_control', query: parts.join('^') || '', limit: args.limit ?? 25 });
+      if (args.risk_sysid) {
+        // Risks and controls are linked in their own table.
+        const links = await queryAll(client, { table: 'sn_risk_m2m_risk_control', query: `sn_risk_risk=${qv(args.risk_sysid)}`, fields: 'sn_compliance_control' }, 1000);
+        const controls = [...new Set(links.records.map((r) => String(r.sn_compliance_control || '')).filter(Boolean))];
+        if (!controls.length) return { count: 0, records: [], has_more: false, note: 'No control is linked to this risk.' };
+        parts.push(inList('sys_id', controls.slice(0, 100)));
+      }
+      if (args.state) {
+        // The result of a control is in status, its place in the process in state.
+        const state = String(args.state).toLowerCase().replace(/[\s-]+/g, '_');
+        const column = ['compliant', 'non_compliant', 'not_applicable'].includes(state) ? 'status' : 'state';
+        parts.push(`${column}=${qv(state)}`);
+      }
+      const resp = await client.queryRecords({ table: 'sn_compliance_control', query: parts.join('^') || '', limit: args.limit ?? 25 });
+      return resp.count || !args.state ? resp : { ...resp, note: 'No control matches. The usual states are draft, attest, review, monitor and retired, and the results compliant, non_compliant and not_applicable.' };
     }
     case 'get_threat_intelligence': {
       if (!args.query) throw new ServiceNowError('query is required', 'INVALID_REQUEST');
@@ -715,8 +728,29 @@ export async function executeSecurityToolCall(
     }
     case 'get_compliance_assessment': {
       if (!args.policy_sys_id && !args.control_sys_id) throw new ServiceNowError('policy_sys_id or control_sys_id is required', 'INVALID_REQUEST');
-      const query = args.policy_sys_id ? `policy=${qv(args.policy_sys_id)}` : `control=${qv(args.control_sys_id)}`;
-      return await client.queryRecords({ table: 'sn_compliance_assessment', query, limit: 50 });
+      const max = 200;
+      return await withPlugin('GRC: Policy and Compliance Management (com.sn_compliance)', async () => {
+        // A policy holds control objectives, and each control answers to one objective.
+        let policy: any;
+        let scope = args.policy_sys_id ? '' : `sys_id=${qv(args.control_sys_id)}`;
+        if (args.policy_sys_id) {
+          policy = await client.getRecord('sn_compliance_policy', args.policy_sys_id, 'sys_id,name,state,compliance_score');
+          const links = await queryAll(client, { table: 'sn_compliance_m2m_policy_policy_statement', query: `document=${qv(args.policy_sys_id)}`, fields: 'content' }, 1000);
+          const objectives = [...new Set(links.records.map((l) => String(l.content || '')).filter(Boolean))];
+          if (!objectives.length) return { policy, count: 0, records: [], controls: [], note: 'This policy has no control objectives, so there is nothing to attest.' };
+          const found = await queryIn(client, { table: 'sn_compliance_control', fields: 'sys_id' }, 'content', objectives, max);
+          if (!found.records.length) return { policy, count: 0, records: [], controls: [], note: 'No control exists yet for the control objectives of this policy.' };
+          scope = inList('sys_id', found.records.slice(0, 100).map((c) => c.sys_id));
+        }
+        const controls = await client.queryRecords({ table: 'sn_compliance_control', query: scope, fields: 'sys_id,number,name,state,status', limit: 100 });
+        const attestations = controls.records.length ? await queryIn(client, {
+          table: 'asmt_assessment_instance', fields: 'sys_id,number,sn_grc_item,state,user,due_date,taken_on,percent_answered,sys_updated_on',
+        }, 'sn_grc_item', controls.records.map((c: any) => String(c.sys_id)), max) : { records: [] as any[], truncated: false };
+        return {
+          ...(policy ? { policy } : {}), count: attestations.records.length, has_more: attestations.truncated, records: attestations.records, controls: controls.records,
+          note: `records are the attestations. The result of a control is its status: compliant, non_compliant or not_applicable.${controls.records.length >= 100 ? ' Only the first 100 controls are included.' : ''}`,
+        };
+      });
     }
     case 'list_audit_results': {
       // GRC Audit Management stores audit work as engagements (sn_audit_engagement, a planned task).

@@ -10,7 +10,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { qv } from '../utils/query.js';
+import { inList, qv } from '../utils/query.js';
 import { more, queryIn } from '../utils/counts.js';
 
 export function getServiceMappingToolDefinitions() {
@@ -55,7 +55,7 @@ export function getServiceMappingToolDefinitions() {
     },
     {
       name: 'suggest_ci_class',
-      description: 'Suggest the correct CMDB CI class for a keyword before creating a CI (cmdb_class_info). Parity with ServiceNow Get_SimilarCI_Classes',
+      description: 'Suggest the correct CMDB CI class for a keyword before creating a CI, by table name, label or class description. Parity with ServiceNow Get_SimilarCI_Classes',
       inputSchema: {
         type: 'object',
         properties: {
@@ -96,10 +96,10 @@ export async function executeServiceMappingToolCall(
       const assoc = await client.queryRecords({
         table: 'svc_ci_assoc',
         query: `ci_id=${qv(ciId, 'ci')}`,
-        fields: 'cmdb_ci_service,cmdb_ci_service.name,ci_id,ci_id.name',
+        fields: 'service_id,service_id.name,ci_id,ci_id.name',
         limit: args.limit ?? 50,
       });
-      const services: any[] = (assoc as any).records.map((r: any) => ({ ...r, via: 'service map (svc_ci_assoc)' }));
+      const services: any[] = (assoc as any).records.map((r: any) => ({ cmdb_ci_service: r.service_id, 'cmdb_ci_service.name': r['service_id.name'], ci_id: r.ci_id, 'ci_id.name': r['ci_id.name'], via: 'service map (svc_ci_assoc)' }));
       // Many CMDBs model services with plain relationships rather than service maps: walk up from the CI
       // (parents depend on children) and keep the service CIs found within three hops.
       const ref = (v: any) => (v && typeof v === 'object' ? v.value : v) as string;
@@ -166,22 +166,19 @@ export async function executeServiceMappingToolCall(
     case 'suggest_ci_class': {
       if (!args.keyword) throw new ServiceNowError('keyword is required', 'INVALID_REQUEST');
       const kw = String(args.keyword).trim();
-      let resp = await client.queryRecords({
-        table: 'cmdb_class_info',
-        query: `labelLIKE${qv(kw)}^ORnameLIKE${qv(kw)}`,
-        fields: 'name,label,super_class,sys_id',
-        limit: args.limit ?? 10,
-      }).catch(() => null as any);
-      if (!resp || resp.count === 0) {
-        // Fall back to the dictionary of tables extending cmdb_ci.
-        resp = await client.queryRecords({
-          table: 'sys_db_object',
-          query: `nameSTARTSWITHcmdb_ci^labelLIKE${qv(kw)}`,
-          fields: 'name,label,super_class,sys_id',
-          limit: args.limit ?? 10,
-        });
+      const limit = args.limit ?? 10;
+      // Class names and labels live on the table itself. cmdb_class_info only adds a description.
+      const classes = (query: string) => client.queryRecords({ table: 'sys_db_object', query: `nameSTARTSWITHcmdb_ci^${query}`, fields: 'name,label,super_class,sys_id', limit });
+      const info = (query: string) => client.queryRecords({ table: 'cmdb_class_info', query, fields: 'class,description', limit: 200 }).catch(() => ({ records: [] as any[] }));
+      let resp = await classes(`labelLIKE${qv(kw)}^ORnameLIKE${qv(kw.toLowerCase().replace(/\s+/g, '_'))}`);
+      if (!resp.records.length) {
+        const described = (await info(`descriptionLIKE${qv(kw)}`)).records.map((r: any) => String(r.class || '')).filter(Boolean);
+        if (described.length) resp = await classes(inList('name', described.slice(0, 80)));
       }
-      return { keyword: kw, suggested_classes: (resp as any).records, count: (resp as any).count, ...more(resp as any), note: 'Use the class "name" as the table for create_record. Check required attributes with get_table_schema.' };
+      const about = new Map(resp.records.length
+        ? (await info(inList('class', resp.records.map((r: any) => r.name)))).records.map((r: any) => [String(r.class), r.description]) : []);
+      const suggested = resp.records.map((r: any) => ({ ...r, description: about.get(String(r.name)) || null }));
+      return { keyword: kw, suggested_classes: suggested, count: resp.count, ...more(resp), note: 'Use the class "name" as the table for create_record. Check required attributes with get_table_schema.' };
     }
     default:
       return null;

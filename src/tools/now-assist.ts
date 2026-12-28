@@ -17,7 +17,9 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireNowAssist } from '../utils/permissions.js';
+import { listTopics } from './va.js';
 import { more } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
 
 export function getNowAssistToolDefinitions() {
   return [
@@ -67,7 +69,7 @@ export function getNowAssistToolDefinitions() {
         type: 'object',
         properties: {
           active: { type: 'boolean', description: 'Only active topics (default true). false returns active and inactive' },
-          category: { type: 'string', description: 'Exact category title' },
+          category: { type: 'string', description: 'Exact category name, from list_va_categories' },
           limit: { type: 'number', description: 'Max topics to return (default 20)' },
         },
         required: [],
@@ -222,26 +224,21 @@ export async function executeNowAssistToolCall(
       };
     }
     case 'get_virtual_agent_topics': {
-      let query = '';
-      if (args.active !== false) query = 'active=true';
-      if (args.category) query = query ? `${query}^category.title=${qv(args.category)}` : `category.title=${qv(args.category)}`;
-      const resp = await client.queryRecords({ table: 'sys_cs_topic', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,active,category,description' });
-      return { count: resp.count, ...more(resp), topics: resp.records };
+      return await listTopics(client, { active: args.active, category: args.category, limit: args.limit }, 20);
     }
     case 'get_ms_copilot_topics': {
       // No ServiceNow REST endpoint lists "Copilot topics"; topic authoring lives in
       // Copilot Studio on the Microsoft side. The real ServiceNow-side data is the VA
       // topic table, which is what a Copilot integration surfaces.
-      const resp = await client.queryRecords({ table: 'sys_cs_topic', query: 'active=true', limit: args.limit || 20, fields: 'sys_id,name,active,category,description' });
+      const resp = await listTopics(client, { limit: args.limit }, 20);
       return {
-        count: resp.count, ...more(resp),
-        topics: resp.records,
+        ...resp,
         note: 'These are Virtual Agent topics (sys_cs_topic). Microsoft Copilot topic mapping is configured in Copilot Studio, not exposed via ServiceNow REST.',
       };
     }
     case 'get_pi_models': {
-      const resp = await client.queryRecords({ table: 'ml_solution', query: 'active=true', limit: 20, fields: 'sys_id,name,table_name,type,active,sys_updated_on' });
-      return { count: resp.count, ...more(resp), models: resp.records };
+      const resp = await client.queryRecords({ table: 'ml_solution', query: 'active=true', limit: 20, fields: 'sys_id,solution_name,table,capability,active,sys_updated_on' });
+      return { count: resp.count, ...more(resp), models: named(resp.records, { name: 'solution_name', table_name: 'table', type: 'capability' }) };
     }
     default:
       return null;

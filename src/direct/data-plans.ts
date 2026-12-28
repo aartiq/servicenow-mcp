@@ -200,7 +200,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'flow_errors_30d_by_flow', stats: { table: 'sys_flow_context', query: `state=ERROR^${recent(30, 'sys_created_on')}`, groupBy: 'name' } },
     { key: 'recent_flow_errors', query: { table: 'sys_flow_context', query: `state=ERROR^${recent(30, 'sys_created_on')}^ORDERBYDESCsys_created_on`, fields: 'sys_id,name,state,error_message,sys_created_on', limit: 15 }, truncate: { error_message: 300 } },
     { key: 'flow_runs_30d_by_state', stats: { table: 'sys_flow_context', query: recent(30, 'sys_created_on'), groupBy: 'state' } },
-    { key: 'legacy_workflow_contexts_running', query: { table: 'wf_context', query: 'stateINexecuting,waiting', fields: 'sys_id,name,state,table,started', limit: 15 } },
+    { key: 'legacy_workflow_contexts_running', query: { table: 'wf_context', query: 'state=executing', fields: 'sys_id,name,state,table,started', limit: 15 } },
     step.mcpExposure,
   ],
 
@@ -257,7 +257,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
       key: `app_${t}`,
       query: (c) => {
         const s = safeArg(c.args.app || c.args.scope);
-        return s ? { table: t, query: `sys_scope.scope=${s}^ORsys_scope.name=${s}`, fields: t === 'sys_db_object' ? 'sys_id,name,label,super_class' : 'sys_id,name,sys_updated_on', limit: 40 } : null;
+        return s ? { table: t, query: `sys_scope.scope=${s}^ORsys_scope.name=${s}`, fields: t === 'sys_db_object' ? 'sys_id,name,label,super_class' : t === 'sys_ui_policy' ? 'sys_id,short_description,sys_updated_on' : 'sys_id,name,sys_updated_on', limit: 40 } : null;
       },
       why: 'needs --arg app=<scope>',
     })),
@@ -323,7 +323,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     step.authPosture,
     { key: 'credential_aliases', tool: 'list_credential_aliases', args: () => ({ limit: 40 }), limit: 4000 },
     { key: 'rest_messages', tool: 'list_rest_messages', args: () => ({ limit: 30 }), limit: 4000 },
-    { key: 'basic_auth_rest_messages', query: { table: 'sys_rest_message_fn', query: 'authentication_type=basic', fields: 'sys_id,name,rest_message,rest_endpoint,authentication_type', limit: 25 }, why: 'outbound REST methods that use Basic auth' },
+    { key: 'basic_auth_rest_messages', query: { table: 'sys_rest_message_fn', query: 'authentication_type=basic', fields: 'sys_id,function_name,rest_message,rest_endpoint,authentication_type', limit: 25 }, why: 'outbound REST methods that use Basic auth' },
     step.mcpExposure,
     { key: 'inbound_api_users_by_last_login', query: { table: 'sys_user', query: 'active=true^web_service_access_only=true^ORDERBYlast_login_time', fields: 'sys_id,user_name,last_login_time,locked_out', limit: 30 } },
   ],

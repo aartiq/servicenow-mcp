@@ -5,13 +5,55 @@
  * Tier 1 (Write): set, delete, bulk_set, import
  * Tier 0 (Audit): history (read-only)
  *
- * ServiceNow table: sys_properties, sys_audit_sys_properties
+ * ServiceNow tables: sys_properties, sys_audit, and for categories sys_properties_category with the
+ * link table sys_properties_category_m2m (a property has no category column of its own).
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
-import { countBy, more, totalBehind } from '../utils/counts.js';
+import { countIn, more, queryAll, queryIn, softIn, totalBehind, tryCount } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
+
+const CATEGORY_LINKS = 'sys_properties_category_m2m';
+const MAX_LINKS = 20_000;
+
+/** The sys_ids of the properties in a category, given by its name or title. */
+async function propertiesIn(client: ServiceNowClient, category: string): Promise<string[]> {
+  const links = await queryAll(client, {
+    table: CATEGORY_LINKS, query: `category.name=${qv(category)}^ORcategory.title=${qv(category)}`, fields: 'property',
+  }, MAX_LINKS);
+  return [...new Set(links.records.map((r) => String(r.property || '')).filter(Boolean))];
+}
+
+/** Adds the category names to property records. Null when a property has none, or when they cannot be read. */
+async function withCategories(client: ServiceNowClient, records: any[]): Promise<{ records: any[]; note?: string }> {
+  const ids = records.map((r) => String(r.sys_id || '')).filter(Boolean);
+  if (!ids.length) return { records };
+  const links = await softIn(client, { table: CATEGORY_LINKS, fields: 'property,category.name' }, 'property', ids, MAX_LINKS);
+  const names = new Map<string, string[]>();
+  for (const l of links.records) if (l['category.name']) names.set(String(l.property), [...(names.get(String(l.property)) ?? []), String(l['category.name'])]);
+  return {
+    records: records.map((r) => ({ ...r, category: names.get(String(r.sys_id))?.join(', ') ?? null })),
+    ...(links.note ? { note: `Categories could not be read. ${links.note}` } : {}),
+  };
+}
+
+/** Properties for a list or export: by category when one is given, together with the caller's own query. */
+async function findProperties(client: ServiceNowClient, args: Record<string, any>, fields: string, limit: number): Promise<{ count: number; records: any[]; has_more?: boolean; query: string; ids?: string[] }> {
+  const query = [args.type ? `type=${qv(args.type)}` : '', args.query || ''].filter(Boolean).join('^');
+  if (!args.category) {
+    const resp = await client.queryRecords({ table: 'sys_properties', query: query || undefined, limit, fields });
+    return { count: resp.count, ...more(resp), records: resp.records, query };
+  }
+  const ids = await propertiesIn(client, args.category);
+  if (!ids.length) return { count: 0, has_more: false, records: [], query, ids };
+  const found = await queryIn(client, { table: 'sys_properties', query, fields }, 'sys_id', ids, limit);
+  return { count: found.records.length, has_more: found.truncated, records: found.records, query, ids };
+}
+
+const noCategory = (found: { ids?: string[] }, category: string): { note?: string } =>
+  (found.ids && !found.ids.length ? { note: `No property is linked to a category named "${category}". See list_property_categories for the names.` } : {});
 
 export function getSysPropertiesToolDefinitions() {
   return [
@@ -47,7 +89,7 @@ export function getSysPropertiesToolDefinitions() {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Encoded query to filter properties' },
-          category: { type: 'string', description: 'Filter by category (e.g. "email", "security")' },
+          category: { type: 'string', description: 'Category name or title, from list_property_categories' },
           type: { type: 'string', description: 'Filter by type (e.g. "boolean", "string")' },
           limit: { type: 'number', description: 'Max records (default 50)' },
         },
@@ -117,7 +159,7 @@ export function getSysPropertiesToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          category: { type: 'string', description: 'Filter by category' },
+          category: { type: 'string', description: 'Category name or title, from list_property_categories' },
           query: { type: 'string', description: 'Encoded query filter' },
         },
         required: [],
@@ -152,7 +194,7 @@ export function getSysPropertiesToolDefinitions() {
     },
     {
       name: 'list_property_categories',
-      description: 'List all unique property categories with their record counts',
+      description: 'List the system property categories (sys_properties_category) with how many properties each one holds, plus how many have no category. Use a name from here as the category filter of list_system_properties or export_properties. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {},
@@ -186,10 +228,12 @@ export async function executeSysPropertiesToolCall(
         table: 'sys_properties',
         query: `name=${qv(args.name)}`,
         limit: 1,
-        fields: 'sys_id,name,value,description,type,category,private,read_roles,write_roles,sys_updated_on,sys_updated_by',
+        fields: 'sys_id,name,value,description,type,is_private,read_roles,write_roles,sys_updated_on,sys_updated_by',
       });
       if (resp.count === 0) return { found: false, name: args.name };
-      return { found: true, ...resp.records[0] };
+      const [property] = named(resp.records, { private: 'is_private' });
+      const { records, note } = await withCategories(client, [property]);
+      return { found: true, ...records[0], ...(note ? { note } : {}) };
     }
 
     case 'set_system_property': {
@@ -214,17 +258,9 @@ export async function executeSysPropertiesToolCall(
     }
 
     case 'list_system_properties': {
-      let query = '';
-      if (args.category) query = `category=${qv(args.category)}`;
-      if (args.type) query = query ? `${query}^type=${qv(args.type)}` : `type=${qv(args.type)}`;
-      if (args.query) query = query ? `${query}^${args.query}` : args.query;
-      const resp = await client.queryRecords({
-        table: 'sys_properties',
-        query: query || undefined,
-        limit: args.limit || 50,
-        fields: 'sys_id,name,value,description,type,category,sys_updated_on',
-      });
-      return { count: resp.count, ...more(resp), properties: resp.records };
+      const found = await findProperties(client, args, 'sys_id,name,value,description,type,sys_updated_on', args.limit || 50);
+      const { records, note } = await withCategories(client, found.records);
+      return { count: found.count, ...more(found), properties: records, ...(note ? { note } : {}), ...noCategory(found, args.category) };
     }
 
     case 'delete_system_property': {
@@ -244,9 +280,10 @@ export async function executeSysPropertiesToolCall(
         table: 'sys_properties',
         query: q,
         limit: args.limit || 20,
-        fields: 'sys_id,name,value,description,type,category',
+        fields: 'sys_id,name,value,description,type',
       });
-      return { count: resp.count, ...more(resp), results: resp.records };
+      const { records, note } = await withCategories(client, resp.records);
+      return { count: resp.count, ...more(resp), results: records, ...(note ? { note } : {}) };
     }
 
     case 'bulk_get_properties': {
@@ -257,7 +294,7 @@ export async function executeSysPropertiesToolCall(
         table: 'sys_properties',
         query: inList('name', args.names),
         limit: args.names.length + 10,
-        fields: 'name,value,type,category',
+        fields: 'name,value,type',
       });
       const result: Record<string, string> = {};
       for (const rec of resp.records) {
@@ -289,26 +326,20 @@ export async function executeSysPropertiesToolCall(
     }
 
     case 'export_properties': {
-      let query = '';
-      if (args.category) query = `category=${qv(args.category)}`;
-      if (args.query) query = query ? `${query}^${args.query}` : args.query;
-      const resp = await client.queryRecords({
-        table: 'sys_properties',
-        query: query || undefined,
-        limit: 500,
-        fields: 'name,value,type,description,category',
-      });
+      const resp = await findProperties(client, { category: args.category, query: args.query }, 'name,value', 500);
       const exported: Record<string, string> = {};
       // Stored secrets have no value here. Exporting them as empty would blank them on an import.
       const secrets = resp.records.filter((rec) => rec.value === undefined).map((rec) => String(rec.name));
       for (const rec of resp.records) {
         if (rec.value !== undefined) exported[String(rec.name)] = String(rec.value ?? '');
       }
-      const total = await totalBehind(client, 'sys_properties', query, resp, 500);
+      const total = !resp.ids ? await totalBehind(client, 'sys_properties', resp.query, resp, 500)
+        : resp.has_more ? await countIn(client, 'sys_properties', 'sys_id', resp.ids, resp.query) : resp.count;
       return {
         count: resp.count, ...more(resp), properties: exported,
         ...(secrets.length ? { secrets_left_out: secrets } : {}),
         ...(total !== resp.count ? { total_matching: total, note: `Only the first ${resp.count} matching properties were exported. Narrow with category or query to export the rest.` } : {}),
+        ...noCategory(resp, args.category),
       };
     }
 
@@ -350,22 +381,37 @@ export async function executeSysPropertiesToolCall(
     }
 
     case 'list_property_categories': {
-      const counts: Record<string, number> = {};
-      for (const g of await countBy(client, 'sys_properties', 'category')) {
-        const cat = g.value || '(uncategorised)';
-        counts[cat] = (counts[cat] || 0) + g.count;
+      const [links, total] = await Promise.all([
+        queryAll(client, { table: CATEGORY_LINKS, fields: 'property,category.name,category.title' }, MAX_LINKS),
+        tryCount(client, 'sys_properties'),
+      ]);
+      const groups = new Map<string, { title: string | null; properties: Set<string> }>();
+      const linked = new Set<string>();
+      for (const l of links.records) {
+        const [category, property] = [String(l['category.name'] || ''), String(l.property || '')];
+        if (!category || !property) continue;
+        if (!groups.has(category)) groups.set(category, { title: l['category.title'] || null, properties: new Set() });
+        groups.get(category)!.properties.add(property);
+        linked.add(property);
       }
-      const categories = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([category, count]) => ({ category, count }));
-      return { total_categories: categories.length, categories };
+      return {
+        total_categories: groups.size,
+        categories: [...groups].map(([category, g]) => ({ category, title: g.title, count: g.properties.size })).sort((a, b) => b.count - a.count),
+        uncategorised: total.count === null || links.truncated ? null : Math.max(0, total.count - linked.size),
+        note: links.truncated
+          ? `Only the first ${links.records.length} category links were read, so the counts are too low.`
+          : `A property can be in several categories, and most are in none.${total.error ? ` ${total.error}` : ''}`,
+      };
     }
 
     case 'get_property_history': {
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
+      // The audit row holds the record's sys_id as text, so it cannot be searched by property name.
+      const property = await client.queryRecords({ table: 'sys_properties', query: `name=${qv(args.name)}`, limit: 1, fields: 'sys_id' });
+      if (!property.records.length) return { name: args.name, count: 0, history: [], note: 'No property with this exact name exists, or you cannot read it. Search with search_system_properties.' };
       const resp = await client.queryRecords({
         table: 'sys_audit',
-        query: `tablename=sys_properties^fieldname=value^documentkey.name=${qv(args.name)}`,
+        query: `tablename=sys_properties^fieldname=value^documentkey=${qv(property.records[0].sys_id)}^ORDERBYDESCsys_created_on`,
         limit: args.limit || 20,
         fields: 'sys_created_on,sys_created_by,oldvalue,newvalue,reason',
       });

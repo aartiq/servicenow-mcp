@@ -13,6 +13,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { countBy, more } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
 
 export function getDevopsToolDefinitions() {
   return [
@@ -22,7 +23,7 @@ export function getDevopsToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          active: { type: 'boolean', description: 'Filter to active pipelines (default true)' },
+          active: { type: 'boolean', description: 'true for the pipelines ServiceNow tracks (the Track flag), false for the others. Default: all pipelines' },
           limit: { type: 'number', description: 'Max records (default 25)' },
         },
         required: [],
@@ -47,7 +48,7 @@ export function getDevopsToolDefinitions() {
         properties: {
           pipeline_sys_id: { type: 'string', description: 'Filter by pipeline' },
           environment: { type: 'string', description: 'Filter by environment (e.g. "prod", "staging")' },
-          state: { type: 'string', description: 'Filter by state: "success", "failed", "in_progress"' },
+          state: { type: 'string', description: 'Filter by result: successful, failed, cancelled, skipped or in_progress (pending, building or validating)' },
           limit: { type: 'number', description: 'Max records (default 25)' },
         },
         required: [],
@@ -135,14 +136,15 @@ export async function executeDevopsToolCall(
 ): Promise<any> {
   switch (name) {
     case 'list_devops_pipelines': {
-      const query = args.active !== false ? 'active=true' : '';
+      // A pipeline has no active flag. Track is the switch that makes ServiceNow follow it.
+      const query = args.active === undefined ? '' : `track=${args.active !== false && args.active !== 'false'}`;
       const resp = await client.queryRecords({
         table: 'sn_devops_pipeline',
         query: query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,name,active,type,description,sys_updated_on',
+        fields: 'sys_id,name,track,record_type,description,sys_updated_on',
       });
-      return { count: resp.count, ...more(resp), pipelines: resp.records };
+      return { count: resp.count, ...more(resp), pipelines: named(resp.records, { active: 'track', type: 'record_type' }) };
     }
 
     case 'get_devops_pipeline': {
@@ -155,7 +157,10 @@ export async function executeDevopsToolCall(
       const parts: string[] = [DEPLOY_EXECUTIONS];
       if (args.pipeline_sys_id) parts.push(`orchestration_task.step.pipeline=${qv(args.pipeline_sys_id)}`);
       if (args.environment) parts.push(`environment.name=${qv(args.environment)}^ORenvironment=${qv(args.environment)}`);
-      if (args.state) parts.push(`result=${qv(args.state)}`);
+      if (args.state) {
+        const state = String(args.state).toLowerCase();
+        parts.push(state === 'in_progress' ? 'resultINpending,building,validating' : `result=${qv(state === 'success' ? 'successful' : state)}`);
+      }
       const resp = await withDevOpsPlugin(() => client.queryRecords({
         table: 'sn_devops_task_execution',
         query: parts.join('^'),

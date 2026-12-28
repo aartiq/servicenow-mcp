@@ -6,7 +6,7 @@
  * Tables:
  *   sysapproval_approver: approval requests (the approver rows)
  *   sysapproval_group: approval groups
- *   sn_quote / sn_sales_quote / quote: CPQ quotes (name varies by version)
+ *   sn_quote_mgmt_core_quote: quotes (Quote Management)
  *   wf_approval / sys_approval_rule: routing definitions
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
@@ -14,31 +14,33 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { more } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
 
-const QUOTE_TABLES = ['sn_quote_mgmt_core_quote', 'sn_sales_quote', 'quote'];
+const QUOTE_TABLE = 'sn_quote_mgmt_core_quote';
+const NO_QUOTES = 'Quotes need the Quote Management application (table sn_quote_mgmt_core_quote), which is not on this instance. If yours are in another table, pass its name as table.';
 
 export function getApprovalsExtraToolDefinitions() {
   return [
     {
       name: 'get_quote',
-      description: 'Get one sales quote by number or sys_id. It tries the known quote tables (sn_quote_mgmt_core_quote, sn_sales_quote, quote) and names the one that matched. To search quotes use list_quotes, and for price books cpq_get_price_list. Read-only.',
+      description: 'Get one sales quote by number or sys_id. It reads the Quote Management table (sn_quote_mgmt_core_quote), or the table you name. To search quotes use list_quotes, and for price books cpq_get_price_list. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           number: { type: 'string', description: 'Exact quote number. Give this or sys_id' },
           sys_id: { type: 'string', description: 'Quote sys_id. Used first when both are given' },
-          table: { type: 'string', description: 'Quote table to read, when it is not one of the known ones' },
+          table: { type: 'string', description: 'Quote table to read (default sn_quote_mgmt_core_quote)' },
         },
         required: [],
       },
     },
     {
       name: 'list_quotes',
-      description: 'List CPQ/sales quotes with optional filters (state, account)',
+      description: 'List sales quotes from Quote Management (sn_quote_mgmt_core_quote) or a table you name, optionally by state or account. For one quote use get_quote. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Explicit quote table if you know it' },
+          table: { type: 'string', description: 'Quote table to read (default sn_quote_mgmt_core_quote)' },
           state: { type: 'string', description: 'Filter by state' },
           account: { type: 'string', description: 'Filter by account sys_id' },
           limit: { type: 'number', description: 'Max records (default 25)' },
@@ -110,14 +112,14 @@ export function getApprovalsExtraToolDefinitions() {
   ];
 }
 
-async function findQuote(client: ServiceNowClient, query: string, tables: string[]): Promise<{ table: string; record: any } | null> {
-  for (const t of tables) {
-    try {
-      const r = await client.queryRecords({ table: t, query, limit: 1 });
-      if (r.count > 0) return { table: t, record: r.records[0] };
-    } catch { /* table may not exist in this instance */ }
+/** Runs a quote read, and names the application when its table is not there. */
+async function quotes<T>(args: Record<string, any>, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (!args.table && /invalid table/i.test(err instanceof Error ? err.message : String(err))) throw new ServiceNowError(NO_QUOTES, 'PLUGIN_NOT_ACTIVE');
+    throw err;
   }
-  return null;
 }
 
 export async function executeApprovalsExtraToolCall(
@@ -127,33 +129,33 @@ export async function executeApprovalsExtraToolCall(
 ): Promise<any> {
   switch (name) {
     case 'get_quote': {
-      const tables = args.table ? [args.table] : QUOTE_TABLES;
-      if (args.sys_id) {
-        for (const t of tables) { try { return { table: t, quote: await client.getRecord(t, args.sys_id) }; } catch { /* try next */ } }
-        throw new ServiceNowError('Quote not found by sys_id in known quote tables', 'NOT_FOUND');
-      }
-      if (!args.number) throw new ServiceNowError('number or sys_id is required', 'INVALID_REQUEST');
-      const hit = await findQuote(client, `number=${qv(args.number)}`, tables);
-      if (!hit) throw new ServiceNowError(`Quote ${args.number} not found (CPQ/Sales quote tables may not be installed)`, 'NOT_FOUND');
-      return { table: hit.table, quote: hit.record };
+      if (!args.sys_id && !args.number) throw new ServiceNowError('number or sys_id is required', 'INVALID_REQUEST');
+      const table = args.table || QUOTE_TABLE;
+      if (args.sys_id) return { table, quote: await quotes(args, () => client.getRecord(table, args.sys_id)) };
+      const found = await quotes(args, () => client.queryRecords({ table, query: `number=${qv(args.number)}`, limit: 1 }));
+      const quote: any = found.records[0];
+      // A table without a number column would return any record.
+      if (!quote || String(quote.number) !== String(args.number)) throw new ServiceNowError(`Quote ${args.number} not found in ${table}`, 'NOT_FOUND');
+      return { table, quote };
     }
     case 'list_quotes': {
-      const tables = args.table ? [args.table] : QUOTE_TABLES;
-      const refused: string[] = [];
-      const parts: string[] = [];
-      if (args.state) parts.push(`state=${qv(args.state)}`);
-      if (args.account) parts.push(`account=${qv(args.account)}`);
-      for (const t of tables) {
-        try {
-          const r = await client.queryRecords({ table: t, query: parts.join('^'), limit: args.limit ?? 25 });
-          if (r.count > 0 || (t === tables[tables.length - 1] && !refused.length)) return { table: t, ...r };
-        } catch (err) {
-          // A missing table is normal here. Any other refusal has to be reported.
-          const why = (err instanceof Error ? err.message : String(err)).split('\n')[0]!;
-          if (!/invalid table/i.test(why)) refused.push(`${t}: ${why}`);
-        }
+      const table = args.table || QUOTE_TABLE;
+      const wanted = ['state', 'account'].filter((c) => args[c]);
+      try {
+        // ServiceNow ignores a filter on a column the table does not have, so check before filtering.
+        const columns = wanted.length ? await client.tableFields(table).then((t) => new Set(t.fields.map((f) => f.element))).catch(() => null) : null;
+        const usable = wanted.filter((c) => !columns?.size || columns.has(c));
+        const missing = wanted.filter((c) => !usable.includes(c));
+        const r = await client.queryRecords({ table, query: usable.map((c) => `${c}=${qv(args[c])}`).join('^'), limit: args.limit ?? 25 });
+        const notes = [
+          ...(missing.length ? [`${table} has no ${missing.join(' or ')} column, so that filter was not used.`] : []),
+          ...(usable.length && !columns?.size ? [`The columns of ${table} could not be read. If it has no ${usable.join(' or ')} column, this list is not filtered.`] : []),
+        ];
+        return { table, ...r, ...(notes.length ? { note: notes.join(' ') } : {}) };
+      } catch (err) {
+        const why = (err instanceof Error ? err.message : String(err)).split('\n')[0]!;
+        return { count: 0, records: [], note: /invalid table/i.test(why) ? (args.table ? `The table ${table} is not on this instance.` : NO_QUOTES) : `Quotes could not be read: ${table}: ${why}` };
       }
-      return { count: 0, records: [], note: refused.length ? `Quotes could not be read: ${refused.join('; ')}` : 'No CPQ/Sales quote table found on this instance.' };
     }
     case 'get_approval_history': {
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
@@ -170,7 +172,7 @@ export async function executeApprovalsExtraToolCall(
       const existing = await client.queryRecords({
         table: 'sysapproval_approver',
         query: `sysapproval=${qv(args.record)}^ORdocument_id=${qv(args.record)}^ORDERBYorder`,
-        fields: 'approver,approver.name,state,order,group,group.name',
+        fields: 'approver,approver.name,state,order,group,group.assignment_group.name',
         limit: 100,
       });
       let rules: any = { records: [], count: 0 };
@@ -188,7 +190,8 @@ export async function executeApprovalsExtraToolCall(
       }
       return {
         record: args.record,
-        planned_approvers: (existing as any).records,
+        // The group of an approval is a group approval, which holds the user group.
+        planned_approvers: named(existing.records, { 'group.name': 'group.assignment_group.name' }),
         ...more(existing),
         matching_assignment_rules: (rules as any).records,
         ...(rulesNote ? { assignment_rules_note: rulesNote } : {}),

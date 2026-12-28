@@ -95,7 +95,7 @@ export function getAppStudioToolDefinitions() {
             description: 'Application version string (e.g. "1.0.0"). Defaults to "1.0.0".',
           },
           short_description: { type: 'string', description: 'Short description shown in the app list' },
-          description: { type: 'string', description: 'Full description of the application' },
+          description: { type: 'string', description: 'Used as the short description when that is not given. An application has no other description field' },
           vendor: { type: 'string', description: 'Vendor or author name' },
           active: { type: 'boolean', description: 'Activate the app immediately (default: true)' },
           logo: { type: 'string', description: 'App logo attachment sys_id (optional)' },
@@ -194,8 +194,7 @@ export async function executeAppStudioToolCall(
         version: args.version ?? '1.0.0',
         active: args.active !== false,
       };
-      if (args.short_description) data.short_description = args.short_description;
-      if (args.description) data.description = args.description;
+      if (args.short_description || args.description) data.short_description = args.short_description || args.description;
       if (args.vendor) data.vendor = args.vendor;
       if (args.logo) data.logo = args.logo;
       // Creating a sys_app makes ServiceNow create a "default" update set for the new scope and repoint
@@ -224,6 +223,7 @@ export async function executeAppStudioToolCall(
       return {
         ...result,
         ...(updateSetNote ? { update_set_note: updateSetNote } : {}),
+        ...(args.short_description && args.description ? { description_note: 'The description was not saved: an application only has a short description.' } : {}),
         scope,
         summary: `Created scoped app "${args.name}" with scope "${scope}"`,
         ...(note ? { note } : {}),

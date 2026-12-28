@@ -8,6 +8,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 
@@ -21,7 +22,7 @@ export function getSurveyToolDefinitions() {
         properties: {
           name: { type: 'string', description: 'Survey name' },
           description: { type: 'string', description: 'Survey description' },
-          type: { type: 'string', description: 'Evaluation method: survey (default), assessment, quiz, attestation, rating' },
+          type: { type: 'string', description: 'Evaluation method: survey (default), assessment, quiz, attestation or risk_assessment' },
           fields: { type: 'object', description: 'Additional field values' },
         },
         required: ['name'],
@@ -85,7 +86,7 @@ export async function executeSurveyToolCall(
       // display_field and scale_factor are mandatory; surveys use the definition table itself.
       const payload: Record<string, any> = {
         name: args.name,
-        evaluation_method: args.type || 'survey',
+        evaluation_method: args.type ? await storedChoice(client, ['asmt_metric_type'], 'evaluation_method', args.type) : 'survey',
         table: 'asmt_metric_type',
         display_field: 'name',
         scale_factor: '10',

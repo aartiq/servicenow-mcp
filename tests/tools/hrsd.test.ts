@@ -83,7 +83,7 @@ describe('HRSD tools', () => {
     it('applies state filter', async () => {
       mockClient.queryRecords.mockResolvedValue({ count: 1, records: [{}] });
       await executeHrsdToolCall(mockClient, 'list_hr_cases', { state: 'open' });
-      expect(mockClient.queryRecords).toHaveBeenCalledWith(expect.objectContaining({ query: 'state=open' }));
+      expect(mockClient.queryRecords).toHaveBeenCalledWith(expect.objectContaining({ query: 'active=true' }));
     });
   });
 

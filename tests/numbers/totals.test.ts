@@ -52,13 +52,18 @@ describe('record counts', () => {
   });
 
   it('list_property_categories counts every property', async () => {
-    const r = await run({ sys_properties: many(2500, (i) => ({ name: `p${i}`, category: i < 2100 ? 'mail' : 'ui' })) }, 'list_property_categories');
-    expect(JSON.stringify(r)).toContain('2100');
-    expect(JSON.stringify(r)).toContain('400');
+    const r = await run({
+      sys_properties: many(2600, (i) => ({ name: `p${i}` })),
+      sys_properties_category_m2m: many(2500, (i) => ({ property: id(i), 'category.name': i < 2100 ? 'mail' : 'ui', 'category.title': '' }), 'b'),
+    }, 'list_property_categories');
+    expect(r).toMatchObject({ total_categories: 2, uncategorised: 100, categories: [{ category: 'mail', count: 2100 }, { category: 'ui', count: 400 }] });
   });
 
   it('export_properties says how many properties were left out', async () => {
-    const r = await run({ sys_properties: many(800, (i) => ({ name: `p${i}`, value: '1', category: 'mail' })) }, 'export_properties', { category: 'mail' });
+    const r = await run({
+      sys_properties: many(900, (i) => ({ name: `p${i}`, value: '1' })),
+      sys_properties_category_m2m: many(800, (i) => ({ property: id(i), 'category.name': 'mail', 'category.title': '' }), 'b'),
+    }, 'export_properties', { category: 'mail' });
     expect(r).toMatchObject({ count: 500, total_matching: 800 });
     expect(r.note).toContain('first 500');
   });
@@ -127,16 +132,16 @@ describe('CMDB', () => {
     expect(r.has_more).toBe(true);
   });
   it('cmdb_find_stale counts every stale CI', async () => {
-    const r = await run({ cmdb_ci: many(700, { active: 'true', operational_status: '1', name: 'x', sys_updated_on: ago(400) }) }, 'cmdb_find_stale', { limit: 20 });
+    const r = await run({ cmdb_ci: many(700, { install_status: '1', operational_status: '1', name: 'x', sys_updated_on: ago(400) }) }, 'cmdb_find_stale', { limit: 20 });
     expect(r).toMatchObject({ stale_count: 700, returned: 20 });
   });
   it('cmdb_find_duplicates says that only part of the class was compared', async () => {
-    const r = await run({ cmdb_ci: many(700, (i) => ({ active: 'true', name: `ci${i}`, serial_number: '', ip_address: '' })) }, 'cmdb_find_duplicates', { limit: 20 });
+    const r = await run({ cmdb_ci: many(700, (i) => ({ install_status: '1', operational_status: '1', name: `ci${i}`, serial_number: '', ip_address: '' })) }, 'cmdb_find_duplicates', { limit: 20 });
     expect(r).toMatchObject({ scanned: 20, has_more: true });
     expect(r.note).toContain('may be more duplicates');
   });
   it('cmdb_find_orphans says that only part of the class was checked', async () => {
-    const r = await run({ cmdb_ci: many(70, { active: 'true', name: 'x' }), cmdb_rel_ci: [] }, 'cmdb_find_orphans', { limit: 5 });
+    const r = await run({ cmdb_ci: many(70, { install_status: '1', operational_status: '1', name: 'x' }), cmdb_rel_ci: [] }, 'cmdb_find_orphans', { limit: 5 });
     expect(r).toMatchObject({ scanned: 5, orphan_count: 5, has_more: true });
   });
   it('cmdb_find_unmapped_cis reads every membership before calling a CI unmapped', async () => {
@@ -186,11 +191,11 @@ describe('machine learning helpers', () => {
 
 describe('assets, performance analytics and DevOps', () => {
   it('get_license_compliance says how many licenses are not in the report', async () => {
-    const r = await run({ alm_license: many(260, { display_name: 'L', license_count: '10', license_inuse: '5' }) }, 'get_license_compliance');
+    const r = await run({ alm_license: many(260, { display_name: 'L', rights: '10', allocations_available: '5' }) }, 'get_license_compliance');
     expect(r.total_licenses).toBe(260);
   });
   it('get_license_optimization says how many licenses were checked', async () => {
-    const r = await run({ alm_license: many(260, { display_name: 'L', license_count: '10', license_inuse: '5', rights: '10', allocated: '5' }) }, 'get_license_optimization');
+    const r = await run({ alm_license: many(260, { display_name: 'L', rights: '10', allocations_available: '5' }) }, 'get_license_optimization');
     expect(r).toMatchObject({ total_licenses: 260, licenses_checked: 100 });
   });
   it('get_pa_job counts every indicator', async () => {

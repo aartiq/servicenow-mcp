@@ -489,7 +489,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12 }}>
           <div style={{ fontSize:'0.7rem', fontWeight:700, color:'var(--dim)', textTransform:'uppercase', letterSpacing:'0.08em' }}>AI Providers</div>
           <div style={{ fontSize:'0.72rem', color:'var(--dim)' }}>
-            {PROVIDERS.filter(p => LOCAL_PROVIDERS.has(p.id) ? local[p.id]?.running : draft.providers[p.id]?.apiKey).length}/{PROVIDERS.length} connected
+            {PROVIDERS.filter(p => LOCAL_PROVIDERS.has(p.id) ? local[p.id]?.running : draft.providers[p.id]?.apiKey || draft.providers[p.id]?.authMethod === 'login').length}/{PROVIDERS.length} connected
           </div>
         </div>
 
@@ -500,17 +500,16 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
           background:'rgba(99,102,241,0.06)', border:'1px solid var(--border)',
           fontSize:'0.78rem', color:'var(--text2)', lineHeight:1.5,
         }}>
-          Already pay for Claude Code or Codex? Run capabilities and branded reports with your own
-          subscription (no API key) from the CLI:{' '}
+          Already pay for Claude? Open Claude (Anthropic) below and choose Claude Code subscription to chat on
+          your own plan, with no API key. Capabilities and branded reports run on it too, from the CLI:{' '}
           <code style={{ fontSize:'0.75rem' }}>nowaikit run scan-health -p claude-cli --format pdf</code>.
-          The chat here uses live tool calls, so it needs a provider API key below.
         </div>
 
         {/* Provider card grid: each card is self-contained and expands on click */}
         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
           {PROVIDERS.map(p => {
             const isLocal = LOCAL_PROVIDERS.has(p.id);
-            const hasKey = isLocal || Boolean(draft.providers[p.id]?.apiKey);
+            const hasKey = isLocal || Boolean(draft.providers[p.id]?.apiKey) || draft.providers[p.id]?.authMethod === 'login';
             const isExpanded = tab === p.id;
             const providerModels = isLocal ? (local[p.id]?.models ?? []).map(m => ({ ...m, desc: 'Installed' })) : MODELS_BY_PROVIDER[p.id];
             const prov = draft.providers[p.id];

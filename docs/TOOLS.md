@@ -146,7 +146,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_current_instance` |  | Show which ServiceNow instance this session is connected to, with its URL and permission flags (write, CMDB write, scripting). |  |
 | `create_ci_relationship` | CMDB write | Link two existing CIs by creating one cmdb_rel_ci record. | `parent`*, `child`*, `type`* |
 | `cmdb_impact_analysis` |  | Show the impact of a CI (such as a server) failing or changing: what depends on it and what it relies on, as two trees with names, classes and counts, from cmdb_rel_ci. | `ci_sys_id`*, `depth`, `direction`, `async` |
-| `run_discovery_scan` | Write | Start a Discovery run for an existing Discovery schedule by creating a discovery_status record, optionally on a named MID server. | `schedule_id`*, `mid_server`, `async` |
+| `run_discovery_scan` | Write | Ask for a Discovery run of an existing schedule by creating its discovery_status record. | `schedule_id`*, `mid_server`, `async` |
 
 ## What this connection can see
 
@@ -239,7 +239,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `get_quote` |  | Get one sales quote by number or sys_id. | `number`, `sys_id`, `table` |
-| `list_quotes` |  | List CPQ/sales quotes with optional filters (state, account) | `table`, `state`, `account`, `limit` |
+| `list_quotes` |  | List sales quotes from Quote Management (sn_quote_mgmt_core_quote) or a table you name, optionally by state or account. | `table`, `state`, `account`, `limit` |
 | `get_approval_history` |  | List the approvals on one record (sysapproval_approver), with approver, state, order, comments and dates. | `record`*, `limit` |
 | `preview_approval_routing` |  | Preview the planned approver path for a record before/after submission (existing sysapproval_approver rows + matching approval rules) | `record`*, `table` |
 | `add_adhoc_approver` | Write | Add an ad-hoc approver to an in-flight approval on a record (inserts a sysapproval_approver row). | `record`*, `approver`*, `source_table` |
@@ -397,7 +397,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_performance_analytics` |  | Read Performance Analytics scorecard/indicator data (requires PA plugin; GET /api/now/pa/scorecards). | `indicator_sys_id`, `widget_sys_id`, `from`, `to` |
 | `export_report_data` |  | Export up to 1000 records from a table as JSON with the fields you choose, a count and an export timestamp, ready for an external report or spreadsheet. | `table`*, `query`, `fields`, `limit`, `async` |
 | `get_sys_log` |  | Retrieve system log entries for debugging or auditing. | `query`, `app_scope`, `limit` |
-| `list_scheduled_jobs` |  | List scheduled jobs and their schedules. | `active`, `query`, `limit` |
+| `list_scheduled_jobs` |  | List scheduled jobs with their schedules and next run. | `active`, `query`, `limit` |
 | `get_scheduled_job` |  | Get one scheduled job's definition, script and schedule by sys_id or name. | `sys_id_or_name`* |
 | `create_scheduled_job` | Scripting | Create a new scheduled script execution job. | `name`*, `script`*, `run_type`*, `run_time`, `run_period`, `active` |
 | `update_scheduled_job` | Write (Scripting to change the script) | Update a scheduled job (requires WRITE_ENABLED=true). | `sys_id`*, `fields`* |
@@ -427,7 +427,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 |------|------|--------------|------------|
 | `list_pa_indicators` |  | List Performance Analytics (PA) indicators (KPIs) available in the instance | `query`, `category`, `active`, `limit` |
 | `get_pa_indicator` |  | Get details of a specific Performance Analytics indicator including its formula | `sys_id_or_name`* |
-| `get_pa_scorecard` |  | Get current scorecard data for a PA indicator: returns current value, target, trend direction | `indicator_sys_id`*, `breakdown_sys_id`, `period`, `include_scores` |
+| `get_pa_scorecard` |  | Get the latest score of a PA indicator with the previous score and the trend. | `indicator_sys_id`*, `breakdown_sys_id`, `period`, `include_scores` |
 | `get_pa_time_series` |  | Get historical time-series data for a PA indicator to identify trends | `indicator_sys_id`*, `start_date`, `end_date`, `limit` |
 | `list_pa_breakdowns` |  | List PA breakdowns (dimensions) available for segmenting indicator data | `query`, `limit` |
 | `list_pa_dashboards` |  | List dashboards: Core UI (legacy) Performance Analytics dashboards (pa_dashboards) and Platform Analytics dashboards (par_dashboard, the current dashboard type since Australia). | `query`, `source`, `limit` |
@@ -634,7 +634,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_transform_map` |  | Get one Transform Map with its field mappings. | `sys_id_or_name`* |
 | `run_transform_map` | Scripting | Execute a Transform Map on an Import Set to load data (runs GlideImportSetTransformer server-side; requires WRITE_ENABLED and SCRIPTING_ENABLED) | `transform_map_sys_id`*, `import_set_sys_id`*, `async` |
 | `list_transform_field_maps` |  | List the field mappings inside one Transform Map. | `transform_map_sys_id`*, `limit` |
-| `list_import_sets` |  | List import sets (sys_import_set), the loads of staged data, with state, staging table and row and error counts. | `state`, `query`, `limit` |
+| `list_import_sets` |  | List import sets (sys_import_set), the loads of staged data, with state, staging table and the row and error counts of the last transform run. | `state`, `query`, `limit` |
 | `get_import_set` |  | Get details of a specific Import Set including row count and transform status | `sys_id`* |
 | `create_import_set_row` | Write | Insert a row into an Import Set staging table for later transformation (requires WRITE_ENABLED=true) | `staging_table`*, `data`* |
 | `list_data_sources` |  | List Import Set data source definitions (file/JDBC/REST loaders) | `query`, `type`, `limit` |
@@ -665,7 +665,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `delete_attachment` | Write | Delete an attachment from a record (requires WRITE_ENABLED=true) | `attachment_sys_id`* |
 | `upload_attachment` | Write | Attach a file to a ServiceNow record (requires WRITE_ENABLED=true). | `table`*, `record_sys_id`*, `file_name`, `file_path`, `content_type`, `source_url`, `source_auth_header`, `content_base64` |
 | `list_email_templates` |  | List email templates used by notifications. | `query`, `limit` |
-| `list_notification_subscriptions` |  | List user subscriptions to notifications (who has opted in/out) | `user_sys_id`, `notification_sys_id`, `limit` |
+| `list_notification_subscriptions` |  | List user subscriptions to notifications, with whether each one is active | `user_sys_id`, `notification_sys_id`, `limit` |
 | `send_emergency_broadcast` | Write | Send an urgent email by creating one high-importance sys_email record that is ready to send. | `subject`*, `body`*, `recipients`*, `channels` |
 
 ## System properties
@@ -684,7 +684,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `export_properties` |  | Export system properties matching a query to a JSON object (useful for environment snapshots) | `category`, `query` |
 | `import_properties` | Write | Create or update system properties from a {name: value} object, for example one from export_properties. | `properties`*, `dry_run` |
 | `validate_property` |  | Validate a property value against its declared type constraints without saving | `name`*, `value`* |
-| `list_property_categories` |  | List all unique property categories with their record counts |  |
+| `list_property_categories` |  | List the system property categories (sys_properties_category) with how many properties each one holds, plus how many have no category. |  |
 | `get_property_history` |  | Get the change history (audit trail) of one system property: who changed it, when, and from what. | `name`*, `limit` |
 
 ## Platform operations
@@ -721,7 +721,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_application_services` |  | List discovered application services (cmdb_ci_service_auto), optionally by name or operational status. | `query`, `operational_status`, `limit` |
 | `cmdb_services_for_ci` |  | Find the services that one CI supports, from service maps (svc_ci_assoc) and by walking up to three levels of CI relationships. | `ci`, `ci_name`, `limit` |
 | `cmdb_find_unmapped_cis` |  | Find operational CIs that have relationships but belong to no application service (mapping gaps). | `ci_class`, `limit` |
-| `suggest_ci_class` |  | Suggest the correct CMDB CI class for a keyword before creating a CI (cmdb_class_info). | `keyword`*, `limit` |
+| `suggest_ci_class` |  | Suggest the correct CMDB CI class for a keyword before creating a CI, by table name, label or class description. | `keyword`*, `limit` |
 
 ## Service portfolio
 
@@ -866,7 +866,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `ml_train_change_risk` | Write | Start training of the Predictive Intelligence classification solution on change_request, or the solution you name. | `solution_name`, `dry_run`, `async` |
 | `ml_evaluate_model` |  | Get accuracy, training status, and metrics for a trained ML solution | `model_sys_id`* |
 | `ml_model_training_history` |  | Get training run history and accuracy trends for an ML solution over time | `model_sys_id`*, `days` |
-| `ml_virtual_agent_nlu` |  | Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate and the count per state. | `topic_sys_id`, `days` |
+| `ml_virtual_agent_nlu` |  | Show how many Virtual Agent conversations (sys_cs_conversation) ended as completed in a period, with the completion rate and the count per state. | `topic_sys_id`, `days` |
 | `ml_process_optimization` |  | Average resolution time and reassignments of the resolved records (state 6 or 7) of a task table over a period, with a bottleneck level based on reassignments. | `table`*, `days` |
 | `ml_similar_incidents` |  | Find similar past incidents using keyword-based matching. | `incident_sys_id`, `short_description`, `limit` |
 | `ml_auto_categorize` |  | Auto-categorize a record based on its description by analysing resolved records of the same table. | `short_description`*, `description`, `table` |
@@ -880,7 +880,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `create_va_topic` | Write | Create a Virtual Agent topic record (sys_cs_topic) with a name, description, category and active flag. | `name`*, `description`, `category`, `active`, `fulfillment_type` |
 | `update_va_topic` | Write | Update fields on one Virtual Agent topic record (sys_cs_topic), such as its name, description or active flag. | `sys_id`*, `fields`* |
 | `get_va_topic` |  | Get Virtual Agent topic details including intent and trigger phrases | `sys_id`* |
-| `list_va_topics_full` |  | List Virtual Agent topics (sys_cs_topic) with category, active flag, description and fulfillment type, filtered by active state, category title or an encoded query. | `active`, `category`, `query`, `limit` |
+| `list_va_topics_full` |  | List Virtual Agent topics (sys_cs_topic) with category, active flag and description, filtered by active state, category name or an encoded query. | `active`, `category`, `query`, `limit` |
 | `get_va_conversation` |  | Get the message history of one Virtual Agent conversation. | `conversation_id`*, `limit` |
 | `list_va_conversations` |  | List recent Virtual Agent conversations. | `topic_sys_id`, `user_sys_id`, `limit` |
 | `list_va_categories` |  | List Virtual Agent topic categories. | `limit` |
@@ -911,7 +911,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_hr_case` |  | Get one HR case by number (HRC...) or sys_id. | `number_or_sysid`* |
 | `update_hr_case` | Write | Update fields on an HR Service Delivery case (sn_hr_core_case). | `sys_id`*, `fields`* |
 | `list_hr_cases` |  | List HR cases with optional filters (status, subject person, service) | `state`, `subject_person`, `hr_service`, `limit`, `query` |
-| `close_hr_case` | Write | Close an HR case with close notes and a close code. | `sys_id`*, `close_notes`*, `close_code` |
+| `close_hr_case` | Write | Close an HR case with close notes. | `sys_id`*, `close_notes`*, `close_code` |
 | `list_hr_services` |  | List HR services (sn_hr_core_service), such as onboarding, benefits or payroll, to find the hr_service value create_hr_case needs. | `active`, `query`, `limit` |
 | `get_hr_service` |  | Get details of a specific HR service including its tasks and SLAs | `sys_id_or_name`* |
 | `get_hr_profile` |  | Get the HR profile for a user (employment details, department, manager) | `user_identifier`* |
@@ -964,7 +964,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_security_dashboard` |  | Count open security incidents by severity, open vulnerable items (total, critical, high and KEV) and security incidents closed in the period. | `days` |
 | `create_grc_risk` | Write | Create a GRC risk entry in the risk register (sn_risk_risk). | `name`*, `category`*, `description`, `impact`, `likelihood`, `owner` |
 | `list_compliance_policies` |  | List GRC compliance policies and their status. | `state`, `limit` |
-| `get_compliance_assessment` |  | Get the results of a GRC compliance assessment for a policy or control. | `policy_sys_id`, `control_sys_id` |
+| `get_compliance_assessment` |  | Get the compliance of a GRC policy or control: the status of each control and its attestations. | `policy_sys_id`, `control_sys_id` |
 | `list_audit_results` |  | List GRC audit results and findings. | `state`, `severity`, `limit` |
 
 ## GRC (risks, controls, issues)
@@ -989,11 +989,11 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `create_asset` | Write | Create a hardware or software asset record (alm_asset). | `display_name`*, `asset_tag`, `model_category`, `model`, `serial_number`, `assigned_to`, `location`, `cost`, `cost_center`, `purchase_date` |
 | `update_asset` | Write | Update fields on an IT asset record (alm_asset) by sys_id. | `sys_id`*, `fields`* |
 | `retire_asset` | Write | Retire an asset (mark it disposed or retired). | `sys_id`*, `disposal_reason`, `disposal_date` |
-| `list_software_licenses` |  | List software license records with their compliance status. | `query`, `limit` |
-| `get_license_compliance` |  | Compare purchased and in-use counts per software license (alm_license), with availability and expiry. | `license_sys_id` |
+| `list_software_licenses` |  | List software license records with rights owned, allocated and free, and the end date. | `query`, `limit` |
+| `get_license_compliance` |  | Compare the rights owned with the rights allocated per software license (alm_license), with availability and end date. | `license_sys_id` |
 | `list_asset_contracts` |  | List asset maintenance and support contracts (ast_contract). | `asset_sys_id`, `active`, `limit` |
 | `track_asset_lifecycle` | Write | Move an asset (alm_asset) to a new lifecycle stage by setting its install status and substatus: in_stock, in_use, in_maintenance, retired, disposed, missing or in_transit, with optional work notes. | `asset_id`*, `new_stage`*, `notes` |
-| `get_license_optimization` |  | Analyse software license usage and suggest reclaim or reallocation. | `software_name`, `threshold_pct` |
+| `get_license_optimization` |  | Compare allocated with owned rights per software license and suggest where to reclaim or buy. | `software_name`, `threshold_pct` |
 
 ## Field Service Management
 
@@ -1033,7 +1033,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_stories` |  | List agile stories with optional sprint or state filter. | `sprint`, `state`, `limit` |
 | `create_epic` | Write | Create an agile epic (rm_epic), the parent of stories. | `short_description`*, `description`, `project` |
 | `update_epic` | Write | Update fields on an agile epic. | `sys_id`*, `fields`* |
-| `list_epics` |  | List agile epics with optional project or state filter. | `project`, `state`, `limit` |
+| `list_epics` |  | List agile epics, optionally those under one project or in one state. | `project`, `state`, `limit` |
 | `create_scrum_task` | Write | Create a scrum task (sub-task of a story) (requires WRITE_ENABLED=true) | `short_description`*, `story_sys_id`, `assigned_to` |
 | `update_scrum_task` | Write | Update fields on an agile scrum task (rm_scrum_task). | `sys_id`*, `fields`* |
 | `list_scrum_tasks` |  | List scrum tasks, optionally for one story. | `story_sys_id`, `assigned_to`, `limit` |
@@ -1082,7 +1082,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `create_portal` | Write | Create a new Service Portal (the site itself, with URL suffix and theme). | `title`*, `url_suffix`*, `default_homepage`, `theme`, `logo`, `description` |
 | `create_portal_page` | Write | Create a page inside an existing Service Portal. | `title`*, `id`*, `portal_sys_id`*, `description` |
 | `get_portal` |  | Get full configuration details of a Service Portal by sys_id or URL suffix | `id`* |
-| `list_portal_pages` |  | List the pages in one Service Portal. | `portal_sys_id`*, `query`, `limit` |
+| `list_portal_pages` |  | List the pages one Service Portal points to: home, login, not found, knowledge and catalog pages, and its menu items. | `portal_sys_id`*, `query`, `limit` |
 | `get_portal_page` |  | Get details of a specific Service Portal page including its layout | `sys_id`* |
 | `list_portal_widgets` |  | List Service Portal widgets (sp_widget) with id, description and category, without code. | `query`, `limit` |
 | `get_portal_widget` |  | Get full source code (HTML, CSS, client/server scripts) of a Service Portal widget | `id_or_sysid`* |

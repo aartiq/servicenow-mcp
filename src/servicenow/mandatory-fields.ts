@@ -11,6 +11,8 @@
  * do we, rather than inventing a requirement ServiceNow itself would not apply.
  */
 
+import { inQueries } from '../utils/counts.js';
+
 interface MinimalClient {
   queryRecords(params: { table: string; query?: string; fields?: string; limit?: number }): Promise<{ records: Record<string, any>[] }>;
   readonly instanceHost: string;
@@ -47,32 +49,37 @@ async function compute(client: MinimalClient, table: string): Promise<RequiredFi
 
   // Data policies are the only server-side mandatory enforcement the Table API honours.
   const policies = await client.queryRecords({
-    table: 'sys_data_policy',
+    table: 'sys_data_policy2',
     query: `model_tableIN${names}^active=true`,
-    fields: 'sys_id,model_table,inherit', limit: 50,
+    fields: 'sys_id,model_table,inherit,conditions', limit: 200,
   });
-  for (const p of policies.records) {
+  const applies = policies.records.filter((p) =>
     // A policy on a parent table applies to this table only if it is marked to inherit.
-    if (p.model_table !== table && String(p.inherit).toLowerCase() !== 'true') continue;
-    const rules = await client.queryRecords({
-      table: 'sys_data_policy_rule',
-      query: `sys_data_policy=${p.sys_id}^mandatory=true^disabled=false`,
-      fields: 'field', limit: 200,
-    });
+    (p.model_table === table || String(p.inherit).toLowerCase() === 'true')
+    // A policy with a condition ("close notes when resolved") depends on the record. ServiceNow judges
+    // those itself and refuses the write, so they are not a requirement for every new record.
+    && String(p.conditions ?? '').replace(/\^?EQ$/, '').trim() === '');
+  // disabled is "read only" here, and its usual value is "ignore".
+  for (const query of inQueries('sys_data_policy', applies.map((p) => String(p.sys_id)), 'mandatory=true^disabled!=true')) {
+    const rules = await client.queryRecords({ table: 'sys_data_policy_rule', query, fields: 'field', limit: 1000 });
     for (const r of rules.records) {
       if (r.field && !SYSTEM_FIELDS.has(r.field)) required.set(r.field, r.field);
     }
   }
 
-  // Enrich with human labels from the dictionary (best-effort; does not affect what's required).
+  // Labels for the message, and a second look: a field with a default value is filled in by ServiceNow.
   if (required.size) {
     try {
       const dict = await client.queryRecords({
         table: 'sys_dictionary',
         query: `nameIN${names}^elementIN${[...required.keys()].join(',')}`,
-        fields: 'element,column_label', limit: 200,
+        fields: 'element,column_label,default_value', limit: 200,
       });
-      for (const r of dict.records) if (r.element && r.column_label && required.has(r.element)) required.set(r.element, r.column_label);
+      for (const r of dict.records) {
+        if (!r.element || !required.has(r.element)) continue;
+        if (String(r.default_value ?? '').trim()) required.delete(r.element);
+        else if (r.column_label) required.set(r.element, r.column_label);
+      }
     } catch { /* labels are optional */ }
   }
 

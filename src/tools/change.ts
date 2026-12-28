@@ -4,6 +4,7 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
+import { storedChoice } from '../utils/choices.js';
 import { qv } from '../utils/query.js';
 import { CHANGE_STATES, mapChoice } from './vr-helpers.js';
 import { requireWrite } from '../utils/permissions.js';
@@ -21,7 +22,7 @@ export function getChangeToolDefinitions() {
           description: { type: 'string', description: 'Detailed description and justification' },
           type: { type: 'string', description: 'Change type: "normal", "standard", "emergency"' },
           category: { type: 'string', description: 'Change category (e.g. "Software", "Hardware", "Network")' },
-          risk: { type: 'string', description: 'Risk level: "1"=High, "2"=Medium, "3"=Low, "4"=Very Low' },
+          risk: { type: 'string', description: 'Risk, by label or stored number. Standard values: 2 High, 3 Moderate, 4 Low' },
           impact: { type: 'string', description: 'Impact: "1"=High, "2"=Medium, "3"=Low' },
           priority: { type: 'string', description: 'Priority: "1"=Critical, "2"=High, "3"=Moderate, "4"=Low' },
           assignment_group: { type: 'string', description: 'Assignment group name or sys_id' },
@@ -129,9 +130,7 @@ export async function executeChangeToolCall(
       };
       if (args.description) data.description = args.description;
       if (args.category) data.category = args.category;
-      if (args.risk) data.risk = args.risk;
-      if (args.impact) data.impact = args.impact;
-      if (args.priority) data.priority = args.priority;
+      for (const c of ['risk', 'impact', 'priority']) if (args[c]) data[c] = await storedChoice(client, ['change_request', 'task'], c, args[c]);
       if (args.assignment_group) data.assignment_group = args.assignment_group;
       if (args.assigned_to) data.assigned_to = args.assigned_to;
       if (args.start_date) data.start_date = args.start_date;

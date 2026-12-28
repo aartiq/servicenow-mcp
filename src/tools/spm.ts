@@ -21,6 +21,8 @@ import { more, totalBehind } from '../utils/counts.js';
 
 // planned_task / task descendants share these fields.
 const TASK_FIELDS = 'sys_id,number,short_description,state,priority,percent_complete,start_date,end_date,assigned_to';
+/** A demand has no progress and no end date of its own, only approved dates. */
+const DEMAND_FIELDS = 'sys_id,number,short_description,state,priority,start_date,due_date,approved_start_date,approved_end_date,assigned_to';
 
 export function getSpmToolDefinitions() {
   return [
@@ -65,7 +67,7 @@ export function getSpmToolDefinitions() {
         properties: {
           query: { type: 'string', description: 'Encoded query, e.g. active=true^priority=1' },
           limit: { type: 'number', description: 'Max demands to return (default 20)' },
-          fields: { type: 'string', description: 'Comma-separated fields (default number, short_description, state, priority, percent_complete, dates and assigned_to)' },
+          fields: { type: 'string', description: 'Comma-separated fields (default number, short_description, state, priority, start, due and approved dates and assigned_to)' },
         },
       },
     },
@@ -141,7 +143,7 @@ export async function executeSpmToolCall(
       return { count: resp.count, ...more(resp), programs: resp.records };
     }
     case 'list_demands': {
-      const resp = await client.queryRecords({ table: 'dmn_demand', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || TASK_FIELDS });
+      const resp = await client.queryRecords({ table: 'dmn_demand', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || DEMAND_FIELDS });
       return { count: resp.count, ...more(resp), demands: resp.records };
     }
     case 'create_demand': {

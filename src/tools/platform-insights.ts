@@ -821,14 +821,15 @@ export async function getCmdbDataFoundations(client: ServiceNowClient, args: Rec
     return [...m.entries()].map(([k, v]) => ({ [key]: k, metrics: v.length, average_result_pct: avg(v), below_80_pct: below(v) }));
   };
   const drill = await Promise.all(Object.entries(GETWELL_DRILLDOWNS).map(async ([table, label]) => {
+    // Most of these tables point to a CI, two point to something else.
+    const of = table === 'sn_getwell_duplicate_location' ? { column: 'location', target: 'cmn_location' }
+      : table === 'sn_getwell_unconventional_custom_table' ? { column: 'table', target: 'sys_db_object' } : { column: 'ci', target: 'cmdb_ci' };
     const n = await countOf(client, table, 'to_delete=false');
     if (typeof n !== 'number' || n === 0) return { table, label, count: n };
-    const sample = await soft(client, { table, query: 'to_delete=false', fields: 'ci,location', limit: max, displayValue: 'all' });
+    const sample = await soft(client, { table, query: 'to_delete=false', fields: of.column, limit: max, displayValue: 'all' });
     return {
       table, label, count: n, list_url: listUrl(client, table, 'to_delete=false'),
-      sample: sample.records.map((s: any) => (val(s.ci)
-        ? { name: disp(s.ci), record_url: recUrl(client, 'cmdb_ci', s.ci) }
-        : { name: disp(s.location), record_url: recUrl(client, 'cmn_location', s.location) })),
+      sample: sample.records.map((s: any) => ({ name: disp(s[of.column]), record_url: recUrl(client, of.target, s[of.column]) })),
     };
   }));
   const notes = [cmdb.note, csdm.note].filter(Boolean);
@@ -860,7 +861,7 @@ export async function getMcpExposure(client: ServiceNowClient, args: Record<stri
   const [servers, tools, registry, exposed, providers, jwtClients, roles, props] = await Promise.all([
     soft(client, { table: 'sn_mcp_server_registry', fields: 'sys_id,name,label,url,status,tools,short_description', limit: max, displayValue: 'all' }),
     soft(client, { table: 'sn_mcp_tool_definition', fields: 'sys_id,name,label,category,description,servers', limit: 500, displayValue: 'all' }),
-    soft(client, { table: 'sn_mcp_server', fields: 'sys_id,name,url,active,auth_type', limit: max, displayValue: 'all' }),
+    soft(client, { table: 'sn_mcp_server', fields: 'sys_id,name,description,connection_alias', limit: max, displayValue: 'all' }),
     soft(client, { table: 'sn_aia_agent_config', query: 'public=true', fields: 'sys_id,agent,active,run_as_user', limit: max, displayValue: 'all' }),
     soft(client, { table: 'sn_aia_external_agent_provider', fields: 'sys_id,name,agent_card_url,api_type,connection_credential_alias', limit: max, displayValue: 'all' }),
     soft(client, { table: 'oauth_entity', query: 'type=client^active=true^token_format=jwt', fields: 'sys_id,name,default_grant_type,public_client,use_pkce,auth_cimd_client,sys_updated_on', limit: max, displayValue: 'all' }),
@@ -876,6 +877,7 @@ export async function getMcpExposure(client: ServiceNowClient, args: Record<stri
   const notes = [servers, tools, registry, exposed, providers, jwtClients, roles, props].map((x) => x.note).filter(Boolean);
   const total = (table: string, query: string, lane: { records: any[]; note?: string }, limit: number) => laneCount(client, table, query, lane, limit);
   if (servers.records.length >= max) notes.push(`active_mcp_servers covers the first ${max} servers. Raise limit to check more.`);
+  if (registry.records.length) notes.push('The address and login of an external MCP server are in its connection alias. Use sn_mcp_list_registry to see them.');
   if (tools.records.length >= 500) notes.push('write_capable_looking_tools covers the first 500 tools.');
   return {
     summary: {
@@ -890,7 +892,7 @@ export async function getMcpExposure(client: ServiceNowClient, args: Record<stri
     },
     mcp_servers: servers.records.map((s: any) => ({ name: disp(s.label) || disp(s.name), internal_name: val(s.name), status: disp(s.status), url: val(s.url), tools: disp(s.tools) || null, record_url: recUrl(client, 'sn_mcp_server_registry', s.sys_id) })),
     mcp_tools: toolList,
-    external_mcp_servers: registry.records.map((r: any) => ({ name: disp(r.name), url: val(r.url), active: val(r.active) === 'true', auth: disp(r.auth_type) || null, record_url: recUrl(client, 'sn_mcp_server', r.sys_id) })),
+    external_mcp_servers: registry.records.map((r: any) => ({ name: disp(r.name), description: disp(r.description) || null, connection_alias: disp(r.connection_alias) || null, record_url: recUrl(client, 'sn_mcp_server', r.sys_id) })),
     a2a_exposed_agents: exposed.records.map((e: any) => ({ agent: disp(e.agent), active: val(e.active) === 'true', run_as: disp(e.run_as_user) || 'the calling user', record_url: recUrl(client, 'sn_aia_agent_config', e.sys_id) })),
     external_agent_providers: providers.records.map((p: any) => ({ name: disp(p.name), card_url: val(p.agent_card_url) || null, api_type: disp(p.api_type) || null, credential_alias: disp(p.connection_credential_alias) || null, record_url: recUrl(client, 'sn_aia_external_agent_provider', p.sys_id) })),
     jwt_oauth_clients: jwtClients.records.map((o: any) => ({ name: disp(o.name), grant_type: disp(o.default_grant_type) || null, public_client: val(o.public_client) === 'true', pkce: val(o.use_pkce) === 'true', cimd: val(o.auth_cimd_client) === 'true', record_url: recUrl(client, 'oauth_entity', o.sys_id) })),

@@ -2098,7 +2098,7 @@ export class ServiceNowClient {
       // The job and its result are this server's own plumbing, so the operator's table
       // guardrails (which describe what an agent may touch) do not apply to them. The tier does.
       const job = await withInternalWrites(() => this.createRecord('sysauto_script', {
-        name: jobName, script: wrapper, active: 'true', run_type: 'once', run_start: nowGmt, next_action: nowGmt,
+        name: jobName, script: wrapper, active: 'true', run_type: 'once', run_start: nowGmt,
       }));
       jobSysId = (job as any)?.sys_id;
     } catch (e) {

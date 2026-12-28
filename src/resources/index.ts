@@ -97,7 +97,7 @@ export async function readResource(client: ServiceNowClient, uri: string): Promi
   if (uri === 'servicenow://open-changes') {
     return client.queryRecords({
       table: 'change_request',
-      query: 'state=assess^ORstate=authorize^ORstate=scheduled',
+      query: 'stateIN-4,-3,-2', // Assess, Authorize, Scheduled
       limit: 20,
       fields: 'number,short_description,state,start_date,end_date,assigned_to,approval',
     });
@@ -108,7 +108,7 @@ export async function readResource(client: ServiceNowClient, uri: string): Promi
       table: 'task_sla',
       query: 'has_breached=true^stage=in_progress',
       limit: 20,
-      fields: 'task,sla,has_breached,breach_time,stage',
+      fields: 'task,sla,has_breached,planned_end_time,stage',
     });
   }
 

@@ -734,7 +734,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
           {/* Provider selector */}
           <div style={{ display:'flex', border:'1px solid var(--border)', borderRadius:6, overflow:'hidden' }}>
             {PROVIDER_META.map(p => {
-              const hasProviderKey = LOCAL_PROVIDERS.has(p.id) ? Boolean(local[p.id]?.models.length) : Boolean(settings.providers[p.id]?.apiKey);
+              const hasProviderKey = LOCAL_PROVIDERS.has(p.id) ? Boolean(local[p.id]?.models.length) : Boolean(settings.providers[p.id]?.apiKey) || settings.providers[p.id]?.authMethod === 'login';
               return (
                 <button key={p.id} onClick={() => setProvider(p.id)} style={{
                   padding:'5px 12px', border:'none', fontSize:'0.78rem', cursor:'pointer',
