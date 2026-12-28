@@ -30,8 +30,8 @@ export function getMobileToolDefinitions() {
     },
     {
       name: 'list_mobile_applets',
-      description: 'List mobile applets (mini-apps within the mobile experience)',
-      inputSchema: { type: 'object', properties: { app_config: { type: 'string', description: 'Filter by app config sys_id' }, limit: { type: 'number' } }, required: [] },
+      description: 'List mobile screens, also called applets (sys_sg_screen), with type, icon, offline flag and scope. Use list_mobile_app_configs for the apps, list_mobile_layouts for card layouts and create_mobile_applet to add a screen. Read-only.',
+      inputSchema: { type: 'object', properties: { app_config: { type: 'string', description: 'Accepted but not applied: screens have no direct link to an app, and the reply says so' }, limit: { type: 'number', description: 'Max screens to return (default 25)' } }, required: [] },
     },
     {
       name: 'create_mobile_applet',
@@ -81,8 +81,8 @@ export function getMobileToolDefinitions() {
     },
     {
       name: 'get_mobile_analytics',
-      description: 'Get mobile app usage analytics: sessions, active users, popular applets',
-      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Analysis period in days (default 30)' } }, required: [] },
+      description: 'Get mobile app usage analytics from the transaction log (syslog_transaction): number of mobile API requests, number of active users, the top 10 users and the configured apps. total_sessions is the request count, not real sessions, and use per applet is not available. Old rows are rotated out of the log, so long periods can be incomplete. Read-only.',
+      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period in days (default 30)' } }, required: [] },
     },
   ];
 }

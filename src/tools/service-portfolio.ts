@@ -43,13 +43,13 @@ export function getServicePortfolioToolDefinitions() {
     },
     {
       name: 'list_service_offerings',
-      description: 'List service offerings (service_offering), optionally by parent business service',
+      description: 'List service offerings (service_offering), the levels at which a business service is offered. Filter by parent service or name. Use create_service_offering to add one, and list_application_services for application services. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          parent: { type: 'string', description: 'Parent business service sys_id' },
-          query: { type: 'string', description: 'Search offerings by name' },
-          limit: { type: 'number', description: 'Max records (default 50)' },
+          parent: { type: 'string', description: 'sys_id of the parent business service' },
+          query: { type: 'string', description: 'Text to find in the offering name' },
+          limit: { type: 'number', description: 'Max offerings to return (default 50)' },
         },
         required: [],
       },

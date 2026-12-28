@@ -100,11 +100,11 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'get_license_compliance',
-      description: 'Get license compliance summary: purchased vs. installed vs. in use counts',
+      description: 'Compare purchased and in-use counts per software license (alm_license), with availability and expiry. A license is marked "over-licensed" when more are in use than purchased, which means a shortfall. For raw records use list_software_licenses, and for licenses to reclaim get_license_optimization. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          license_sys_id: { type: 'string', description: 'Software license sys_id (optional, omit for all)' },
+          license_sys_id: { type: 'string', description: 'sys_id of one license (default: the first 100 licenses)' },
         },
         required: [],
       },

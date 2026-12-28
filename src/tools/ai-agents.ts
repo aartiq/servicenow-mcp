@@ -51,29 +51,29 @@ export function getAiAgentsToolDefinitions() {
     },
     {
       name: 'create_agentic_workflow',
-      description: 'Create an agentic workflow linked to an AI agent (requires NOW_ASSIST_ENABLED + WRITE_ENABLED)',
+      description: 'Create an active agentic workflow (sn_aia_usecase) for one existing AI agent, with a new team, a version and an execute ACL. The steps become numbered text instructions, not separate actions. If only the ACL fails, the workflow stays and acl_error says so. For an agent use create_ai_agent, and for fixed automation create_flow. (requires NOW_ASSIST_ENABLED=true and WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Workflow name' },
-          description: { type: 'string', description: 'Workflow description' },
-          agent_sys_id: { type: 'string', description: 'System ID of the parent AI agent' },
+          description: { type: 'string', description: 'What the workflow does' },
+          agent_sys_id: { type: 'string', description: 'sys_id of an existing agent (sn_aia_agent), from list_ai_agents' },
           steps: {
             type: 'array',
-            description: 'Ordered list of workflow steps',
+            description: 'Steps in order, written into the instructions',
             items: {
               type: 'object',
               properties: {
                 name: { type: 'string', description: 'Step name' },
-                action: { type: 'string', description: 'Action identifier' },
-                inputs: { type: 'object', description: 'Step input parameters' },
-                condition: { type: 'string', description: 'Optional condition expression' },
+                action: { type: 'string', description: 'What the agent should do in this step, in words' },
+                inputs: { type: 'object', description: 'Inputs to mention for the step, as {name: value}' },
+                condition: { type: 'string', description: 'When the step applies, in words' },
               },
               required: ['name', 'action'],
             },
           },
-          trigger_conditions: { type: 'string', description: 'Optional trigger condition expression' },
-          execution_mode: { type: 'string', description: 'copilot (default) or autopilot' },
+          trigger_conditions: { type: 'string', description: 'Trigger condition, stored in the condition field' },
+          execution_mode: { type: 'string', description: 'copilot (default, supervised) or autopilot (runs on its own)' },
         },
         required: ['name', 'description', 'agent_sys_id', 'steps'],
       },

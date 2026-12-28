@@ -99,12 +99,12 @@ export function getPlatformInsightsToolDefinitions() {
     },
     {
       name: 'list_process_mining_projects',
-      description: 'Process Mining (Process Intelligence) projects (promin_project): table, status, when last mined, templates, and how many automated findings each has. Read-only',
+      description: 'List Process Mining projects (promin_project), latest change first, with status, last mined time, errors, goal and number of automated findings. Use get_process_mining_findings for the findings themselves. Needs the Process Mining plugin. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          include_templates: { type: 'boolean', description: 'Include template projects (default false)' },
-          limit: { type: 'number', description: 'Max projects (default 50)' },
+          include_templates: { type: 'boolean', description: 'Also include template projects (default false)' },
+          limit: { type: 'number', description: 'Max projects to return (default 50, max 500)' },
         },
         required: [],
       },
@@ -112,12 +112,12 @@ export function getPlatformInsightsToolDefinitions() {
     },
     {
       name: 'get_process_mining_findings',
-      description: 'Process Mining findings: automated findings (promin_automated_finding: rework, extra steps, extreme durations, with impacted KPIs, table and field), finding definitions (promin_finding_def) and AI analysis results (promin_gen_ai_analysis_result), for one project or all. Read-only',
+      description: 'Get Process Mining results: automated findings such as rework or extra steps (promin_automated_finding), finding definitions, and up to 10 recent AI analyses, with counts by type and category. The AI analyses are not filtered by project. Use list_process_mining_projects first to find a project. Needs the Process Mining plugin. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          project: { type: 'string', description: 'Project sys_id, number (PRO...) or name. Omit for all projects' },
-          limit: { type: 'number', description: 'Max rows per list (default 50)' },
+          project: { type: 'string', description: 'Project sys_id, number (PRO...) or exact name. Omit for all projects' },
+          limit: { type: 'number', description: 'Max findings and definitions to return (default 50, max 500)' },
         },
         required: [],
       },
@@ -166,11 +166,11 @@ export function getPlatformInsightsToolDefinitions() {
     },
     {
       name: 'get_csdm_health',
-      description: 'CSDM 5 health by domain, with a 0 to 100 score each and links: Design (business applications, product models), Build and integration, Service delivery (service instances, formerly application services, and technical services), Service consumption (business services, offerings), Foundation, life cycle stage adoption (life_cycle_stage vs legacy status, migration properties), relationships, CMDB data management and certification policies, and AI and MCP CIs. Read-only',
+      description: 'Score how well the CMDB follows the CSDM model, 0 to 100 for design, service delivery, service consumption, foundation, life cycle and data management, with record counts, gap lists and links. The score is NowAIKit\'s own guide. For ServiceNow\'s official metrics use get_cmdb_data_foundations, and for filled-in server fields cmdb_health_dashboard. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Max sample records per gap list (default 10)' },
+          limit: { type: 'number', description: 'Max sample records per gap list (default 10, max 100)' },
         },
         required: [],
       },
@@ -178,11 +178,11 @@ export function getPlatformInsightsToolDefinitions() {
     },
     {
       name: 'get_cmdb_data_foundations',
-      description: 'ServiceNow\'s own CMDB and CSDM Data Foundations scores (plugin com.snc.cmdb.getwell): each metric\'s result percent, failing record count, priority, CMDB tab or CSDM stage (Foundation, Crawl, Walk, Run, Fly) and the ServiceNow KB remediation playbook link, plus the drill-down tables (for example application services missing a business application, duplicate locations) with counts, list links and sample CIs. Read-only',
+      description: 'Get ServiceNow\'s own CMDB and CSDM Data Foundations scores (plugin com.snc.cmdb.getwell): result percent, failing records, priority and remediation playbook link for each metric, plus drill-down tables with sample CIs. The instance calculates these on a schedule. Use get_csdm_health when the plugin is missing or for a NowAIKit score. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Max sample CIs per drill-down table (default 5)' },
+          limit: { type: 'number', description: 'Max sample CIs per drill-down table (default 5, max 50)' },
         },
         required: [],
       },
@@ -190,11 +190,11 @@ export function getPlatformInsightsToolDefinitions() {
     },
     {
       name: 'get_mcp_exposure',
-      description: 'What the instance exposes to outside AI and what outside AI it calls: MCP Server Console servers and their tools (with tools that look write-capable flagged), the external MCP server registry, A2A-exposed agents, external agent providers, OAuth clients that can reach them (token format, grant type), MCP roles and the agent MCP and external agent properties. Read-only',
+      description: 'Show what the instance opens to outside AI and what outside AI it calls: MCP servers and tools (write-like names flagged), external MCP servers, A2A-exposed agents, external agent providers, OAuth clients using JWT, MCP role counts and related properties. Use it for a security review. For servers only use sn_mcp_list_servers, and for agents only sn_a2a_list_agents. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Max rows per list (default 50)' },
+          limit: { type: 'number', description: 'Max rows per list (default 50, max 200). Tools are always read up to 500' },
         },
         required: [],
       },

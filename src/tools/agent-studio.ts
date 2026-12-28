@@ -104,19 +104,19 @@ export function getAgentStudioToolDefinitions() {
     {
       name: 'attach_agent_tool',
       description:
-        'Attach an existing tool (sn_aia_tool) to an Otto / Now Assist AI agent by creating a sn_aia_agent_tool_m2m link. Returns the existing link if one already exists. Requires WRITE_ENABLED=true.',
+        'Give an Otto (Now Assist) AI agent an existing tool (sn_aia_tool) by creating a sn_aia_agent_tool_m2m link. If the link exists it is returned unchanged. By default the agent may then run the tool without asking: set execution_mode to copilot to keep a person in the loop. See links with list_agent_tools and undo with detach_agent_tool. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          agent_sys_id: { type: 'string', description: 'sys_id of the sn_aia_agent' },
-          tool_sys_id: { type: 'string', description: 'sys_id of the sn_aia_tool to attach' },
-          name: { type: 'string', description: 'Link name shown in AI Agent Studio (defaults to the tool name)' },
+          agent_sys_id: { type: 'string', description: 'Agent sys_id (sn_aia_agent), from list_ai_agents' },
+          tool_sys_id: { type: 'string', description: 'Tool sys_id (sn_aia_tool)' },
+          name: { type: 'string', description: 'Name shown in AI Agent Studio (default: the tool name)' },
           description: { type: 'string', description: 'What the agent should use this tool for' },
-          execution_mode: { type: 'string', enum: ['autopilot', 'copilot'], description: 'autopilot = Autonomous, copilot = Supervised (default autopilot)' },
-          max_auto_executions: { type: 'number', description: 'Max autonomous executions per run (default 10)' },
+          execution_mode: { type: 'string', enum: ['autopilot', 'copilot'], description: 'autopilot (default) = runs on its own, copilot = asks a person first' },
+          max_auto_executions: { type: 'number', description: 'Max runs without a person per agent run (default 10)' },
           display_output: { type: 'boolean', description: 'Show the tool output to the user' },
           inputs: { type: 'array', items: { type: 'object' }, description: 'Tool input definitions, e.g. [{name, description, mandatory}]' },
-          active: { type: 'boolean', description: 'Active (default true)' },
+          active: { type: 'boolean', description: 'Whether the link is active (default true)' },
         },
         required: ['agent_sys_id', 'tool_sys_id'],
       },

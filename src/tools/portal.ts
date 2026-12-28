@@ -97,12 +97,12 @@ export function getPortalToolDefinitions() {
     // ── Widgets ──────────────────────────────────────────────────────────────
     {
       name: 'list_portal_widgets',
-      description: 'List Service Portal widgets with optional search by name or category',
+      description: 'List Service Portal widgets (sp_widget) with id, description and category, without code. For the HTML and scripts of one use get_portal_widget, for where it is placed list_widget_instances, and for UI Builder components list_uib_components. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Search widgets by name or description' },
-          limit: { type: 'number', description: 'Max records to return (default 50)' },
+          query: { type: 'string', description: 'Text to find in the widget name or description' },
+          limit: { type: 'number', description: 'Max widgets to return (default 50)' },
         },
         required: [],
       },
@@ -189,13 +189,13 @@ export function getPortalToolDefinitions() {
     },
     {
       name: 'list_ux_pages',
-      description: 'List pages within a Next Experience (UI Builder) application',
+      description: 'List legacy app shell pages (sys_ux_page) of one Next Experience app, with sys_id, name and last update. Pages built in UI Builder are stored as routes instead, so for those use list_uib_pages. To find the app use list_ux_apps. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          app_sys_id: { type: 'string', description: 'Parent UX app sys_id' },
-          query: { type: 'string', description: 'Filter pages by name' },
-          limit: { type: 'number', description: 'Max records to return (default 50)' },
+          app_sys_id: { type: 'string', description: 'App config sys_id, matched against ux_app_config' },
+          query: { type: 'string', description: 'Text to find in the page name' },
+          limit: { type: 'number', description: 'Max pages to return (default 50)' },
         },
         required: ['app_sys_id'],
       },

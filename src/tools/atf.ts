@@ -107,11 +107,11 @@ export function getAtfToolDefinitions() {
     },
     {
       name: 'get_atf_failure_insight',
-      description: 'Get ATF Failure Insight data: metadata changes between last successful and failed run (role changes, field value changes)',
+      description: 'Show what changed between the last passing and the failing run of an ATF test (sys_atf_what_changed): application files and update sets, up to 200 rows. Use it after a test that used to pass fails. For the suite outcome use get_atf_suite_result, and for each test\'s result list_atf_test_results. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          result_sys_id: { type: 'string', description: 'System ID of the failed suite result' },
+          result_sys_id: { type: 'string', description: 'sys_id of the failed suite result or of one failed test result' },
         },
         required: ['result_sys_id'],
       },

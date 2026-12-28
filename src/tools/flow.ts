@@ -60,13 +60,13 @@ export function getFlowToolDefinitions() {
     },
     {
       name: 'list_flow_executions',
-      description: 'List recent executions of a flow with status (completed, error, running)',
+      description: 'List the run records (sys_flow_context) of one flow, with all fields. No sort order is applied. Use get_flow_execution for one run, get_flow_error_log for failed runs, and list_flows to find the flow. To filter by outcome or date, use query_records on sys_flow_context, where the outcome is in the state field, e.g. state=ERROR. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          flow_sys_id: { type: 'string', description: 'sys_id of the parent flow' },
-          status: { type: 'string', description: 'Filter by status: running, complete, error, cancelled' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          flow_sys_id: { type: 'string', description: 'Flow 32-character sys_id, from list_flows' },
+          status: { type: 'string', description: 'Value matched against the status field, e.g. error. The run outcome is normally in state, so check the result' },
+          limit: { type: 'number', description: 'Max runs to return (default 25)' },
         },
         required: ['flow_sys_id'],
       },

@@ -67,13 +67,13 @@ export function getIntegrationToolDefinitions() {
     // ── Transform Maps ──────────────────────────────────────────────────────
     {
       name: 'list_transform_maps',
-      description: 'List Transform Maps used for importing data into ServiceNow tables',
+      description: 'List transform maps (sys_transform_map), which map staging table rows to a target table. For one map with its field mappings use get_transform_map, to run one run_transform_map, and for the data loads list_import_sets. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Search by name or target table' },
-          target_table: { type: 'string', description: 'Filter by target table name (e.g. "incident")' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          query: { type: 'string', description: 'Text to find in the map name or target table' },
+          target_table: { type: 'string', description: 'Exact target table, e.g. incident' },
+          limit: { type: 'number', description: 'Max maps to return (default 25)' },
         },
         required: [],
       },
@@ -116,13 +116,13 @@ export function getIntegrationToolDefinitions() {
     // ── Import Sets ─────────────────────────────────────────────────────────
     {
       name: 'list_import_sets',
-      description: 'List Import Sets with optional filter by state or staging table',
+      description: 'List import sets (sys_import_set), the loads of staged data, with state, staging table and row and error counts. For one load use get_import_set, for the field mapping list_transform_maps, and for where the data comes from list_data_sources. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Filter by state: loaded, partial, transform_failed, complete' },
-          query: { type: 'string', description: 'Additional encoded query string' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          state: { type: 'string', description: 'State value as stored, e.g. loaded' },
+          query: { type: 'string', description: 'Extra encoded query, e.g. table_name=u_import_users for one staging table' },
+          limit: { type: 'number', description: 'Max import sets to return (default 25)' },
         },
         required: [],
       },
@@ -251,13 +251,13 @@ export function getIntegrationToolDefinitions() {
     },
     {
       name: 'list_credential_aliases',
-      description: 'List connection and credential aliases used by integrations',
+      description: 'List connection and credential aliases (sys_alias) used by integrations, with name, type and description. Secrets are never returned. For OAuth clients use list_oauth_applications, and for how integrations sign in get_integration_auth_posture. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Search by name' },
-          type: { type: 'string', description: 'Filter by type: basic, oauth2, api_key, certificate' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          query: { type: 'string', description: 'Text to find in the alias name' },
+          type: { type: 'string', description: 'Alias type value as stored, e.g. connection or credential' },
+          limit: { type: 'number', description: 'Max aliases to return (default 25)' },
         },
         required: [],
       },

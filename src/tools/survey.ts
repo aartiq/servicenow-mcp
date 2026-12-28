@@ -29,15 +29,15 @@ export function getSurveyToolDefinitions() {
     },
     {
       name: 'send_survey',
-      description: 'Issue a survey/assessment instance to a user (asmt_assessment_instance). Requires WRITE_ENABLED=true',
+      description: 'Assign a survey to one user by creating an assessment instance (asmt_assessment_instance) in state ready. Use create_survey to make the survey first, list_assessments to see what was assigned, and get_survey_results for the answers. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          metric_type: { type: 'string', description: 'sys_id of the survey definition (asmt_metric_type)' },
-          user: { type: 'string', description: 'Recipient user sys_id' },
-          trigger_id: { type: 'string', description: 'Source record sys_id (e.g. the closed incident)' },
-          trigger_table: { type: 'string', description: 'Source table name' },
-          fields: { type: 'object', description: 'Additional field values' },
+          metric_type: { type: 'string', description: 'Survey definition sys_id (asmt_metric_type)' },
+          user: { type: 'string', description: 'Recipient\'s user 32-character sys_id' },
+          trigger_id: { type: 'string', description: 'sys_id of the record the survey is about, e.g. a closed incident' },
+          trigger_table: { type: 'string', description: 'Table of that record, e.g. incident' },
+          fields: { type: 'object', description: 'Other asmt_assessment_instance columns as {column: value}' },
         },
         required: ['metric_type', 'user'],
       },

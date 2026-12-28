@@ -222,13 +222,13 @@ export function getScriptToolDefinitions() {
     // ── UI Policies ──────────────────────────────────────────────────────────
     {
       name: 'list_ui_policies',
-      description: 'List UI Policies for a table (field visibility, mandatory, read-only rules)',
+      description: 'List UI policies (sys_ui_policy), including catalog ones, that show, hide, lock or require fields on a form, with their conditions. For the full definition of one use get_ui_policy, for scripted form logic list_client_scripts, and for buttons list_ui_actions. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Filter by table name' },
-          active: { type: 'boolean', description: 'Filter to active policies only' },
-          limit: { type: 'number', description: 'Max results (default: 25)' },
+          table: { type: 'string', description: 'Exact table name, e.g. incident' },
+          active: { type: 'boolean', description: 'true for active only, false for inactive only (default both)' },
+          limit: { type: 'number', description: 'Max UI policies to return (default 25)' },
         },
         required: [],
       },
@@ -263,14 +263,14 @@ export function getScriptToolDefinitions() {
     // ── UI Actions ───────────────────────────────────────────────────────────
     {
       name: 'list_ui_actions',
-      description: 'List UI Actions (buttons, context menus, related links) for a table',
+      description: 'List UI actions (sys_ui_action): buttons, links and context menu items, with where they show. Scripts are not included, so use get_ui_action for one. With table set, only actions defined on exactly that table are listed, not global or inherited ones. For form rules use list_ui_policies. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Filter by table name' },
-          type: { type: 'string', description: 'Filter by type: button, context_menu, related_link, list_link, list_button, list_context_menu' },
-          active: { type: 'boolean', description: 'Filter to active actions only' },
-          limit: { type: 'number', description: 'Max results (default: 25)' },
+          table: { type: 'string', description: 'Exact table name, e.g. incident' },
+          type: { type: 'string', description: 'button, context_menu, related_link, list_button, list_link or list_context_menu. Any other value is ignored' },
+          active: { type: 'boolean', description: 'true for active only, false for inactive only (default both)' },
+          limit: { type: 'number', description: 'Max UI actions to return (default 25)' },
         },
         required: [],
       },
@@ -320,15 +320,15 @@ export function getScriptToolDefinitions() {
     // ── ACL Management ───────────────────────────────────────────────────────
     {
       name: 'list_acls',
-      description: 'List Access Control rules (ACLs): who can read/write/create/delete records. Shows decision_type: allow (Allow If) or deny (Deny Unless)',
+      description: 'List access control rules (sys_security_acl) with operation, active flag and decision type. Table alone matches every ACL name containing it. Together with active it matches only <table> and <table>.*, so rules on single fields are left out. For the script and roles of one use get_acl, and for a review get_acl_posture. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Filter ACLs by table name' },
-          operation: { type: 'string', description: 'Filter by operation: read, write, create, delete, execute' },
-          active: { type: 'boolean', description: 'Filter to active ACLs only' },
+          table: { type: 'string', description: 'Table name, e.g. incident' },
+          operation: { type: 'string', description: 'read, write, create, delete or execute' },
+          active: { type: 'boolean', description: 'true for active only, false for inactive only (default both)' },
           decision_type: { type: 'string', enum: ['allow', 'deny'], description: 'Filter by decision type: allow (Allow If) or deny (Deny Unless)' },
-          limit: { type: 'number', description: 'Max results (default: 25)' },
+          limit: { type: 'number', description: 'Max ACLs to return (default 25)' },
         },
         required: [],
       },

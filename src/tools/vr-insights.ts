@@ -52,12 +52,12 @@ export function getVrInsightsToolDefinitions() {
     },
     {
       name: 'get_kev_compliance',
-      description: 'CISA KEV (BOD 22-01) compliance from Vulnerability Response: KEV vulnerable items against each CVE\'s CISA due date, split into fixed on time, fixed late, open and overdue, and open within the deadline; breakdowns by assignment group and CVE, weekly closures over the window, and average days to close KEV against non-KEV items. Read-only',
+      description: 'Measure how well CISA Known Exploited Vulnerabilities are fixed by their due dates: fixed on time, fixed late, overdue and still in time, by group and CVE, with weekly closures and the overdue items. It reads up to 1000 KEV vulnerable items. For one CVE use get_threat_status, and for all vulnerable items list_vulnerabilities. Needs Vulnerability Response. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          days: { type: 'number', description: 'Window for closures and the trend (default 90)' },
-          limit: { type: 'number', description: 'Max overdue items to list (default 25)' },
+          days: { type: 'number', description: 'Window in days for the weekly closures only (default 90, 7 to 730)' },
+          limit: { type: 'number', description: 'Max overdue items to list (default 25, max 200)' },
         },
         required: [],
       },

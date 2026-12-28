@@ -71,15 +71,15 @@ export function getDecisionToolDefinitions() {
     },
     {
       name: 'create_decision_table',
-      description: 'Create a Decision Builder decision table (sys_decision). Requires WRITE_ENABLED=true',
+      description: 'Create an empty decision table (sys_decision) and return it. Next add inputs with create_decision_input, result columns with add_decision_result and rows with set_decision_row, then run publish_decision_table. If an access rule blocks the name or answer table, the new record is removed and an error is returned. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Decision table name' },
-          description: { type: 'string', description: 'Description of what the decision returns' },
-          active: { type: 'boolean', description: 'Whether the decision table is active (default true)' },
+          name: { type: 'string', description: 'Decision table name, also used as its label' },
+          description: { type: 'string', description: 'What the table decides' },
+          active: { type: 'boolean', description: 'Whether it is active (default true)' },
           answer_table: { type: 'string', description: 'What a row returns. Default sys_decision_multi_result: values in result columns you add with add_decision_result. Name another table (e.g. sys_user_group) to return one of its records instead' },
-          fields: { type: 'object', description: 'Additional sys_decision field values to set' },
+          fields: { type: 'object', description: 'Other sys_decision columns as {column: value}. These win over the values above' },
         },
         required: ['name'],
       },

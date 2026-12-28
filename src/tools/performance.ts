@@ -300,11 +300,11 @@ export function getPerformanceToolDefinitions() {
     },
     {
       name: 'get_dashboard_migration_status',
-      description: 'Progress of the move from Core UI (legacy) Performance Analytics dashboards to Platform Analytics: legacy dashboards by migration readiness, Migration Center logs (par_coreui_migration_bridge_*), migrated dashboards and widgets, and legacy dashboards with no Platform Analytics version yet. Read-only',
+      description: 'Show progress of moving legacy Core UI dashboards (pa_dashboards) to Platform Analytics (par_dashboard): totals, readiness, Migration Center logs, and active legacy dashboards with and without a new version. Dashboards are partly matched by name. To just list dashboards use list_pa_dashboards. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Max dashboards to list in each section (default 25)' },
+          limit: { type: 'number', description: 'Max dashboards per section (default 25, max 200)' },
         },
         required: [],
       },
@@ -350,17 +350,17 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'create_dashboard',
       description:
-        'Create a new Performance Analytics dashboard (requires WRITE_ENABLED=true)',
+        'Create an empty legacy Performance Analytics dashboard (pa_dashboards, Core UI). Add its tabs and widgets in ServiceNow. It does not create a Platform Analytics dashboard, which is where new dashboards belong. To change one use update_dashboard, and for a single saved report create_report. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Dashboard name' },
-          description: { type: 'string', description: 'Brief description of the dashboard' },
+          description: { type: 'string', description: 'Short description of the dashboard' },
           roles: {
             type: 'string',
-            description: 'Comma-separated roles that can view this dashboard (leave blank for all)',
+            description: 'Comma-separated roles that can view it (default: no role restriction)',
           },
-          active: { type: 'boolean', description: 'Activate the dashboard immediately (default: true)' },
+          active: { type: 'boolean', description: 'Make it active at once (default true)' },
           owner: { type: 'string', description: 'Owner user sys_id (default: the calling user)' },
         },
         required: ['name'],
@@ -425,23 +425,22 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'check_table_completeness',
       description:
-        'Analyze data quality and field completeness for a ServiceNow table: ' +
-        'returns percentage of non-empty values per field',
+        'Measure how often chosen fields are filled in, as a percentage per field, on a sample of one table. The values 0 and false count as empty, so numeric and true/false fields can look worse than they are. For server and network adapter CIs use cmdb_health_dashboard, and for the total number of records get_table_record_count. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Table name to analyze (e.g. "incident", "cmdb_ci_server")' },
+          table: { type: 'string', description: 'Table name, e.g. incident or cmdb_ci_server' },
           fields: {
             type: 'string',
-            description: 'Comma-separated field names to check (e.g. "assigned_to,priority,category")',
+            description: 'Comma-separated fields to check, e.g. assigned_to,priority,category',
           },
           query: {
             type: 'string',
-            description: 'Optional encoded query to scope the analysis (e.g. "active=true")',
+            description: 'Encoded query to limit the records, e.g. active=true',
           },
           sample_size: {
             type: 'number',
-            description: 'Number of records to sample (default 100, max 500)',
+            description: 'Records to sample (default 100, max 500)',
           },
         },
         required: ['table', 'fields'],
@@ -462,16 +461,16 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'compare_record_counts',
       description:
-        'Compare record counts across multiple ServiceNow tables or time periods: useful for capacity planning',
+        'Check which of several tables you can read and whether each has any record matching a query. It reads one row per table, so record_count is 0 or 1, not a total. For real totals call get_table_record_count per table, and for counts by group run_aggregate_query. A table that fails is reported with its error. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           tables: {
             type: 'array',
             items: { type: 'string' },
-            description: 'List of table names to compare (e.g. ["incident", "change_request", "problem"])',
+            description: 'Table names, e.g. ["incident", "change_request", "problem"]',
           },
-          query: { type: 'string', description: 'Optional query to apply to all tables' },
+          query: { type: 'string', description: 'Encoded query applied to every table, e.g. active=true (default all records)' },
         },
         required: ['tables'],
       },

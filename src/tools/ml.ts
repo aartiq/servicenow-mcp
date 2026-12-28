@@ -18,13 +18,13 @@ export function getMlToolDefinitions() {
   return [
     {
       name: 'ml_predict_change_risk',
-      description: 'Predict the risk level of a change request using historical ML analysis',
+      description: 'With change_sys_id, return the risk, impact and conflict status already stored on that change. Without it, read up to 100 past changes of the same type and category and give a rough risk from the share marked high. No trained model is used, and no matching history also gives low. Use change_readiness for a check before approval. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          change_sys_id: { type: 'string', description: 'Change request sys_id to evaluate' },
-          type: { type: 'string', description: 'Change type: normal, standard, emergency' },
-          category: { type: 'string', description: 'Change category' },
+          change_sys_id: { type: 'string', description: 'Change sys_id. When set, type and category are ignored' },
+          type: { type: 'string', description: 'normal (default), standard or emergency' },
+          category: { type: 'string', description: 'Change category value. If left out, only changes with no category are read' },
         },
         required: [],
       },
@@ -45,13 +45,13 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_forecast_incidents',
-      description: 'Forecast incident volume for the next N days based on historical trends',
+      description: 'Estimate incident volume for the next N days from the average daily rate of the last 60 days, with a range of plus or minus 30 percent. It is simple arithmetic, not a trained model, and ignores trend and season. It counts at most 1000 incidents, so busy instances are underestimated: use visualize_trend for real daily counts. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          days_ahead: { type: 'number', description: 'Number of days to forecast (default 7)' },
-          category: { type: 'string', description: 'Filter by category (optional)' },
-          priority: { type: 'string', description: 'Filter by priority (optional)' },
+          days_ahead: { type: 'number', description: 'Days to forecast (default 7)' },
+          category: { type: 'string', description: 'Only this category value, e.g. network' },
+          priority: { type: 'string', description: 'Only this priority value, 1 to 5' },
         },
         required: [],
       },
@@ -117,12 +117,12 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_virtual_agent_nlu',
-      description: 'Analyse Virtual Agent NLU performance: conversation completion rates and fallback metrics',
+      description: 'Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate. It reads at most 500 conversations, and does not measure NLU accuracy or fallbacks. For the conversations use list_va_conversations. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          topic_sys_id: { type: 'string', description: 'VA topic sys_id (optional, all topics if omitted)' },
-          days: { type: 'number', description: 'Analysis period in days (default 30)' },
+          topic_sys_id: { type: 'string', description: 'Topic sys_id, from list_va_topics_full (default all topics)' },
+          days: { type: 'number', description: 'Look-back period in days (default 30)' },
         },
         required: [],
       },

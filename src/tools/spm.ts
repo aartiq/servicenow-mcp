@@ -25,22 +25,22 @@ export function getSpmToolDefinitions() {
   return [
     {
       name: 'list_portfolios',
-      description: 'List Strategic Portfolio Management portfolios (pm_portfolio). SPM is the evolution of PPM.',
+      description: 'List project portfolios (pm_portfolio). For one portfolio with its projects use get_portfolio, and for programs, projects or goals list_programs, list_projects or list_goals. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Optional encoded query (e.g. active=true)' },
-          limit: { type: 'number', description: 'Max records (default 20)' },
-          fields: { type: 'string', description: 'Comma-separated fields to return' },
+          query: { type: 'string', description: 'Encoded query, e.g. active=true' },
+          limit: { type: 'number', description: 'Max portfolios to return (default 20)' },
+          fields: { type: 'string', description: 'Comma-separated fields to return (default all)' },
         },
       },
     },
     {
       name: 'get_portfolio',
-      description: 'Get a portfolio (pm_portfolio) by sys_id, with the projects linked to it.',
+      description: 'Get one portfolio (pm_portfolio) and the projects linked to it, up to 200. If the link table cannot be read, the project list is empty rather than an error. To find the sys_id use list_portfolios, and to search projects list_projects. Read-only.',
       inputSchema: {
         type: 'object',
-        properties: { sys_id: { type: 'string', description: 'sys_id of the portfolio' } },
+        properties: { sys_id: { type: 'string', description: 'Portfolio 32-character sys_id' } },
         required: ['sys_id'],
       },
     },
@@ -58,13 +58,13 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'list_demands',
-      description: 'List SPM demands (dmn_demand): the intake pipeline that feeds projects.',
+      description: 'List demands (dmn_demand), the ideas and requests that may become projects. For approved work use list_projects, and to add a demand create_demand. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Optional encoded query (e.g. stateIN1,2)' },
-          limit: { type: 'number', description: 'Max records (default 20)' },
-          fields: { type: 'string', description: 'Comma-separated fields to return' },
+          query: { type: 'string', description: 'Encoded query, e.g. active=true^priority=1' },
+          limit: { type: 'number', description: 'Max demands to return (default 20)' },
+          fields: { type: 'string', description: 'Comma-separated fields (default number, short_description, state, priority, percent_complete, dates and assigned_to)' },
         },
       },
     },
@@ -83,13 +83,13 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'list_goals',
-      description: 'List SPM goals (sn_gf_goal): the strategic goals portfolios and programs align to.',
+      description: 'List strategic goals (sn_gf_goal) that portfolios and programs align to. For the work itself use list_portfolios, list_programs or list_projects. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Optional encoded query' },
-          limit: { type: 'number', description: 'Max records (default 20)' },
-          fields: { type: 'string', description: 'Comma-separated fields to return' },
+          query: { type: 'string', description: 'Encoded query, e.g. active=true' },
+          limit: { type: 'number', description: 'Max goals to return (default 20)' },
+          fields: { type: 'string', description: 'Comma-separated fields to return (default all)' },
         },
       },
     },

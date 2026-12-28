@@ -14,17 +14,17 @@ export function getSecurityToolDefinitions() {
   return [
     {
       name: 'create_security_incident',
-      description: 'Create a Security Operations incident (requires WRITE_ENABLED=true)',
+      description: 'Create a security incident (sn_si_incident) for a security event such as phishing or malware. The first affected CI is set on the record and the rest are linked as affected CIs (task_ci). For an ordinary IT fault use create_incident, and to change one use update_security_incident. Needs Security Incident Response. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          short_description: { type: 'string', description: 'Brief description of the security event' },
-          category: { type: 'string', description: 'Incident category (e.g., "Malware", "Phishing", "Data Breach", "Unauthorized Access")' },
-          subcategory: { type: 'string', description: 'Incident subcategory' },
-          severity: { type: 'number', description: '1=High, 2=Medium, 3=Low' },
-          description: { type: 'string', description: 'Detailed description of the security incident' },
-          affected_cis: { type: 'array', items: { type: 'string' }, description: 'List of affected CI sys_ids' },
-          assignment_group: { type: 'string', description: 'SOC team or assignment group' },
+          short_description: { type: 'string', description: 'One-line summary of the event' },
+          category: { type: 'string', description: 'Category value as set up on the instance, e.g. Phishing. Sent unchanged' },
+          subcategory: { type: 'string', description: 'Subcategory value, sent unchanged' },
+          severity: { type: 'number', description: '1 = High, 2 = Medium, 3 = Low' },
+          description: { type: 'string', description: 'Full details of the event' },
+          affected_cis: { type: 'array', items: { type: 'string' }, description: 'CI sys_ids, 32 characters each. Names are refused' },
+          assignment_group: { type: 'string', description: 'Assignment group sys_id, sent unchanged' },
         },
         required: ['short_description', 'category'],
       },
@@ -158,26 +158,26 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'list_grc_controls',
-      description: 'List GRC controls with optional filter by risk or policy',
+      description: 'List GRC controls (sn_compliance_control), optionally for one risk or state. For risks use list_grc_risks, for policies list_compliance_policies, and to add a control create_grc_control. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          risk_sysid: { type: 'string', description: 'Filter controls by related risk sys_id' },
-          state: { type: 'string', description: 'Filter by control state (draft, attest, review, exception, compliant, non_compliant)' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          risk_sysid: { type: 'string', description: 'sys_id of a related risk' },
+          state: { type: 'string', description: 'Control state value: draft, attest, review, exception, compliant or non_compliant' },
+          limit: { type: 'number', description: 'Max controls to return (default 25)' },
         },
         required: [],
       },
     },
     {
       name: 'get_threat_intelligence',
-      description: 'Query threat intelligence data: IOCs, threat actors, and campaigns',
+      description: 'Search threat intelligence observables (sn_ti_observable), such as IP addresses, domains and file hashes, by part of their value. Threat actors and campaigns are not searched. For the status of a CVE or named threat use get_threat_status, and for vulnerable items list_vulnerabilities. Needs the Threat Intelligence application. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Search term (IP, domain, hash, actor name)' },
-          type: { type: 'string', description: 'Filter by IOC type: ip_address, domain, file_hash, url, email' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          query: { type: 'string', description: 'Part of the observable value, e.g. 203.0.113.5 or example.com' },
+          type: { type: 'string', description: 'Exact observable type, by value or name as set up on the instance (default all types)' },
+          limit: { type: 'number', description: 'Max observables to return (default 25)' },
         },
         required: ['query'],
       },
@@ -212,11 +212,11 @@ export function getSecurityToolDefinitions() {
     // ─── Security Dashboard & Posture ─────────────────────────────────
     {
       name: 'get_security_dashboard',
-      description: 'Security posture: active security incidents by severity, active vulnerable items by risk rating, KEV items open, and incidents resolved in the period',
+      description: 'Count open security incidents by severity, open vulnerable items (total, critical, high and KEV) and security incidents closed in the period. Numbers only: use list_security_incidents or list_vulnerabilities for the records, and get_kev_compliance for KEV deadlines. A missing application shows "not available", a blocked table "no access". Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          days: { type: 'number', description: 'Look-back period in days (default 30)' },
+          days: { type: 'number', description: 'Look-back in days for closed incidents only (default 30). Open counts are as of now' },
         },
         required: [],
       },

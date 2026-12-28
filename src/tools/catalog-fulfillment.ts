@@ -98,16 +98,16 @@ export function getCatalogFulfillmentToolDefinitions() {
     },
     {
       name: 'create_user_criteria',
-      description: 'Create a user criteria record (user_criteria) for catalog entitlement/audience. Requires WRITE_ENABLED=true',
+      description: 'Create a user criteria record (user_criteria) that defines an audience by users, groups or roles. It has no effect until assign_user_criteria links it to a catalog item. To give people a role instead use grant_role. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'User criteria name' },
+          name: { type: 'string', description: 'Criteria name' },
           roles: { type: 'string', description: 'Comma-separated role sys_ids' },
           groups: { type: 'string', description: 'Comma-separated group sys_ids' },
           users: { type: 'string', description: 'Comma-separated user sys_ids' },
-          match_all: { type: 'boolean', description: 'Require all conditions to match' },
-          fields: { type: 'object', description: 'Additional field values' },
+          match_all: { type: 'boolean', description: 'true = a user must meet every condition, false = any one is enough. Not sent when omitted' },
+          fields: { type: 'object', description: 'Other user_criteria columns as {column: value}, e.g. {"department": "<sys_id>"}' },
         },
         required: ['name'],
       },

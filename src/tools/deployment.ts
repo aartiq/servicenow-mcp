@@ -26,8 +26,8 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'validate_artifact',
-      description: 'Validate an artifact for best practices, security issues, and performance concerns',
-      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Artifact table (e.g. sys_script, sys_script_include)' }, sys_id: { type: 'string', description: 'Artifact sys_id' } }, required: ['table', 'sys_id'] },
+      description: 'Quick text check of one script record. It looks for current.update(), eval(), GlideRecord without addQuery, gs.sleep and an inactive flag, and returns PASS or REVIEW with the issues found. It reads the script field, or the condition when there is no script, and does not run the code. For ServiceNow\'s own full checks use run_instance_scan. Read-only.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table of the artifact, e.g. sys_script or sys_script_include' }, sys_id: { type: 'string', description: 'Artifact 32-character sys_id' } }, required: ['table', 'sys_id'] },
     },
     {
       name: 'clone_artifact',
@@ -46,8 +46,8 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'list_deployment_history',
-      description: 'List deployment history: committed update sets and app installs over time',
-      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period (default 30)' }, limit: { type: 'number' } }, required: [] },
+      description: 'List completed update sets (sys_update_set, state complete) updated in the last N days, with name, application, creator and date. App installs are not included. Use find_update_sets to see which sets touch one artifact, list_update_sets for sets still in progress, and list_deployments for DevOps pipeline deployments. Read-only.',
+      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period in days (default 30)' }, limit: { type: 'number', description: 'Max update sets to return (default 50)' } }, required: [] },
     },
     {
       name: 'create_solution_package',
@@ -66,8 +66,8 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'analyze_data_quality',
-      description: 'Analyse data quality for a table: completeness, duplicates, stale records',
-      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to analyse' }, required_fields: { type: 'string', description: 'Comma-separated fields that should be populated' }, days_stale: { type: 'number', description: 'Consider records stale after N days without update (default 180)' } }, required: ['table'] },
+      description: 'Quick yes or no check on one table: are there any records, any not updated for N days, and any with an empty value in the fields you name. It reads one row per check, so every count in the answer is 0 or 1, not a total, and duplicates are not checked. Use check_table_completeness for fill rates and get_table_record_count for real totals. Read-only.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to check, e.g. incident' }, required_fields: { type: 'string', description: 'Comma-separated fields to test for empty values, e.g. category,assignment_group' }, days_stale: { type: 'number', description: 'A record is stale after this many days without an update (default 180)' } }, required: ['table'] },
     },
   ];
 }

@@ -249,14 +249,14 @@ export function getNotificationToolDefinitions() {
     },
     {
       name: 'send_emergency_broadcast',
-      description: '[Write] Send emergency broadcast notification to users or groups',
+      description: 'Send an urgent email by creating one high-importance sys_email record that is ready to send. It cannot be recalled and has no dry run. Email only: channels is ignored and user or group sys_ids are not turned into addresses. For the mobile app use send_push_notification, and check delivery with list_email_logs. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          subject: { type: 'string', description: 'Broadcast subject' },
-          body: { type: 'string', description: 'Message body' },
-          recipients: { type: 'string', description: 'Comma-separated user/group sys_ids' },
-          channels: { type: 'string', description: 'Delivery channels: email,sms,push' },
+          subject: { type: 'string', description: 'Email subject' },
+          body: { type: 'string', description: 'Message as plain text' },
+          recipients: { type: 'string', description: 'Comma-separated email addresses, stored unchanged' },
+          channels: { type: 'string', description: 'Accepted but ignored. Only email is sent' },
         },
         required: ['subject', 'body', 'recipients'],
       },

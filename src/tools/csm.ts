@@ -53,16 +53,16 @@ export function getCsmToolDefinitions() {
     },
     {
       name: 'list_csm_cases',
-      description: 'List CSM cases with optional filters (account, contact, state, priority)',
+      description: 'List customer service cases (sn_customerservice_case), all filters combined. For one case use get_csm_case, for employee cases list_hr_cases, and for the customers themselves list_csm_accounts or list_csm_contacts. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          account: { type: 'string', description: 'Filter by account name or sys_id' },
-          contact: { type: 'string', description: 'Filter by contact name or sys_id' },
-          state: { type: 'string', description: 'Filter by state (open, resolved, closed)' },
-          priority: { type: 'number', description: 'Filter by priority (1-4)' },
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
-          query: { type: 'string', description: 'Additional encoded query' },
+          account: { type: 'string', description: 'Exact account name. A sys_id does not match here: use query with account=<sys_id>' },
+          contact: { type: 'string', description: 'Exact contact name. A sys_id does not match here: use query with contact=<sys_id>' },
+          state: { type: 'string', description: 'State value as stored, normally a number, not the label' },
+          priority: { type: 'number', description: 'Priority, 1 (highest) to 4' },
+          limit: { type: 'number', description: 'Max cases to return (default 25)' },
+          query: { type: 'string', description: 'Extra encoded query, e.g. active=true' },
         },
         required: [],
       },

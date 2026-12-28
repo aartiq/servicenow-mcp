@@ -294,15 +294,15 @@ export function getCpqToolDefinitions() {
     },
     {
       name: 'cpq_list_price_lists',
-      description: 'CPQ pricing: list price lists (price books) with an optional encoded query. Read-only.',
+      description: 'List CPQ price lists (price books) with their fields. The table is found automatically and named in the answer. Use cpq_get_price_list for the lines and prices of one, and cpq_pricing_model to see which tables this instance uses. Says so when CPQ pricing is not installed. Read-only.',
       annotations: ro,
-      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Encoded query on the price list table' }, limit: { type: 'number', description: 'Max records (default 25)' }, ...overrideProps }, required: [] },
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Encoded query on the price list table, e.g. nameLIKEretail' }, limit: { type: 'number', description: 'Max price lists to return (default 25, max 200)' }, ...overrideProps }, required: [] },
     },
     {
       name: 'cpq_get_price_list',
-      description: 'CPQ pricing: one price list with its price list lines and prices. Read-only.',
+      description: 'Get one CPQ price list (price book) with its lines and prices, in each line\'s own currency. Use cpq_list_price_lists to find it, cpq_preview_price_change to try a price change, and get_quote for a customer quote. Says so when CPQ pricing is not installed. Read-only.',
       annotations: ro,
-      inputSchema: { type: 'object', properties: { price_list: { type: 'string', description: 'Price list name or sys_id' }, limit: { type: 'number', description: 'Max lines (default 100)' }, ...overrideProps }, required: ['price_list'] },
+      inputSchema: { type: 'object', properties: { price_list: { type: 'string', description: 'Price list name or sys_id' }, limit: { type: 'number', description: 'Max lines to return (default 100, max 500)' }, ...overrideProps }, required: ['price_list'] },
     },
     {
       name: 'cpq_preview_price_change',

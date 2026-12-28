@@ -538,28 +538,26 @@ export function getFluentToolDefinitions() {
     {
       name: 'fluent_cicd',
       description:
-        'Run ServiceNow CI/CD operations via the SDK (`now-sdk cicd`): install an app version from the app repository, ' +
-        'publish an app to it, roll an app back, or run an ATF test or test suite (optionally on the ATF Cloud Runner). ' +
-        'REQUIRES FLUENT_ENABLED=true and WRITE_ENABLED=true.',
+        'Run a ServiceNow CI/CD action through the SDK (now-sdk cicd): install, publish or roll back an app in the app repository, or run an ATF test or suite. App actions change the instance, and there is no dry run. To deploy local Fluent source use fluent_install, and for a suite without the SDK run_atf_suite. (requires FLUENT_ENABLED=true and WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           action: {
             type: 'string',
             enum: ['install', 'publish', 'rollback', 'testsuite', 'test'],
-            description: 'install / publish / rollback an app, or run an ATF test suite or a single ATF test',
+            description: 'install, publish or rollback an app, testsuite for an ATF suite, test for one ATF test',
           },
           appSysId: { type: 'string', description: 'App sys_id (install, publish, rollback). Use this or scope.' },
           scope: { type: 'string', description: 'App scope, e.g. x_acme_app (install, publish, rollback). Use this or appSysId.' },
           appVersion: { type: 'string', description: 'App version, e.g. 1.0.0 (install, publish, rollback)' },
           testSuiteName: { type: 'string', description: 'ATF test suite name (testsuite). Use this or testSuiteSysId.' },
-          testSuiteSysId: { type: 'string', description: 'ATF test suite sys_id (testsuite)' },
+          testSuiteSysId: { type: 'string', description: 'ATF test suite sys_id (testsuite). Wins over testSuiteName' },
           testName: { type: 'string', description: 'ATF test name (test). Use this or testSysId.' },
-          testSysId: { type: 'string', description: 'ATF test sys_id (test)' },
+          testSysId: { type: 'string', description: 'ATF test sys_id (test). Wins over testName' },
           runInCloud: { type: 'boolean', description: 'Run UI steps on the ATF Cloud Runner (testsuite, test)' },
           browserName: { type: 'string', description: 'Browser for UI tests, e.g. chrome (testsuite, test)' },
           directory: { type: 'string', description: 'Fluent project directory, used for default app sys_id/version (optional)' },
-          auth: { type: 'string', description: 'now-sdk credential alias (optional)' },
+          auth: { type: 'string', description: 'now-sdk credential alias to use, optional' },
         },
         required: ['action'],
       },

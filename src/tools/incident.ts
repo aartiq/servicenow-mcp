@@ -53,13 +53,13 @@ export function getIncidentToolDefinitions() {
     },
     {
       name: 'resolve_incident',
-      description: 'Resolve an incident with resolution code and notes (requires WRITE_ENABLED=true)',
+      description: 'Resolve one incident: sets state to Resolved (6) and saves the resolution code and notes. It takes a sys_id, not a number, so look it up with get_incident first. To close one that is already resolved use close_incident, and to reopen or change other fields update_incident. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          sys_id: { type: 'string', description: 'System ID of the incident' },
-          resolution_code: { type: 'string', description: 'Resolution code (e.g., "Solved (Permanently)")' },
-          resolution_notes: { type: 'string', description: 'Details of how the incident was resolved' },
+          sys_id: { type: 'string', description: 'Incident 32-character sys_id, not the INC number' },
+          resolution_code: { type: 'string', description: 'Resolution code as set up on the instance, e.g. "Solved (Permanently)"' },
+          resolution_notes: { type: 'string', description: 'How it was fixed' },
         },
         required: ['sys_id', 'resolution_code', 'resolution_notes'],
       },

@@ -378,10 +378,10 @@ export function getActionFabricToolDefinitions() {
     },
     {
       name: 'sn_a2a_get_agent_card',
-      description: 'Fetch the A2A agent card of a ServiceNow AI agent (skills, capabilities, supported protocol versions).',
+      description: 'Get the A2A agent card of one ServiceNow AI agent: its skills, capabilities and supported protocol versions. It only works for agents opened to outside callers, otherwise the error names sn_a2a_expose_agent. Use sn_a2a_list_agents to see which are open, and sn_a2a_send_message to talk to one. Read-only.',
       inputSchema: {
         type: 'object',
-        properties: { agent: { type: 'string', description: 'Agent sys_id or name' } },
+        properties: { agent: { type: 'string', description: 'Agent sys_id or name, from sn_a2a_list_agents' } },
         required: ['agent'],
       },
       annotations: READ,

@@ -20,13 +20,13 @@ export function getApprovalsExtraToolDefinitions() {
   return [
     {
       name: 'get_quote',
-      description: 'Get a CPQ/sales quote record by number or sys_id (tries known quote tables)',
+      description: 'Get one sales quote by number or sys_id. It tries the known quote tables (sn_quote_mgmt_core_quote, sn_sales_quote, quote) and names the one that matched. To search quotes use list_quotes, and for price books cpq_get_price_list. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          number: { type: 'string', description: 'Quote number' },
-          sys_id: { type: 'string', description: 'Quote sys_id' },
-          table: { type: 'string', description: 'Explicit quote table if you know it' },
+          number: { type: 'string', description: 'Exact quote number. Give this or sys_id' },
+          sys_id: { type: 'string', description: 'Quote sys_id. Used first when both are given' },
+          table: { type: 'string', description: 'Quote table to read, when it is not one of the known ones' },
         },
         required: [],
       },
@@ -47,12 +47,12 @@ export function getApprovalsExtraToolDefinitions() {
     },
     {
       name: 'get_approval_history',
-      description: 'Get the approval progression/history for any record (sysapproval_approver rows, ordered)',
+      description: 'List the approvals on one task record, such as a change or request, with approver, state, order, comments and dates. It matches the task link only, so approvals on non-task records are not found. For approvals still to come use preview_approval_routing, and for your own get_my_approvals. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          record: { type: 'string', description: 'sys_id of the record under approval (source record)' },
-          limit: { type: 'number', description: 'Max approver rows (default 100)' },
+          record: { type: 'string', description: 'sys_id of the change, request or other task under approval' },
+          limit: { type: 'number', description: 'Max approvals to return (default 100)' },
         },
         required: ['record'],
       },

@@ -60,13 +60,13 @@ export function getChangeToolDefinitions() {
     },
     {
       name: 'list_change_requests',
-      description: 'List change requests with optional filtering by state or query',
+      description: 'List change requests (change_request) by state or encoded query, with all fields. For one change use get_change_request, for a pre-approval check change_readiness, and to choose fields, sorting or paging query_records. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Encoded query filter' },
+          query: { type: 'string', description: 'Encoded query, e.g. type=emergency^active=true. Combined with state' },
           state: { type: 'string', description: 'Change state: new, assess, authorize, scheduled, implement, review, closed, canceled, or the number (-5 to 4)' },
-          limit: { type: 'number', description: 'Max records (default: 10)' },
+          limit: { type: 'number', description: 'Max changes to return (default 10)' },
         },
         required: [],
       },

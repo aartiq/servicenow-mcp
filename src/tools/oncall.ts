@@ -41,14 +41,14 @@ export function getOnCallToolDefinitions() {
     },
     {
       name: 'create_rota_schedule',
-      description: 'Create an on-call rotation (cmn_rota) for a group. Requires WRITE_ENABLED=true',
+      description: 'Create an on-call rotation (cmn_rota) for a group. It has no rosters or members yet: add people with add_roster_member once a roster exists. To see rotations use list_rotas, for who is on call get_on_call_now, and for a one-off swap create_on_call_override. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Rotation name' },
-          group: { type: 'string', description: 'Group sys_id that owns the rotation' },
-          time_zone: { type: 'string', description: 'Time zone (e.g. "US/Eastern")' },
-          fields: { type: 'object', description: 'Additional field values' },
+          group: { type: 'string', description: 'Group sys_id or exact name' },
+          time_zone: { type: 'string', description: 'Time zone, e.g. "US/Eastern"' },
+          fields: { type: 'object', description: 'Other cmn_rota columns as {column: value}' },
         },
         required: ['name', 'group'],
       },

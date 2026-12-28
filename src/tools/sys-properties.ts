@@ -27,14 +27,14 @@ export function getSysPropertiesToolDefinitions() {
     },
     {
       name: 'set_system_property',
-      description: 'Create or update a ServiceNow system property value. **[Write]**',
+      description: 'Set one system property (sys_properties), creating it if the exact name does not exist, so check spelling with get_system_property first. Returns the previous value, which you can set again to undo. For several at once use bulk_set_properties or import_properties, which has a dry run. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Property name' },
-          value: { type: 'string', description: 'Property value' },
-          description: { type: 'string', description: 'Optional description' },
-          type: { type: 'string', description: 'Property type: string, integer, boolean, choice, password2, etc.' },
+          name: { type: 'string', description: 'Exact property name, e.g. glide.ui.session_timeout' },
+          value: { type: 'string', description: 'New value, as text' },
+          description: { type: 'string', description: 'Property description. Left as it is when omitted' },
+          type: { type: 'string', description: 'Property type, e.g. string, integer, boolean, choice, password2. Left as it is when omitted' },
         },
         required: ['name', 'value'],
       },
@@ -89,19 +89,19 @@ export function getSysPropertiesToolDefinitions() {
     },
     {
       name: 'bulk_set_properties',
-      description: 'Create or update multiple system properties in a single operation. **[Write]**',
+      description: 'Set several system properties in one call, creating any whose name does not exist. Returns the previous value of each updated one. There is no dry run, and a failure part way does not undo earlier changes: use import_properties with dry_run=true to preview first, or set_system_property for one. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           properties: {
             type: 'array',
-            description: 'Array of {name, value, description?} objects',
+            description: 'Properties to set, e.g. [{"name": "x.limit", "value": "50"}]',
             items: {
               type: 'object',
               properties: {
-                name: { type: 'string' },
-                value: { type: 'string' },
-                description: { type: 'string' },
+                name: { type: 'string', description: 'Exact property name' },
+                value: { type: 'string', description: 'New value, as text' },
+                description: { type: 'string', description: 'Property description, optional' },
               },
               required: ['name', 'value'],
             },
@@ -124,15 +124,15 @@ export function getSysPropertiesToolDefinitions() {
     },
     {
       name: 'import_properties',
-      description: 'Import (create or update) system properties from a JSON object. **[Write]**',
+      description: 'Create or update system properties from a {name: value} object, for example one from export_properties. dry_run=true lists every create and update with the old value and changes nothing. Without it changes are saved one by one, and a failure does not undo earlier ones. Use set_system_property for one property. (requires WRITE_ENABLED=true, also for a dry run)',
       inputSchema: {
         type: 'object',
         properties: {
           properties: {
             type: 'object',
-            description: 'Key-value map of property names to values (e.g. {"glide.smtp.host": "smtp.example.com"})',
+            description: 'Property names and values, e.g. {"glide.smtp.host": "smtp.example.com"}. Values are saved as text',
           },
-          dry_run: { type: 'boolean', description: 'If true, show what would be changed without writing (default false)' },
+          dry_run: { type: 'boolean', description: 'Show the changes without saving (default false)' },
         },
         required: ['properties'],
       },

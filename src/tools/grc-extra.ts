@@ -44,14 +44,14 @@ export function getGrcExtraToolDefinitions() {
     },
     {
       name: 'create_grc_control',
-      description: 'Author a compliance control (sn_compliance_control). Requires WRITE_ENABLED=true',
+      description: 'Create one compliance control (sn_compliance_control) and return the new record. Needs the GRC Policy and Compliance application. To see existing controls use list_grc_controls, to test one use run_control_test, and for risks or issues use create_grc_risk or create_grc_issue. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           name: { type: 'string', description: 'Control name' },
-          description: { type: 'string', description: 'Control description' },
-          profile: { type: 'string', description: 'Related profile/entity sys_id' },
-          fields: { type: 'object', description: 'Additional field values' },
+          description: { type: 'string', description: 'What the control requires' },
+          profile: { type: 'string', description: 'sys_id of the entity (profile) the control applies to' },
+          fields: { type: 'object', description: 'Other sn_compliance_control columns as {column: value}' },
         },
         required: ['name'],
       },

@@ -77,7 +77,7 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   list_catalog_items: "List service catalog items, optionally by category. To find items by keyword use search_catalog, and for one item's variables use get_catalog_item.",
   list_client_scripts: "List client scripts, optionally for one table. For one script's body use get_client_script.",
   list_compliance_policies: "List GRC compliance policies and their status. For one assessment's results use get_compliance_assessment.",
-  list_credential_aliases: "List connection and credential aliases used by integrations. Secrets are never returned.",
+  list_credential_aliases: "List connection and credential aliases (sys_alias) used by integrations, with name, type and description. Secrets are never returned. For OAuth clients use list_oauth_applications, and for how integrations sign in get_integration_auth_posture. Read-only.",
   list_csm_contacts: "List customer contacts for one account, or search contacts across accounts. For the accounts themselves use list_csm_accounts.",
   list_decision_answers: "List the raw row records of one decision table. For rows with their result values, inputs and columns in one answer use get_decision_table.",
   list_decision_inputs: "List the inputs of one decision table. For its answer rows use list_decision_answers.",
@@ -86,7 +86,7 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   list_email_logs: "List outbound email log entries to check what was sent or failed. For notification definitions use list_notifications.",
   list_email_templates: "List email templates used by notifications. For the notification definitions use list_notifications.",
   list_epics: "List agile epics with optional project or state filter. For stories under an epic use list_stories.",
-  list_grc_controls: "List GRC controls, optionally filtered by risk or policy. For risks use list_grc_risks.",
+  list_grc_controls: "List GRC controls (sn_compliance_control), optionally for one risk or state. For risks use list_grc_risks, for policies list_compliance_policies, and to add a control create_grc_control. Read-only.",
   list_grc_risks: "List GRC risk register entries. For controls that mitigate them use list_grc_controls, and for one risk get_grc_risk.",
   list_group_members: "List the members of one group. To find groups use list_groups, and to change membership use add_user_to_group or remove_user_from_group.",
   list_groups: "List groups, optionally matching a keyword. For one group's details use get_group, and for its members list_group_members.",
@@ -116,7 +116,7 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   list_va_categories: "List Virtual Agent topic categories. For topics use list_va_topics_full.",
   list_va_conversations: "List recent Virtual Agent conversations. For one conversation's messages use get_va_conversation.",
   list_widget_instances: "List where one Service Portal widget is placed across portal pages. For the widget definition use get_portal_widget.",
-  list_workspaces: "List configurable agent workspaces. For one workspace use get_workspace.",
+  list_workspaces: "List workspace configurations (sys_aw_master_config) with name, URL and active flag. For one workspace use get_workspace, to add one create_workspace, and for Next Experience apps in general list_ux_apps. Read-only.",
   order_catalog_item: "Order (submit a request for) an existing catalog item, with quantity and variable values, as the signed-in user. To build a new catalog item use create_catalog_item. (requires WRITE_ENABLED=true)",
   reject_request: "Reject one pending approval record (sysapproval_approver) with a comment explaining why. To accept use approve_request. (requires WRITE_ENABLED=true)",
   remove_user_from_group: "Remove one user from one group by deleting their group membership. Use list_group_members first to confirm the membership exists. To add someone use add_user_to_group. (requires WRITE_ENABLED=true)",
@@ -140,7 +140,7 @@ export const DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> = {
   update_story: "Update fields on an agile story. For epics use update_epic and for scrum tasks update_scrum_task. (requires WRITE_ENABLED=true)",
   update_task: "Update fields on any task record by sys_id when no more specific tool fits. Prefer update_incident, update_change_request, update_problem or update_scrum_task for those types. (requires WRITE_ENABLED=true)",
   update_user: "Update fields on a user account. To switch a user off use deactivate_user, and to change roles use grant_role or revoke_role. (requires WRITE_ENABLED=true)",
-  update_va_topic: "Update a Virtual Agent topic's properties. For its conversations use list_va_conversations. **[Write]**",
+  update_va_topic: "Update fields on one Virtual Agent topic record (sys_cs_topic), such as its name, description or active flag. The conversation flow itself is edited in Virtual Agent Designer. Use get_va_topic to see the current values first, and create_va_topic for a new topic. (requires WRITE_ENABLED=true)",
 };
 
 /** Apply DESCRIPTION_OVERRIDES to a list of tool definitions (returns new objects, never mutates). */

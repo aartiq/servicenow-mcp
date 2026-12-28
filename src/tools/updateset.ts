@@ -85,15 +85,15 @@ export function getUpdateSetToolDefinitions() {
     },
     {
       name: 'create_update_set',
-      description: 'Create a new Update Set and optionally switch to it. **[Scripting]**',
+      description: 'Create an update set (sys_update_set, in progress) and, unless switch_to is false, make it your current one so later configuration changes are captured in it. Use ensure_active_update_set to reuse one that is already active, switch_update_set to change to another, and complete_update_set when done. (requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          name: { type: 'string', description: 'Update Set name' },
-          description: { type: 'string', description: 'Purpose or description' },
-          release: { type: 'string', description: 'Target release label' },
+          name: { type: 'string', description: 'Update set name' },
+          description: { type: 'string', description: 'What the changes are for' },
+          release: { type: 'string', description: 'Target release, stored in the release field' },
           scope: { type: 'string', description: 'Application the set belongs to: a scope name such as x_acme_app, or a sys_id (default: your current application)' },
-          switch_to: { type: 'boolean', description: 'Switch to this Update Set after creation (default true)' },
+          switch_to: { type: 'boolean', description: 'Make it your current update set (default true)' },
         },
         required: ['name'],
       },

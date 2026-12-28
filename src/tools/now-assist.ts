@@ -61,13 +61,13 @@ export function getNowAssistToolDefinitions() {
     },
     {
       name: 'get_virtual_agent_topics',
-      description: 'List Virtual Agent topics available in the instance (sys_cs_topic)',
+      description: 'List Virtual Agent topics (sys_cs_topic) with name, active flag, category and description. list_va_topics_full reads the same table with more fields and an encoded query, and needs no extra setting, so prefer it. For one topic use get_va_topic. Read-only. (requires NOW_ASSIST_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          active: { type: 'boolean', description: 'Filter to active topics only' },
-          category: { type: 'string', description: 'Filter by topic category' },
-          limit: { type: 'number', description: 'Max results (default: 20)' },
+          active: { type: 'boolean', description: 'Only active topics (default true). false returns active and inactive' },
+          category: { type: 'string', description: 'Exact category title' },
+          limit: { type: 'number', description: 'Max topics to return (default 20)' },
         },
         required: [],
       },

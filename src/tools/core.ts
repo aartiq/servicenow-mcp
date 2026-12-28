@@ -57,11 +57,11 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'get_table_schema',
-      description: 'Get the structure and field information for a ServiceNow table',
+      description: 'List a table\'s field names with one sample value each, read from a single record. Types, labels and mandatory flags are not included, and an empty or unreadable table returns no columns. Use discover_table for the dictionary definition, get_mandatory_fields for required fields, and list_table_config for scripts and rules on the table. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          table: { type: 'string', description: 'Table name to inspect' },
+          table: { type: 'string', description: 'Table name, e.g. incident' },
         },
         required: ['table'],
       },
@@ -180,12 +180,12 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'get_cmdb_ci',
-      description: 'Get complete information about a specific configuration item',
+      description: 'Get one configuration item by sys_id from the base table cmdb_ci. Fields that exist only on a class, such as OS on a server, are not returned: use get_record on the class table for those. To find a CI by name use search_cmdb_ci, and for its links list_relationships. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          ci_sys_id: { type: 'string', description: 'System ID of the CI' },
-          fields: { type: 'string', description: 'Optional comma-separated fields' },
+          ci_sys_id: { type: 'string', description: 'CI 32-character sys_id' },
+          fields: { type: 'string', description: 'Comma-separated cmdb_ci fields, e.g. name,sys_class_name,operational_status (default all)' },
         },
         required: ['ci_sys_id'],
       },
@@ -237,7 +237,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'cmdb_health_dashboard',
-      description: 'Get CMDB data quality metrics (completeness of server and network CI data)',
+      description: 'Measure how many servers (cmdb_ci_server) have an IP address, OS and serial number, and how many network adapters have an IP and MAC address. It reads up to 1000 rows of each class and says when the figures are a sample. For CSDM maturity use get_csdm_health, for other tables check_table_completeness, and for duplicates cmdb_find_duplicates. Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
     },
     {
@@ -265,13 +265,13 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'natural_language_update',
-      description: 'Update a record from a plain-English instruction such as "set priority to 2 on INC0010001" (requires WRITE_ENABLED=true)',
+      description: 'Update one record from a short instruction such as "set priority to 2 on INC0010001". It uses pattern matching, not a language model. Fields that do not exist are skipped and listed in ignored_fields. dry_run=true returns the parsed change without saving. Prefer update_record or update_incident when you already know the fields. (requires WRITE_ENABLED=true, also for a dry run)',
       inputSchema: {
         type: 'object',
         properties: {
-          instruction: { type: 'string', description: 'Instruction naming the record (number or sys_id) and the changes, e.g. "set priority to 2 and state to 2 on INC0010001"' },
-          table: { type: 'string', description: 'Table name' },
-          dry_run: { type: 'boolean', description: 'Parse and show the update without applying it' },
+          instruction: { type: 'string', description: 'The record (number or sys_id) and the changes, e.g. "set priority to 2 and state to 2 on INC0010001". Put values that contain "and" or commas in quotes' },
+          table: { type: 'string', description: 'Table the record is in, e.g. incident' },
+          dry_run: { type: 'boolean', description: 'Show the parsed update without applying it (default false)' },
         },
         required: ['instruction', 'table'],
       },
@@ -299,25 +299,25 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'create_ci_relationship',
-      description: 'Create a relationship between two CMDB Configuration Items (cmdb_rel_ci). Requires WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true.',
+      description: 'Link two existing CIs by creating one cmdb_rel_ci record. The parent depends on the child. It does not check for an existing link, so call list_relationships first to avoid a duplicate. To undo it, delete the cmdb_rel_ci record with delete_record. (requires WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          parent: { type: 'string', description: 'Parent CI sys_id' },
-          child: { type: 'string', description: 'Child CI sys_id' },
-          type: { type: 'string', description: 'Relationship type (e.g. "Runs on::Runs")' },
+          parent: { type: 'string', description: 'Parent CI 32-character sys_id, the one that depends on the other' },
+          child: { type: 'string', description: 'Child CI 32-character sys_id, the one it relies on' },
+          type: { type: 'string', description: 'Relationship type, sent unchanged: the sys_id from cmdb_rel_type is safest, or its name, e.g. "Runs on::Runs"' },
         },
         required: ['parent', 'child', 'type'],
       },
     },
     {
       name: 'cmdb_impact_analysis',
-      description: 'Analyze the impact of a Configuration Item change or outage: what depends on it (affected if it fails) and what it depends on',
+      description: 'Show the impact of a CI (such as a server) failing or changing: what depends on it and what it relies on, as two trees with names, classes and counts, from cmdb_rel_ci. It reads up to 100 links per CI. For direct links only use list_relationships, for the services a CI supports cmdb_services_for_ci, and for configuration on a table list_table_config. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          ci_sys_id: { type: 'string', description: 'CI sys_id to analyze' },
-          depth: { type: 'number', description: 'Relationship depth to traverse (default: 2)' },
+          ci_sys_id: { type: 'string', description: 'CI 32-character sys_id, from search_cmdb_ci' },
+          depth: { type: 'number', description: 'Levels to follow (default 2). Higher values make many more calls' },
           direction: { type: 'string', enum: ['both', 'impacted', 'dependencies'], description: 'impacted = CIs that depend on this one, dependencies = CIs it depends on, both (default)' },
         },
         required: ['ci_sys_id'],

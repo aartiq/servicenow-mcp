@@ -17,17 +17,17 @@ export function getCmdbReconciliationToolDefinitions() {
   return [
     {
       name: 'cmdb_find_duplicates',
-      description: 'Find duplicate CIs by matching on specified fields (in-memory grouping)',
+      description: 'Find groups of CIs that share the same values in all match fields together, ignoring case. Only the CIs scanned are compared (100 by default), so raise limit or narrow ci_class for a wider check. Returns each group with its CIs and sys_ids. Use cmdb_reconcile to merge them, and cmdb_find_stale or cmdb_find_orphans for other CMDB problems. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          ci_class: { type: 'string', description: 'CI class table (default cmdb_ci)' },
+          ci_class: { type: 'string', description: 'CI class table, e.g. cmdb_ci_server (default cmdb_ci)' },
           match_fields: {
             type: 'array',
             items: { type: 'string' },
-            description: 'Fields to match on for duplicate detection (default: name, serial_number, ip_address)',
+            description: 'Fields that must all be equal, e.g. ["serial_number"] (default name, serial_number, ip_address)',
           },
-          limit: { type: 'number', description: 'Max CIs to scan (default 100)' },
+          limit: { type: 'number', description: 'Max CIs to scan (default 100, max 1000)' },
         },
         required: [],
       },
@@ -60,21 +60,21 @@ export function getCmdbReconciliationToolDefinitions() {
     },
     {
       name: 'cmdb_reconcile',
-      description: 'Act on duplicate, stale, or orphan CIs: merge, retire, or remove (requires CMDB_WRITE_ENABLED). Supports dry_run mode.',
+      description: 'Retire duplicate, stale or orphan CIs you have identified. merge_duplicates also moves up to 200 parent and 200 child relationships per duplicate to the first target. No CI is deleted. dry_run is on by default and only lists the plan: pass dry_run=false to apply, which has no automatic undo. Find targets with cmdb_find_duplicates, cmdb_find_stale or cmdb_find_orphans. (requires WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true, also for a dry run)',
       inputSchema: {
         type: 'object',
         properties: {
           action: {
             type: 'string',
             enum: ['merge_duplicates', 'retire_stale', 'remove_orphans'],
-            description: 'Reconciliation action to perform',
+            description: 'merge_duplicates (keep the first target, retire the rest), retire_stale, or remove_orphans (retires them, does not delete)',
           },
           targets: {
             type: 'array',
             items: { type: 'string' },
-            description: 'Array of CI sys_ids to act on',
+            description: 'CI sys_ids to act on. For merge_duplicates give at least two, with the CI to keep first',
           },
-          dry_run: { type: 'boolean', description: 'Preview changes without applying (default true)' },
+          dry_run: { type: 'boolean', description: 'Preview the changes without applying them (default true)' },
           retire_using: {
             type: 'string',
             enum: ['install_status', 'life_cycle', 'both', 'auto'],

@@ -224,7 +224,7 @@ export function getAiPlatformToolDefinitions() {
     },
     {
       name: 'list_agent_strategies',
-      description: 'AI agent reasoning strategies (sn_aia_strategy: ReAct, hierarchical, voice and others) with the number of agents that use each one, and agents by type (internal, voice, external). Read-only.',
+      description: 'List AI agent reasoning strategies (sn_aia_strategy, e.g. ReAct) with how many agents use each, how many have none, and agent counts by type. Use list_ai_agents for the agents themselves. Needs the AI Agents plugin (sn_aia). Read-only.',
       inputSchema: { type: 'object', properties: {}, required: [] },
       annotations: READ,
     },

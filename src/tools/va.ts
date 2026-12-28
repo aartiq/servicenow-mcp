@@ -34,12 +34,12 @@ export function getVaToolDefinitions() {
     },
     {
       name: 'update_va_topic',
-      description: 'Update a Virtual Agent topic properties. **[Write]**',
+      description: 'Update fields on one Virtual Agent topic record (sys_cs_topic), such as its name, description or active flag. The conversation flow itself is edited in Virtual Agent Designer. Use get_va_topic to see the current values first, and create_va_topic for a new topic. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          sys_id: { type: 'string', description: 'Topic sys_id' },
-          fields: { type: 'object', description: 'Fields to update (name, description, active, etc.)' },
+          sys_id: { type: 'string', description: 'Topic sys_id, from list_va_topics_full' },
+          fields: { type: 'object', description: 'Columns to change as {column: value}, e.g. {"active": "false"}' },
         },
         required: ['sys_id', 'fields'],
       },

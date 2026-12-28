@@ -54,25 +54,25 @@ export function getOrchestrationToolDefinitions() {
     },
     {
       name: 'execute_playbook',
-      description: 'Execute a playbook step by step, passing results forward through context (requires NOW_ASSIST_ENABLED). Supports dry_run.',
+      description: 'Run a list of NowAIKit tool calls in order, passing results from step to step. dry_run is on by default and only shows the filled-in arguments: pass dry_run=false to run. Each step still needs its own permission setting, and finished steps are not undone when a later one fails. list_playbooks returns stored playbooks to pass in. This is not a ServiceNow playbook. (requires NOW_ASSIST_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           playbook: {
             type: 'object',
-            description: 'Playbook object with name, description, and steps array',
+            description: 'The playbook itself (not its name): name, description and steps',
             properties: {
-              name: { type: 'string' },
-              description: { type: 'string' },
+              name: { type: 'string', description: 'Playbook name, shown in the result' },
+              description: { type: 'string', description: 'What it does' },
               steps: {
-                type: 'array',
+                type: 'array', description: 'Steps, run in this order',
                 items: {
                   type: 'object',
                   properties: {
-                    tool_name: { type: 'string' },
-                    args_template: { type: 'object' },
-                    condition: { type: 'string' },
-                    on_error: { type: 'string', enum: ['stop', 'skip', 'continue'] },
+                    tool_name: { type: 'string', description: 'NowAIKit tool to call, e.g. get_incident' },
+                    args_template: { type: 'object', description: 'Arguments for the tool. Values can use {{context.key}} or {{steps[0].result.key}}' },
+                    condition: { type: 'string', description: 'Run the step only when this is true, e.g. "{{context.priority}} == 1"' },
+                    on_error: { type: 'string', description: 'stop (default) ends the run. skip and continue both go on to the next step', enum: ['stop', 'skip', 'continue'] },
                   },
                   required: ['tool_name', 'args_template'],
                 },
@@ -80,19 +80,19 @@ export function getOrchestrationToolDefinitions() {
             },
             required: ['steps'],
           },
-          context: { type: 'object', description: 'Initial context key-value pairs available to all steps' },
-          dry_run: { type: 'boolean', description: 'Preview execution plan without invoking tools (default true)' },
+          context: { type: 'object', description: 'Starting values for {{context.key}}, e.g. {"priority": 1}' },
+          dry_run: { type: 'boolean', description: 'Show the plan without calling any tool (default true)' },
         },
         required: ['playbook'],
       },
     },
     {
       name: 'list_playbooks',
-      description: 'List stored NowAIKit playbook definitions (system properties nowaikit.playbook.*)',
+      description: 'List playbooks saved by create_playbook (system properties named nowaikit.playbook.*) with their steps. Pass one to execute_playbook to run it. For ServiceNow security playbooks use list_security_playbooks, and for Process Automation Designer list_process_automations. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          limit: { type: 'number', description: 'Max records to return (default 25)' },
+          limit: { type: 'number', description: 'Max playbooks to return (default 25)' },
         },
         required: [],
       },

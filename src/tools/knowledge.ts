@@ -46,14 +46,14 @@ export function getKnowledgeToolDefinitions() {
     },
     {
       name: 'create_knowledge_article',
-      description: 'Create a new knowledge article (requires WRITE_ENABLED=true)',
+      description: 'Create a knowledge article (kb_knowledge) in draft and return its number and links. Readers cannot see it until publish_knowledge_article is run. Check for an existing one with search_knowledge first, and change one with update_knowledge_article. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           short_description: { type: 'string', description: 'Article title' },
-          text: { type: 'string', description: 'Article body (HTML or plain text)' },
-          knowledge_base_sys_id: { type: 'string', description: 'sys_id of the target knowledge base' },
-          category: { type: 'string', description: 'Article category' },
+          text: { type: 'string', description: 'Article body, HTML or plain text' },
+          knowledge_base_sys_id: { type: 'string', description: 'Knowledge base sys_id, from list_knowledge_bases' },
+          category: { type: 'string', description: 'Value for the category field. The knowledge base category (kb_category) is not set' },
         },
         required: ['short_description', 'text', 'knowledge_base_sys_id'],
       },

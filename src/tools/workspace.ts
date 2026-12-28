@@ -21,8 +21,8 @@ export function getWorkspaceToolDefinitions() {
     // ─── UIB Pages ─────────────────────────────────────────────────
     {
       name: 'list_uib_pages',
-      description: 'List UI Builder pages (app routes with their screen collections) and their route configurations',
-      inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max records (default 25)' }, app: { type: 'string', description: 'Filter by UX app config (sys_ux_app_config) or experience (sys_ux_page_registry) sys_id' } }, required: [] },
+      description: 'List UI Builder pages as routes (sys_ux_app_route), each with its path, app and page (screen_type). Use get_uib_page for one page, list_ux_apps to find the app, and list_portal_pages for Service Portal pages. Read-only.',
+      inputSchema: { type: 'object', properties: { limit: { type: 'number', description: 'Max pages to return (default 25)' }, app: { type: 'string', description: 'Only this app: sys_id of its UX app config (sys_ux_app_config) or experience (sys_ux_page_registry)' } }, required: [] },
     },
     {
       name: 'get_uib_page',
@@ -41,8 +41,8 @@ export function getWorkspaceToolDefinitions() {
     },
     {
       name: 'delete_uib_page',
-      description: 'Delete a UI Builder page (screen collection) with its routes and screen variants. **[Write]**',
-      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'UIB page sys_id' } }, required: ['sys_id'] },
+      description: 'Permanently delete a UI Builder page (sys_ux_screen_type) together with its routes and screen variants, up to 100 of each. There is no dry run and no undo here, so check the page with get_uib_page first. Returns what else was deleted. To change a page instead use update_uib_page. (requires WRITE_ENABLED=true)',
+      inputSchema: { type: 'object', properties: { sys_id: { type: 'string', description: 'sys_id of the page (sys_ux_screen_type), shown as screen_type in list_uib_pages. Not the route sys_id' } }, required: ['sys_id'] },
     },
     // ─── UIB Components ────────────────────────────────────────────
     {
@@ -74,8 +74,8 @@ export function getWorkspaceToolDefinitions() {
     // ─── Configurable Workspaces ───────────────────────────────────
     {
       name: 'list_workspaces',
-      description: 'List all configurable agent workspaces',
-      inputSchema: { type: 'object', properties: { active: { type: 'boolean', description: 'Filter active (default true)' }, limit: { type: 'number' } }, required: [] },
+      description: 'List workspace configurations (sys_aw_master_config) with name, URL and active flag. For one workspace use get_workspace, to add one create_workspace, and for Next Experience apps in general list_ux_apps. Read-only.',
+      inputSchema: { type: 'object', properties: { active: { type: 'boolean', description: 'Only active workspaces (default true). false returns active and inactive' }, limit: { type: 'number', description: 'Max workspaces to return (default 25)' } }, required: [] },
     },
     {
       name: 'get_workspace',
@@ -84,8 +84,8 @@ export function getWorkspaceToolDefinitions() {
     },
     {
       name: 'create_workspace',
-      description: 'Create a new configurable workspace config (sys_aw_master_config) with a default list for its primary table. The UI Builder experience itself is generated in Workspace Builder. **[Write]**',
-      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Workspace name' }, description: { type: 'string' }, table: { type: 'string', description: 'Primary table (e.g. incident); a default list for it is added' }, icon: { type: 'string', description: 'Workspace icon name (not stored on the workspace config; kept for compatibility)' }, url: { type: 'string', description: 'Workspace URL path segment (default: derived from name)' }, navigation_type: { type: 'string', description: 'tab (default) or breadcrumb' }, columns: { type: 'string', description: 'Columns for the default list (default number,short_description,state,sys_updated_on)' } }, required: ['name', 'table'] },
+      description: 'Create a workspace configuration record (sys_aw_master_config) plus one list for its main table. It is active at once but has no pages: build the experience in Workspace Builder afterwards. To add more lists use configure_workspace_list, and to see what exists use list_workspaces. (requires WRITE_ENABLED=true)',
+      inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Workspace name' }, description: { type: 'string', description: 'What the workspace is for' }, table: { type: 'string', description: 'Main table, e.g. incident. A list of its records is added' }, icon: { type: 'string', description: 'Accepted but not stored' }, url: { type: 'string', description: 'URL path segment, e.g. service-desk (default: made from the name)' }, navigation_type: { type: 'string', description: 'tab (default) or breadcrumb' }, columns: { type: 'string', description: 'Comma-separated columns for the list (default number,short_description,state,sys_updated_on)' } }, required: ['name', 'table'] },
     },
     {
       name: 'configure_workspace_list',

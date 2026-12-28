@@ -54,12 +54,12 @@ export function getNowAssistSkillsToolDefinitions() {
     },
     {
       name: 'test_now_assist_skill',
-      description: 'Invoke a Now Assist (ServiceNow Otto) skill with test input to verify behavior (requires NOW_ASSIST_ENABLED)',
+      description: 'Run one Now Assist skill for real with your input and return its output. It runs as a one-time server script, because ServiceNow has no REST endpoint for this, so anything the skill does really happens. Use get_now_assist_skill to see the inputs it expects and list_now_assist_skills to find it. (requires NOW_ASSIST_ENABLED=true, WRITE_ENABLED=true and SCRIPTING_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
-          skill_sys_id: { type: 'string', description: 'System ID of the skill to test' },
-          test_input: { type: 'object', description: 'Test input payload to send to the skill' },
+          skill_sys_id: { type: 'string', description: 'Skill sys_id, from list_now_assist_skills' },
+          test_input: { type: 'object', description: 'Input values as an object whose keys match the skill\'s input schema' },
         },
         required: ['skill_sys_id', 'test_input'],
       },

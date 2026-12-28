@@ -82,16 +82,16 @@ export function getDevopsToolDefinitions() {
     },
     {
       name: 'track_deployment',
-      description: 'Record a deployment event in ServiceNow (a DevOps task execution, linked to the pipeline deploy step and environment when they exist) for audit and velocity tracking. **[Write]**',
+      description: 'Record a deployment that already happened, as a DevOps task execution (sn_devops_task_execution). It deploys nothing. If the pipeline or environment is not found, the record is still created and notes say what was not linked. For the change request use create_devops_change, and for metrics get_devops_insights. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           pipeline: { type: 'string', description: 'Pipeline sys_id or name' },
-          environment: { type: 'string', description: 'Target environment' },
-          artifact_name: { type: 'string', description: 'Artifact or application name' },
+          environment: { type: 'string', description: 'DevOps environment name or sys_id, e.g. Production' },
+          artifact_name: { type: 'string', description: 'Name of the application or artifact deployed' },
           artifact_version: { type: 'string', description: 'Version or build number' },
-          status: { type: 'string', description: 'Deployment status: success, failed, rolled_back' },
-          notes: { type: 'string', description: 'Deployment notes' },
+          status: { type: 'string', description: 'success, failed, rolled_back, in_progress, pending or skipped. Anything else is saved as pending' },
+          notes: { type: 'string', description: 'Text added to the execution log' },
           execution_url: { type: 'string', description: 'Optional link to the pipeline run (CI/CD job URL)' },
         },
         required: ['environment', 'artifact_name', 'status'],
@@ -99,12 +99,12 @@ export function getDevopsToolDefinitions() {
     },
     {
       name: 'get_devops_insights',
-      description: 'Get deployment frequency, failure rate, and lead time metrics for a pipeline',
+      description: 'Show deployment count, success and failure rate, and deployments per day from DevOps deploy steps (sn_devops_task_execution). It reads up to 1000 executions, and lead time is not calculated. For one pipeline\'s runs use get_devops_pipeline, and for single deployments list_deployments. Needs the DevOps plugin. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          pipeline_sys_id: { type: 'string', description: 'Pipeline sys_id (optional, all pipelines if omitted)' },
-          days: { type: 'number', description: 'Number of days to analyse (default 30)' },
+          pipeline_sys_id: { type: 'string', description: 'Pipeline sys_id, from list_devops_pipelines (default all pipelines)' },
+          days: { type: 'number', description: 'Look-back period in days (default 30)' },
         },
         required: [],
       },

@@ -29,13 +29,13 @@ export function getServiceMappingToolDefinitions() {
     },
     {
       name: 'cmdb_services_for_ci',
-      description: 'Reverse lookup: which application services contain a given CI/server (svc_ci_assoc). Parity with ServiceNow get_all_application_services_for_a_server',
+      description: 'Find the services that one CI supports, from service maps (svc_ci_assoc) and by walking up to three levels of CI relationships. Each result says how it was found. For everything affected by a failure, not only services, use cmdb_impact_analysis. For the reverse, a service and its CIs, use service_mapping_summary. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          ci: { type: 'string', description: 'sys_id of the CI/server' },
-          ci_name: { type: 'string', description: 'CI name if sys_id not known' },
-          limit: { type: 'number', description: 'Max records (default 50)' },
+          ci: { type: 'string', description: 'CI sys_id. Give this or ci_name' },
+          ci_name: { type: 'string', description: 'Exact CI name. The first match is used, so prefer ci when names repeat' },
+          limit: { type: 'number', description: 'Max service map rows to read (default 50)' },
         },
         required: [],
       },

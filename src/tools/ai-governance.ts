@@ -157,15 +157,15 @@ export function getAiGovernanceToolDefinitions() {
     {
       name: 'list_ai_approval_requests',
       description:
-        'List AI Control Tower assessment / approval requests (sn_ai_governance_assessment_request) and optionally their review tasks (sn_ai_governance_assessment_task) with reviewer and state.',
+        'List AI Control Tower assessment requests (sn_ai_governance_assessment_request), newest first, with their review tasks and reviewers. These approve AI assets. For ordinary change or catalog approvals use list_approvals, and for the assets list_ai_assets. Needs AI Control Tower. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Request state value: 1 Open, 3 Completed, 4 Canceled' },
-          active: { type: 'boolean', description: 'Only active (open) requests' },
-          asset: { type: 'string', description: 'Filter by governance details sys_id' },
-          include_tasks: { type: 'boolean', description: 'Include review tasks (default true)' },
-          limit: { type: 'number', description: 'Max requests (default 50)' },
+          state: { type: 'string', description: 'Request state: 1 = Open, 3 = Completed, 4 = Canceled' },
+          active: { type: 'boolean', description: 'true for open requests, false for closed ones (default both)' },
+          asset: { type: 'string', description: 'sys_id of the governance details record of one asset' },
+          include_tasks: { type: 'boolean', description: 'Include the review tasks, up to 500 (default true)' },
+          limit: { type: 'number', description: 'Max requests to return (default 50, max 500)' },
         },
         required: [],
       },
@@ -204,12 +204,12 @@ export function getAiGovernanceToolDefinitions() {
     {
       name: 'list_kg_context_configs',
       description:
-        'List Knowledge Graph configuration used by Otto (Now Assist) and AI agents for grounding: graphs (sys_meta_graph), context configs (sn_kg_context_config), related-data connector maps (sn_kg_related_data_map) and use case mappings (knowledge_graph_use_case_mapping).',
+        'List the Knowledge Graph setup that grounds Otto (Now Assist) and AI agents: graphs (sys_meta_graph), context configs, related-data maps and use case mappings. For the nodes and edges of one graph use describe_kg_schema. Needs Knowledge Graph (sn_kg). Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          include_configuration: { type: 'boolean', description: 'Include full JSON configuration of context configs (default false)' },
-          limit: { type: 'number', description: 'Max rows per section (default 50)' },
+          include_configuration: { type: 'boolean', description: 'Also return the full JSON of each context config, which can be long (default false)' },
+          limit: { type: 'number', description: 'Max rows per section (default 50, max 500)' },
         },
         required: [],
       },
