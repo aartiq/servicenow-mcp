@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { linkifyTextPdf } from '../../src/reports/brand.js';
+import { linkifyTextPdf, linkifyTextPptx, reportLinkColor } from '../../src/reports/brand.js';
 
 describe('linkifyTextPdf markdown bold', () => {
   it('renders **bold** as a bold run without asterisks', () => {
@@ -10,5 +10,18 @@ describe('linkifyTextPdf markdown bold', () => {
   });
   it('keeps plain text unchanged', () => {
     expect(linkifyTextPdf('No markers here', 'https://example.service-now.com')).toMatchObject({ text: 'No markers here' });
+  });
+});
+
+describe('link colour in branded reports', () => {
+  const url = 'https://example.service-now.com';
+  it('uses the customer colour when there is one, and teal otherwise', () => {
+    expect(reportLinkColor()).toBe('#00D4AA');
+    const link = reportLinkColor({ company: 'Acme', accent: '#2563EB' } as Parameters<typeof reportLinkColor>[0]);
+    expect(link).not.toBe('#00D4AA');
+    const pdf = linkifyTextPdf('**See INC0010001** today', url, {}, link) as Array<{ text: string; color?: string; link?: string }>;
+    expect(pdf.find((r) => r.link)?.color).toBe(link);
+    const slide = linkifyTextPptx('See INC0010001', url, {}, link);
+    expect(slide.find((r) => r.options.hyperlink)?.options.color).toBe(link.replace('#', ''));
   });
 });

@@ -3,7 +3,7 @@
  * Produces branded, multi-page PDF with charts, tables, and ServiceNow links.
  */
 import type { ReportData, ReportResult, Severity } from './types.js';
-import { BRAND, FONT_SIZES, severityColor, severityLabel, buildRecordLink, linkifyTextPdf } from './brand.js';
+import { BRAND, FONT_SIZES, severityColor, severityLabel, buildRecordLink, linkifyTextPdf as linkifyPdf, reportPalette, reportLinkColor } from './brand.js';
 import { severityPieChart, categoryBarChart } from './charts.js';
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
@@ -29,6 +29,9 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
 
   // White-label branding (falls back to NowAIKit).
   const accent = data.brand?.accent || BRAND.teal;
+  const { heading } = reportPalette(data.brand);
+  const linkColor = reportLinkColor(data.brand);
+  const linkifyTextPdf = (text: string, url: string, style?: Record<string, any>) => linkifyPdf(text, url, style, linkColor);
   const company = data.brand?.company || 'NowAIKit';
 
   const content: any[] = [];
@@ -144,7 +147,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
     content.push({ text: 'Findings Distribution', style: 'sectionHeader', margin: [0, 0, 0, 15] });
 
     const pieSvg = severityPieChart(data.metrics.severityCounts, 180);
-    const barSvg = categoryBarChart(data.metrics.categoryBreakdown, 280);
+    const barSvg = categoryBarChart(data.metrics.categoryBreakdown, 280, 22, accent);
 
     content.push({
       columns: [
@@ -169,7 +172,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
 
   // ─── Findings by Section ───────────────────────────────────────────────
   for (const section of data.sections) {
-    const prose = proseBlocks(section.content, data.instanceUrl);
+    const prose = proseBlocks(section.content, data.instanceUrl, linkColor);
     // The executive summary already has its own page.
     if (/^executive summary/i.test(section.title) && data.executiveSummary) continue;
     if (section.findings.length === 0 && section.tables.length === 0 && prose.length === 0) continue;
@@ -178,10 +181,11 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       text: [
         { text: section.title, style: 'sectionHeader' },
         section.findings.length > 0
-          ? { text: `  (${section.findings.length} findings)`, style: 'findingCount' }
+          ? { text: `  (${section.findings.length} ${section.findings.length === 1 ? 'finding' : 'findings'})`, style: 'findingCount' }
           : { text: '' },
       ],
       margin: [0, 15, 0, 10],
+      headlineLevel: 1,
     });
 
     // The section's own text (paragraphs and bullet lists), with clickable links.
@@ -234,6 +238,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       content.push({
         table: {
           headerRows: 1,
+          keepWithHeaderRows: 1, // never leave the heading row alone at the foot of a page
           widths: [55, '*', '*', '*'],
           body: tableBody,
         },
@@ -291,20 +296,20 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       color: BRAND.text,
     },
     styles: {
-      coverTitle: { fontSize: FONT_SIZES.title, bold: true, color: BRAND.navy },
+      coverTitle: { fontSize: FONT_SIZES.title, bold: true, color: heading },
       coverSubtitle: { fontSize: FONT_SIZES.subtitle, color: accent },
       coverLink: { fontSize: 12, color: accent, decoration: 'underline' },
       coverDetail: { fontSize: 12, color: BRAND.textLight },
       coverFooter: { fontSize: 10, color: BRAND.gray, alignment: 'center' },
       coverFooterLink: { fontSize: 10, color: accent, decoration: 'underline', alignment: 'center' },
-      sectionHeader: { fontSize: FONT_SIZES.sectionHeader, bold: true, color: BRAND.navy },
-      chartTitle: { fontSize: 13, bold: true, color: BRAND.navy },
+      sectionHeader: { fontSize: FONT_SIZES.sectionHeader, bold: true, color: heading },
+      chartTitle: { fontSize: 13, bold: true, color: heading },
       body: { fontSize: FONT_SIZES.body, color: BRAND.text },
       bodyBold: { fontSize: FONT_SIZES.body, bold: true, color: BRAND.text },
       metricValue: { fontSize: 24, bold: true, alignment: 'center' },
       metricLabel: { fontSize: 9, color: BRAND.textLight, alignment: 'center' },
       findingCount: { fontSize: 11, color: BRAND.gray },
-      tableHeader: { fontSize: 9, bold: true, color: BRAND.navy },
+      tableHeader: { fontSize: 9, bold: true, color: heading },
       small: { fontSize: FONT_SIZES.small, color: BRAND.textLight },
     },
     footer: (currentPage: number, pageCount: number) => ({
@@ -316,6 +321,9 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       margin: [0, 10, 0, 0],
     }),
     pageMargins: [40, 40, 40, 50],
+    // A section title that starts in the last fifth of a page moves to the next one, so it never sits there alone.
+    pageBreakBefore: (node: { headlineLevel?: number; startPosition?: { verticalRatio: number } }) =>
+      node.headlineLevel === 1 && (node.startPosition?.verticalRatio ?? 0) > 0.8,
   };
 
   // Generate PDF buffer using pdfmake v0.3 promise-based API
@@ -332,7 +340,8 @@ export function breakLongTokens(text: string): string {
 }
 
 /** Markdown prose (paragraphs, bullet and numbered lists) as pdfmake blocks with clickable links. */
-export function proseBlocks(markdown: string, instanceUrl: string): any[] {
+export function proseBlocks(markdown: string, instanceUrl: string, linkColor: string = BRAND.teal): any[] {
+  const linkifyTextPdf = (text: string, url: string, style?: Record<string, any>) => linkifyPdf(text, url, style, linkColor);
   const out: any[] = [];
   const clean = (t: string) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').trim();
   let para: string[] = [];

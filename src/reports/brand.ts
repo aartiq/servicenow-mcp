@@ -45,6 +45,53 @@ export function resolveBrand(overrides?: BrandOverrides): BrandKit {
   };
 }
 
+/** Relative luminance (WCAG) of a hex colour. */
+function luminance(hex: string): number {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = (parseInt(full.slice(i, i + 2), 16) || 0) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** Mix a hex colour towards black (amount below 0) or white (above 0). */
+function shade(hex: string, amount: number): string {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.padEnd(6, '0').slice(0, 6);
+  const to = amount < 0 ? 0 : 255;
+  const k = Math.abs(amount);
+  return '#' + [0, 2, 4].map((i) => {
+    const v = parseInt(full.slice(i, i + 2), 16) || 0;
+    return Math.round(v + (to - v) * k).toString(16).padStart(2, '0');
+  }).join('').toUpperCase();
+}
+
+/** The colour of links inside report text: NowAIKit teal, or the readable dark version of the caller's accent. */
+export function reportLinkColor(brand?: BrandKit): string {
+  const accent = brand?.accent || BRAND.teal;
+  return accent.toUpperCase() === BRAND.teal ? BRAND.teal : reportPalette(brand).heading;
+}
+
+/** The colours a report uses for headings and covers: NowAIKit navy, or a readable dark version of the caller's accent. */
+export function reportPalette(brand?: BrandKit): { heading: string; cover: string; onCover: string } {
+  const accent = brand?.accent || BRAND.teal;
+  if (accent.toUpperCase() === BRAND.teal) return { heading: BRAND.navy, cover: BRAND.navy, onCover: BRAND.teal };
+  let dark = accent;
+  for (let i = 0; i < 12 && 1.05 / (luminance(dark) + 0.05) < 7; i++) dark = shade(dark, -0.12);
+  return { heading: dark, cover: dark, onCover: shade(accent, 0.8) };
+}
+
+/** Pixel size of a base64 PNG (from its header), so a logo keeps its shape. */
+export function pngSize(base64: string): { width: number; height: number } | undefined {
+  const b = Buffer.from(base64.slice(0, 64), 'base64');
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47) return undefined;
+  const width = b.readUInt32BE(16);
+  const height = b.readUInt32BE(20);
+  return width && height ? { width, height } : undefined;
+}
+
 /** Map severity to brand color hex. */
 export function severityColor(severity: Severity): string {
   return BRAND[severity] ?? BRAND.info;
@@ -194,13 +241,13 @@ export function findAllEntityMatches(text: string, instanceUrl: string): EntityM
  * (record numbers, sys_properties, plugins, tables) become clickable hyperlinks.
  * Returns a single string if no entities found, or an array of text objects.
  */
-export function linkifyTextPdf(text: string, instanceUrl: string, baseStyle: Record<string, any> = {}): any {
+export function linkifyTextPdf(text: string, instanceUrl: string, baseStyle: Record<string, any> = {}, linkColor: string = BRAND.teal): any {
   // Model output often carries markdown **bold**; render it as bold rather than literal asterisks.
   if (/\*\*[^*]+\*\*/.test(text)) {
     const parts = text.split(/(\*\*[^*]+\*\*)/).filter((p) => p !== '');
     return parts.flatMap((part) => {
       const bold = /^\*\*[^*]+\*\*$/.test(part);
-      const runs = linkifyTextPdf(bold ? part.slice(2, -2) : part, instanceUrl, bold ? { ...baseStyle, bold: true } : baseStyle);
+      const runs = linkifyTextPdf(bold ? part.slice(2, -2) : part, instanceUrl, bold ? { ...baseStyle, bold: true } : baseStyle, linkColor);
       return Array.isArray(runs) ? runs : [runs];
     });
   }
@@ -217,7 +264,7 @@ export function linkifyTextPdf(text: string, instanceUrl: string, baseStyle: Rec
     segments.push({
       text: match.text,
       ...baseStyle,
-      color: BRAND.teal,
+      color: linkColor,
       decoration: 'underline',
       link: match.link,
     });
@@ -239,6 +286,7 @@ export function linkifyTextPptx(
   text: string,
   instanceUrl: string,
   baseOpts: Record<string, any> = {},
+  linkColor: string = BRAND.teal,
 ): Array<{ text: string; options: Record<string, any> }> {
   const matches = findAllEntityMatches(text, instanceUrl);
   if (matches.length === 0) return [{ text, options: baseOpts }];
@@ -254,7 +302,7 @@ export function linkifyTextPptx(
       text: match.text,
       options: {
         ...baseOpts,
-        color: BRAND.teal.replace('#', ''),
+        color: linkColor.replace('#', ''),
         underline: true,
         hyperlink: { url: match.link },
       },

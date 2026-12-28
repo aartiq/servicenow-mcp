@@ -82,3 +82,53 @@ describe('generatePptx', () => {
     expect(result.sizeBytes).toBeLessThan(2000000);
   });
 });
+
+describe('white-label slides', () => {
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGNk+M/wHwAEBAH/r8h7JgAAAABJRU5ErkJggg==';
+  const markdown = '# Health\n\n## Executive summary\n\nOverall health: Degraded\n\nTwo things to fix.\n\n## Jobs\n\n'
+    + Array.from({ length: 7 }, (_, i) => `- [HIGH] JOB-0${i + 1} Finding number ${i + 1} - Detail\n  - Impact: Slow\n  - Recommendation: Fix it`).join('\n');
+
+  async function slides(brand?: { company?: string; accentColor?: string; logoBase64?: string }): Promise<{ text: string[]; media: number }> {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { generateReport } = await import('../../src/reports/index.js');
+    const JSZip = (await import('jszip')).default;
+    const dir = mkdtempSync(join(tmpdir(), 'nk-pptx-'));
+    try {
+      const res = await generateReport(markdown, 'pptx', { title: 'Health', capability: 'scan-health', instanceName: 'acme', instanceUrl: 'https://acme.service-now.com', outputDir: dir, brand });
+      const zip = await JSZip.loadAsync(readFileSync(res.filePath));
+      const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+      return { text: await Promise.all(names.map((n) => zip.file(n)!.async('string'))), media: Object.keys(zip.files).filter((n) => /^ppt\/media\/.+\.png$/.test(n)).length };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  it('puts the company and its logo on the cover and the last slide', async () => {
+    const { text, media } = await slides({ company: 'Acme', accentColor: '#2563EB', logoBase64: PNG });
+    expect(text[0]).toContain('Prepared for Acme');
+    expect(text[0]).toContain('<p:pic>');
+    expect(text.at(-1)).toContain('>Acme<');
+    expect(text.at(-1)).toContain('<p:pic>');
+    expect(text.at(-1)).not.toContain('The #1 AI App');
+    expect(media).toBeGreaterThan(0);
+  });
+
+  it('shows every finding, continuing on another slide', async () => {
+    const all = (await slides()).text.join('');
+    for (let i = 1; i <= 7; i++) expect(all).toContain(`Finding number ${i}`);
+    expect(all).toContain(', continued');
+  });
+
+  it('keeps every shape inside the slide', async () => {
+    const { text } = await slides({ company: 'Acme', logoBase64: PNG });
+    for (const xml of text) for (const m of xml.matchAll(/<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/g)) {
+      expect(Number(m[2]) + Number(m[4])).toBeLessThanOrEqual(5143500 + 2000);
+      expect(Number(m[1]) + Number(m[3])).toBeLessThanOrEqual(9144000 + 2000);
+    }
+  });
+
+  it('keeps the NowAIKit look when no branding is given', async () => {
+    const { text } = await slides();
+    expect(text.at(-1)).toContain('The #1 AI App for ServiceNow');
+  });
+});

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Page, ThemeMode, ThemeAccent } from '../App.js';
 import { useTheme } from '../App.js';
+import BrandLogo from './BrandLogo.js';
 
 interface Props {
   currentPage: Page;
@@ -61,27 +62,6 @@ const ACCENTS: { id: ThemeAccent; color: string }[] = [
   { id: 'amber',   color: '#f59e0b' },
 ];
 
-// Inline SVG logo icon — circuit/node motif matching the brand
-function LogoIcon({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
-      <defs>
-        <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#00F0C0" />
-          <stop offset="50%" stopColor="#00D4AA" />
-          <stop offset="100%" stopColor="#0F4C81" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill="url(#logoGrad)" />
-      {/* Stylised "N" + circuit nodes */}
-      <path d="M9 23V9l7 10V9" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="23" cy="12" r="2.5" fill="#fff" opacity="0.9" />
-      <circle cx="23" cy="20" r="2.5" fill="#fff" opacity="0.9" />
-      <line x1="23" y1="14.5" x2="23" y2="17.5" stroke="#fff" strokeWidth="1.5" opacity="0.6" />
-    </svg>
-  );
-}
-
 export default function Sidebar({ currentPage, onNavigate, instanceName, instanceCount, serverOnline }: Props): React.ReactElement {
   const { mode, accent, setMode, setAccent } = useTheme();
 
@@ -94,20 +74,8 @@ export default function Sidebar({ currentPage, onNavigate, instanceName, instanc
       <div style={{ height: 38, flexShrink: 0, WebkitAppRegion: 'drag' } as React.CSSProperties} />
       {/* Brand */}
       <div style={{ padding: '4px 18px 16px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <LogoIcon size={30} />
-          <span style={{ fontWeight: 700, fontSize: '1.05rem', letterSpacing: '-0.3px' }}>
-            <span style={{ color: 'var(--text)' }}>Now</span>
-            <span style={{
-              background: 'linear-gradient(135deg, #00D4AA 0%, #0F4C81 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              fontWeight: 800,
-            }}>AI</span>
-            <span style={{ color: 'var(--text)' }}>Kit</span>
-          </span>
-        </div>
-        <div style={{ fontSize: '0.73rem', color: 'var(--dim)', paddingLeft: 40 }}>
+        <div style={{ marginBottom: 8 }}><BrandLogo height={34} /></div>
+        <div style={{ fontSize: '0.73rem', color: 'var(--dim)', paddingLeft: 2 }}>
           {instanceName ? instanceName : 'No instance'}
         </div>
       </div>

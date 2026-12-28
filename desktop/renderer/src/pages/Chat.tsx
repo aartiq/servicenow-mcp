@@ -784,7 +784,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
         {displayItems.map((item, i) => {
           if (item.kind === 'user') return (
             <div key={i} style={{ display:'flex', justifyContent:'flex-end', marginBottom:6 }}>
-              <div style={{ background:'var(--accent)', color:'#fff', borderRadius:8, padding:'10px 12px', maxWidth:'88%', fontSize:'0.85rem', lineHeight:1.5 }}>
+              <div style={{ background:'var(--accent)', color:'var(--on-accent)', borderRadius:8, padding:'10px 12px', maxWidth:'88%', fontSize:'0.85rem', lineHeight:1.5 }}>
                 {item.text}
               </div>
             </div>

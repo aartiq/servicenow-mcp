@@ -3,13 +3,14 @@
 /* ── Brand gradients (matches nowaikit.com — teal/navy) ── */
 :root {
   --brand-gradient: linear-gradient(135deg, #00D4AA 0%, #0F4C81 100%);
-  --text-gradient:  linear-gradient(135deg, #00D4AA 0%, #0F4C81 100%);
+  --text-gradient:  linear-gradient(135deg, #00F0C0 0%, #00D4AA 100%);
 }
 
 /* ── Accent palettes ── */
 /* Default = brand teal from nowaikit.com */
 :root,
 [data-accent="teal"] {
+  --on-accent:  #0A1628;
   --accent:     #00D4AA;
   --accent-dim: #00B08E;
   --accent-bg:  rgba(0,212,170,0.12);
@@ -17,6 +18,7 @@
   --accent2:    #0F4C81;
 }
 [data-accent="navy"] {
+  --on-accent:  #ffffff;
   --accent:     #0F4C81;
   --accent-dim: #0A3A64;
   --accent-bg:  rgba(15,76,129,0.12);
@@ -24,6 +26,7 @@
   --accent2:    #00D4AA;
 }
 [data-accent="blue"] {
+  --on-accent:  #ffffff;
   --accent:     #3b82f6;
   --accent-dim: #2563eb;
   --accent-bg:  rgba(59,130,246,0.12);
@@ -31,6 +34,7 @@
   --accent2:    #60a5fa;
 }
 [data-accent="emerald"] {
+  --on-accent:  #0A1628;
   --accent:     #22c55e;
   --accent-dim: #15803d;
   --accent-bg:  rgba(34,197,94,0.12);
@@ -38,6 +42,7 @@
   --accent2:    #00D4AA;
 }
 [data-accent="amber"] {
+  --on-accent:  #0A1628;
   --accent:     #f59e0b;
   --accent-dim: #d97706;
   --accent-bg:  rgba(245,158,11,0.12);
@@ -48,15 +53,15 @@
 /* ── Dark theme — matches nowaikit.com ── */
 :root,
 [data-theme="dark"] {
-  --bg:       #050810;
-  --surface:  #0B1020;
-  --surface2: #111828;
-  --surface3: #182035;
+  --bg:       #0A1628;
+  --surface:  #0F1E36;
+  --surface2: #13253F;
+  --surface3: #1A3050;
   --border:   rgba(0,212,170,0.12);
   --border2:  rgba(0,212,170,0.25);
   --text:     #F1F3F8;
-  --text2:    #7E8DA8;
-  --dim:      #4A5670;
+  --text2:    #A9B7C8;
+  --dim:      #8595AA;
   --green:    #10b981;
   --red:      #E8466A;
   --yellow:   #FF6B35;
@@ -69,7 +74,7 @@
 
 /* ── Light theme — matches nowaikit.com ── */
 [data-theme="light"] {
-  --bg:       #F5F7FA;
+  --bg:       #F4F7FA;
   --surface:  #EDF0F5;
   --surface2: #ffffff;
   --surface3: #e2e8f0;
@@ -77,13 +82,25 @@
   --border2:  rgba(15,76,129,0.25);
   --text:     #0A1628;
   --text2:    #3A4A64;
-  --dim:      #7E8DA8;
+  --dim:      #5A6A7E;
   --green:    #10b981;
   --red:      #E8466A;
   --yellow:   #d97706;
   --shadow:   0 8px 32px rgba(15,76,129,0.12);
   --shadow-sm:0 2px 8px rgba(15,76,129,0.06);
   color-scheme: light;
+  --text-gradient: linear-gradient(135deg, #0F4C81 0%, #007A62 100%);
+  --nkw1: #0A1628; --nkw2: #2A3A52; --nkw3: #3A4A64; --nkw4: #5A6A7E; --nkw5: #00a886; --nkw6: #007a62;
+}
+
+/* The brand teal is too pale for text on white, so the light theme uses its darker step */
+[data-theme="light"]:not([data-accent]),
+[data-theme="light"][data-accent="teal"] {
+  --on-accent:  #ffffff;
+  --accent:     #007A62;
+  --accent-dim: #00664F;
+  --accent-bg:  rgba(0,122,98,0.10);
+  --accent-glow:rgba(0,122,98,0.22);
 }
 
 html, body, #root { height: 100%; }
@@ -110,7 +127,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; }
 /* ── Buttons ── */
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border: none;
   border-radius: 6px;
   padding: 8px 16px;

@@ -70,16 +70,17 @@ export function severityPieChart(
 
   // Legend
   const legendY = size + 8;
+  const perRow = Math.max(1, Math.floor((size - 10) / 78)); // as many as fit without cutting "Medium (12)"
   const legendItems = SEVERITY_ORDER
     .filter(s => counts[s] > 0)
     .map((sev, i) => {
-      const x = 10 + (i % 3) * 70;
-      const y = legendY + Math.floor(i / 3) * 16;
+      const x = 10 + (i % perRow) * 78;
+      const y = legendY + Math.floor(i / perRow) * 16;
       return `<rect x="${x}" y="${y}" width="10" height="10" rx="2" fill="${severityColor(sev)}"/>
         <text x="${x + 14}" y="${y + 9}" font-size="9" fill="${BRAND.text}">${escXml(sev.charAt(0).toUpperCase() + sev.slice(1))} (${counts[sev]})</text>`;
     });
 
-  const legendHeight = Math.ceil(SEVERITY_ORDER.filter(s => counts[s] > 0).length / 3) * 16 + 8;
+  const legendHeight = Math.ceil(SEVERITY_ORDER.filter(s => counts[s] > 0).length / perRow) * 16 + 8;
   const totalHeight = size + legendHeight + 12;
 
   return `<svg width="${size}" height="${totalHeight}" xmlns="http://www.w3.org/2000/svg">
@@ -93,7 +94,8 @@ export function severityPieChart(
 export function categoryBarChart(
   breakdown: Record<string, number>,
   width = 300,
-  barHeight = 22
+  barHeight = 22,
+  color: string = BRAND.teal
 ): string {
   const entries = Object.entries(breakdown)
     .sort((a, b) => b[1] - a[1])
@@ -117,7 +119,7 @@ export function categoryBarChart(
     const truncatedLabel = category.length > 18 ? category.slice(0, 16) + '...' : category;
 
     return `<text x="${labelWidth - 5}" y="${y + barHeight / 2 + 4}" text-anchor="end" font-size="10" fill="${BRAND.text}">${escXml(truncatedLabel)}</text>
-      <rect x="${labelWidth}" y="${y}" width="${barW}" height="${barHeight}" rx="3" fill="${BRAND.teal}" opacity="0.85"/>
+      <rect x="${labelWidth}" y="${y}" width="${barW}" height="${barHeight}" rx="3" fill="${color}" opacity="0.85"/>
       <text x="${labelWidth + barW + 5}" y="${y + barHeight / 2 + 4}" font-size="10" fill="${BRAND.textLight}">${count}</text>`;
   });
 

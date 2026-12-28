@@ -3,7 +3,10 @@
  * Produces branded presentation with native charts and tables.
  */
 import type { ReportData, ReportResult, Severity } from './types.js';
-import { BRAND, severityColor, severityLabel, buildRecordLink, linkifyTextPptx } from './brand.js';
+import { BRAND, severityColor, severityLabel, buildRecordLink, linkifyTextPptx as linkifyPptx, reportPalette, reportLinkColor, pngSize } from './brand.js';
+
+/** Findings on one slide before the table continues on the next. */
+const FINDINGS_PER_SLIDE = 5;
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -16,7 +19,21 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
   const accent = data.brand?.accent || BRAND.teal;
   const company = data.brand?.company || 'NowAIKit';
 
+  const whiteLabel = company !== 'NowAIKit';
+  const { heading, cover, onCover } = reportPalette(data.brand);
+  const headingHex = heading.replace('#', '');
+  const linkColor = reportLinkColor(data.brand);
+  const linkifyTextPptx = (text: string, url: string, opts?: Record<string, any>) => linkifyPptx(text, url, opts, linkColor);
+  const logo = data.brand?.logoBase64;
+  /** A logo box that keeps the picture's shape inside a maximum width and height. */
+  const logoBox = (maxW: number, maxH: number): { w: number; h: number } => {
+    const size = logo ? pngSize(logo) : undefined;
+    const ratio = size ? size.width / size.height : 1;
+    return ratio > maxW / maxH ? { w: maxW, h: maxW / ratio } : { w: maxH * ratio, h: maxH };
+  };
+
   const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9'; // 10 x 5.625 inches
   pptx.author = company;
   pptx.company = company;
   pptx.title = data.title;
@@ -30,64 +47,71 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
       // Top teal bar
       { rect: { x: 0, y: 0, w: '100%', h: 0.06, fill: { color: accent.replace('#', '') } } },
       // Bottom bar with branding
-      { rect: { x: 0, y: 7.2, w: '100%', h: 0.3, fill: { color: BRAND.offWhite.replace('#', '') } } },
+      { rect: { x: 0, y: 5.335, w: '100%', h: 0.29, fill: { color: BRAND.offWhite.replace('#', '') } } },
       {
         text: {
           text: company === 'NowAIKit' ? 'NowAIKit | nowaikit.com' : company,
-          options: { x: 0.3, y: 7.22, w: 3, h: 0.25, fontSize: 8, color: BRAND.gray.replace('#', '') },
+          options: { x: 0.3, y: 5.355, w: 4, h: 0.25, fontSize: 8, color: BRAND.gray.replace('#', '') },
         },
       },
       {
         text: {
           text: data.instanceName,
-          options: { x: 7, y: 7.22, w: 3, h: 0.25, fontSize: 8, color: BRAND.gray.replace('#', ''), align: 'right' },
+          options: { x: 6.7, y: 5.355, w: 3, h: 0.25, fontSize: 8, color: BRAND.gray.replace('#', ''), align: 'right' },
         },
       },
+      ...(logo ? [{ image: { data: `image/png;base64,${logo}`, x: 9.6 - logoBox(1.4, 0.42).w, y: 0.25, ...logoBox(1.4, 0.42) } }] : []),
     ],
   });
 
   // ─── Slide 1: Title ────────────────────────────────────────────────────
   const titleSlide = pptx.addSlide();
-  // Gradient-like background using two rects
-  titleSlide.addShape('rect', { x: 0, y: 0, w: '100%', h: '100%', fill: { color: BRAND.navy.replace('#', '') } });
-  titleSlide.addShape('rect', { x: 0, y: 0, w: '100%', h: 0.1, fill: { color: accent.replace('#', '') } });
+  titleSlide.background = { color: cover.replace('#', '') };
+  titleSlide.addShape('rect', { x: 0, y: 0, w: '100%', h: 0.1, fill: { color: (whiteLabel ? onCover : accent).replace('#', '') } });
+
+  if (logo) {
+    // The logo sits on a white tile, so it stays readable on any cover colour.
+    const box = logoBox(2.4, 0.72);
+    titleSlide.addShape('roundRect', { x: 0.8, y: 0.6, w: box.w + 0.28, h: box.h + 0.28, fill: { color: 'FFFFFF' }, rectRadius: 0.08 });
+    titleSlide.addImage({ data: `image/png;base64,${logo}`, x: 0.94, y: 0.74, ...box, altText: `${company} logo` });
+  }
 
   titleSlide.addText(data.title, {
-    x: 0.8, y: 1.5, w: 8.4, h: 1.5,
-    fontSize: 32, bold: true, color: BRAND.white.replace('#', ''),
-    fontFace: 'Arial',
+    x: 0.8, y: 1.75, w: 8.4, h: 1.0,
+    fontSize: 34, bold: true, color: BRAND.white.replace('#', ''),
+    fontFace: 'Arial', margin: 0, fit: 'shrink',
   });
 
-  if (data.capability) {
-    titleSlide.addText(`Capability: ${data.capability}`, {
-      x: 0.8, y: 3.0, w: 8.4, h: 0.5,
-      fontSize: 16, color: accent.replace('#', ''),
-      fontFace: 'Arial',
+  if (whiteLabel || data.capability) {
+    titleSlide.addText(whiteLabel ? `Prepared for ${company}` : `Capability: ${data.capability}`, {
+      x: 0.8, y: 2.75, w: 8.4, h: 0.4,
+      fontSize: 16, color: onCover.replace('#', ''),
+      fontFace: 'Arial', margin: 0,
     });
   }
 
   titleSlide.addText([
     { text: `Instance: ${data.instanceName}`, options: { breakLine: true } },
-    { text: data.instanceUrl, options: { hyperlink: { url: data.instanceUrl }, color: accent.replace('#', ''), breakLine: true } },
+    { text: data.instanceUrl, options: { hyperlink: { url: data.instanceUrl }, color: onCover.replace('#', ''), breakLine: true } },
     { text: `Date: ${data.scanDate}` },
   ], {
-    x: 0.8, y: 3.8, w: 8.4, h: 1.2,
-    fontSize: 14, color: BRAND.grayLight.replace('#', ''),
-    fontFace: 'Arial',
-    lineSpacingMultiple: 1.5,
+    x: 0.8, y: 3.4, w: 8.4, h: 1.1,
+    fontSize: 13, color: BRAND.white.replace('#', ''),
+    fontFace: 'Arial', margin: 0,
+    lineSpacingMultiple: 1.4,
   });
 
   titleSlide.addText(`Generated by ${company}`, {
-    x: 0.8, y: 6.5, w: 8.4, h: 0.4,
-    fontSize: 11, color: BRAND.gray.replace('#', ''),
-    fontFace: 'Arial',
+    x: 0.8, y: 4.95, w: 8.4, h: 0.3,
+    fontSize: 10, color: onCover.replace('#', ''),
+    fontFace: 'Arial', margin: 0,
   });
 
   // ─── Slide 2: Executive Summary ────────────────────────────────────────
   const summarySlide = pptx.addSlide({ masterName: 'BRANDED' });
   summarySlide.addText('Executive Summary', {
-    x: 0.5, y: 0.3, w: 9, h: 0.6,
-    fontSize: 24, bold: true, color: BRAND.navy.replace('#', ''),
+    x: 0.5, y: 0.25, w: 7.4, h: 0.6,
+    fontSize: 24, bold: true, color: headingHex,
     fontFace: 'Arial',
   });
 
@@ -139,7 +163,7 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
   // Executive summary text
   if (data.executiveSummary) {
     summarySlide.addText(data.executiveSummary.slice(0, 600), {
-      x: 0.5, y: 3.5, w: 9, h: 3.2,
+      x: 0.5, y: 3.35, w: 9, h: 1.85,
       fontSize: 12, color: BRAND.textLight.replace('#', ''),
       fontFace: 'Arial',
       valign: 'top',
@@ -151,8 +175,8 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
   if (data.metrics.totalFindings > 0) {
     const chartSlide = pptx.addSlide({ masterName: 'BRANDED' });
     chartSlide.addText('Severity Distribution', {
-      x: 0.5, y: 0.3, w: 9, h: 0.6,
-      fontSize: 24, bold: true, color: BRAND.navy.replace('#', ''),
+      x: 0.5, y: 0.25, w: 7.4, h: 0.6,
+      fontSize: 24, bold: true, color: headingHex,
       fontFace: 'Arial',
     });
 
@@ -162,7 +186,7 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
     if (pieValues.length > 0) {
       chartSlide.addChart('pie', [{ name: 'Findings', labels: pieLabels.map(s => severityLabel(s)), values: pieValues }], {
-        x: 0.5, y: 1.2, w: 4.5, h: 4.5,
+        x: 0.5, y: 1.05, w: 4.5, h: 4.1,
         showTitle: false,
         showValue: true,
         showPercent: true,
@@ -179,11 +203,11 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
     if (catEntries.length > 0) {
       chartSlide.addChart('bar', [{ name: 'Findings', labels: catEntries.map(e => e[0].slice(0, 20)), values: catEntries.map(e => e[1]) }], {
-        x: 5.5, y: 1.2, w: 4.2, h: 4.5,
+        x: 5.5, y: 1.05, w: 4.2, h: 4.1,
         showTitle: true,
         title: 'By Category',
         titleFontSize: 12,
-        titleColor: BRAND.navy.replace('#', ''),
+        titleColor: headingHex,
         chartColors: [accent.replace('#', '')],
         showValue: true,
         dataLabelFontSize: 9,
@@ -196,23 +220,22 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
   // ─── Slides 4+: Findings by Section ────────────────────────────────────
   for (const section of data.sections) {
-    if (section.findings.length === 0) continue;
-
+    const total = section.findings.length;
+    for (let start = 0; start < total; start += FINDINGS_PER_SLIDE) {
     const findingsSlide = pptx.addSlide({ masterName: 'BRANDED' });
-    findingsSlide.addText(`${section.title} (${section.findings.length} findings)`, {
-      x: 0.5, y: 0.3, w: 9, h: 0.6,
-      fontSize: 20, bold: true, color: BRAND.navy.replace('#', ''),
+    findingsSlide.addText(`${section.title} (${total} ${total === 1 ? 'finding' : 'findings'})${start ? ', continued' : ''}`, {
+      x: 0.5, y: 0.25, w: 7.4, h: 0.6,
+      fontSize: 20, bold: true, color: headingHex,
       fontFace: 'Arial',
     });
 
-    // Top findings as table (max 6 per slide)
-    const topFindings = section.findings.slice(0, 6);
+    const topFindings = section.findings.slice(start, start + FINDINGS_PER_SLIDE);
     const tableRows: any[][] = [
       [
-        { text: 'Severity', options: { bold: true, fontSize: 10, color: BRAND.navy.replace('#', ''), fill: { color: BRAND.offWhite.replace('#', '') } } },
-        { text: 'Finding', options: { bold: true, fontSize: 10, color: BRAND.navy.replace('#', ''), fill: { color: BRAND.offWhite.replace('#', '') } } },
-        { text: 'Impact', options: { bold: true, fontSize: 10, color: BRAND.navy.replace('#', ''), fill: { color: BRAND.offWhite.replace('#', '') } } },
-        { text: 'Recommendation', options: { bold: true, fontSize: 10, color: BRAND.navy.replace('#', ''), fill: { color: BRAND.offWhite.replace('#', '') } } },
+        { text: 'Severity', options: { bold: true, fontSize: 10, color: headingHex, fill: { color: BRAND.offWhite.replace('#', '') } } },
+        { text: 'Finding', options: { bold: true, fontSize: 10, color: headingHex, fill: { color: BRAND.offWhite.replace('#', '') } } },
+        { text: 'Impact', options: { bold: true, fontSize: 10, color: headingHex, fill: { color: BRAND.offWhite.replace('#', '') } } },
+        { text: 'Recommendation', options: { bold: true, fontSize: 10, color: headingHex, fill: { color: BRAND.offWhite.replace('#', '') } } },
       ],
     ];
 
@@ -237,12 +260,13 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
     }
 
     findingsSlide.addTable(tableRows, {
-      x: 0.3, y: 1.1, w: 9.4,
+      x: 0.3, y: 1.0, w: 9.4,
       border: { type: 'solid', pt: 0.5, color: BRAND.grayLight.replace('#', '') },
       colW: [1.2, 3.0, 2.6, 2.6],
       rowH: 0.6,
       autoPage: false,
     });
+    }
   }
 
   // ─── Recommendations Slide ─────────────────────────────────────────────
@@ -250,8 +274,8 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
   if (criticalAndHigh.length > 0) {
     const recSlide = pptx.addSlide({ masterName: 'BRANDED' });
     recSlide.addText('Priority Recommendations', {
-      x: 0.5, y: 0.3, w: 9, h: 0.6,
-      fontSize: 24, bold: true, color: BRAND.navy.replace('#', ''),
+      x: 0.5, y: 0.25, w: 7.4, h: 0.6,
+      fontSize: 24, bold: true, color: headingHex,
       fontFace: 'Arial',
     });
 
@@ -276,7 +300,7 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
     if (recParts.length > 0) {
       recSlide.addText(recParts, {
-        x: 0.5, y: 1.2, w: 9, h: 5.5,
+        x: 0.5, y: 1.0, w: 9, h: 4.2,
         fontFace: 'Arial',
         valign: 'top',
       });
@@ -285,26 +309,32 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
 
   // ─── Closing Slide ─────────────────────────────────────────────────────
   const closingSlide = pptx.addSlide();
-  closingSlide.addShape('rect', { x: 0, y: 0, w: '100%', h: '100%', fill: { color: BRAND.navy.replace('#', '') } });
-  closingSlide.addShape('rect', { x: 0, y: 7.4, w: '100%', h: 0.1, fill: { color: accent.replace('#', '') } });
+  closingSlide.background = { color: cover.replace('#', '') };
+  closingSlide.addShape('rect', { x: 0, y: 5.525, w: '100%', h: 0.1, fill: { color: (whiteLabel ? onCover : accent).replace('#', '') } });
 
-  closingSlide.addText('NowAIKit', {
-    x: 0, y: 2.5, w: '100%', h: 1,
-    fontSize: 40, bold: true, color: BRAND.white.replace('#', ''),
+  if (logo) {
+    const box = logoBox(2.8, 0.9);
+    closingSlide.addShape('roundRect', { x: 5 - box.w / 2 - 0.16, y: 0.95, w: box.w + 0.32, h: box.h + 0.32, fill: { color: 'FFFFFF' }, rectRadius: 0.08 });
+    closingSlide.addImage({ data: `image/png;base64,${logo}`, x: 5 - box.w / 2, y: 1.11, ...box, altText: `${company} logo` });
+  }
+
+  closingSlide.addText(company, {
+    x: 0, y: 2.3, w: '100%', h: 0.9,
+    fontSize: 36, bold: true, color: BRAND.white.replace('#', ''),
     align: 'center', fontFace: 'Arial',
   });
 
-  closingSlide.addText('The #1 AI App for ServiceNow', {
-    x: 0, y: 3.4, w: '100%', h: 0.6,
-    fontSize: 18, color: accent.replace('#', ''),
+  closingSlide.addText(whiteLabel ? data.brand?.footer || data.title : 'The #1 AI App for ServiceNow', {
+    x: 0, y: 3.15, w: '100%', h: 0.5,
+    fontSize: 16, color: onCover.replace('#', ''),
     align: 'center', fontFace: 'Arial',
   });
 
   closingSlide.addText([
-    { text: 'nowaikit.com', options: { hyperlink: { url: 'https://nowaikit.com' }, color: accent.replace('#', '') } },
+    { text: whiteLabel ? 'Powered by NowAIKit' : 'nowaikit.com', options: { hyperlink: { url: 'https://nowaikit.com' }, color: onCover.replace('#', '') } },
   ], {
-    x: 0, y: 4.5, w: '100%', h: 0.5,
-    fontSize: 14, align: 'center', fontFace: 'Arial',
+    x: 0, y: 4.6, w: '100%', h: 0.4,
+    fontSize: whiteLabel ? 10 : 14, align: 'center', fontFace: 'Arial',
   });
 
   // ─── Write file ────────────────────────────────────────────────────────

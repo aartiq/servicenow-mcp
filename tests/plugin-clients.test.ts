@@ -11,13 +11,13 @@ const pkg = readJson('package.json');
 const pinned = `nowaikit@${pkg.version}`;
 
 function listFiles(dir: string, base = dir): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).filter((n) => !n.startsWith('.')).flatMap((name) => {
     const full = join(dir, name);
     return statSync(full).isDirectory() ? listFiles(full, base) : [full.slice(base.length + 1)];
   });
 }
 
-const canonicalSkills = readdirSync(join(root, 'skills'))
+const canonicalSkills = readdirSync(join(root, 'skills')).filter((n) => !n.startsWith('.'))
   .filter((d) => existsSync(join(root, 'skills', d, 'SKILL.md')))
   .sort();
 
@@ -62,7 +62,7 @@ describe('client plugin packages', () => {
       }
     }
     // Each skill's frontmatter name must match its folder (Antigravity publishing rule).
-    for (const skill of readdirSync(agyDir)) {
+    for (const skill of readdirSync(agyDir).filter((n) => !n.startsWith('.'))) {
       const name = readFileSync(join(agyDir, skill, 'SKILL.md'), 'utf8').match(/^name:\s*"?([^"\n]+)"?$/m)?.[1];
       expect(name, skill).toBe(skill);
     }

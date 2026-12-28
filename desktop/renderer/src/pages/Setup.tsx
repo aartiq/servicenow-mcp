@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { api as unifiedApi } from '../api.js';
+import BrandLogo from '../components/BrandLogo.js';
 
 interface Props {
   onComplete: () => void;
@@ -155,7 +156,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
     sub: { color: 'var(--text2)', marginBottom: 28, fontSize: '0.9rem' } as React.CSSProperties,
     label: { display: 'block', fontSize: '0.8rem', color: 'var(--dim)', marginBottom: 6, textTransform: 'uppercase' as const, letterSpacing: '0.05em' },
     input: { width: '100%', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 6, color: 'var(--text)', padding: '10px 12px', fontSize: '0.9rem', marginBottom: 16 } as React.CSSProperties,
-    btn: { background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 6, padding: '10px 20px', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' } as React.CSSProperties,
+    btn: { background: 'var(--accent)', color: 'var(--on-accent)', border: 'none', borderRadius: 6, padding: '10px 20px', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' } as React.CSSProperties,
     btnGhost: { background: 'transparent', color: 'var(--text2)', border: '1px solid var(--border)', borderRadius: 6, padding: '10px 20px', fontSize: '0.9rem', cursor: 'pointer' } as React.CSSProperties,
     row: { display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 } as React.CSSProperties,
     progress: { display: 'flex', gap: 6, marginBottom: 28 } as React.CSSProperties,
@@ -182,8 +183,9 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
 
         {step === 'welcome' && (
           <>
-            <h1 style={styles.title}>Welcome to <span style={{ background:'linear-gradient(135deg, #00D4AA 0%, #0F4C81 100%)', WebkitBackgroundClip:'text', WebkitTextFillColor:'transparent' }}>NowAIKit</span></h1>
-            <p style={styles.sub}>Connect Any AI to ServiceNow. Instantly.</p>
+            <div style={{ marginBottom: 22 }}><BrandLogo height={40} /></div>
+            <h1 style={styles.title}>Welcome</h1>
+            <p style={styles.sub}>Connect any AI to ServiceNow.</p>
             <div style={{ display:'flex', gap:12 }}>
               <button style={styles.btn} onClick={next}>Get Started →</button>
               {onClose && <button style={styles.btnGhost} onClick={onClose}>Cancel</button>}

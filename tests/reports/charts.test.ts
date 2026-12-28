@@ -75,3 +75,14 @@ describe('categoryBarChart', () => {
     expect(cPos).toBeLessThan(aPos);
   });
 });
+
+describe('pie chart legend', () => {
+  it('keeps every label inside the picture', () => {
+    for (const size of [160, 180, 200]) {
+      const svg = severityPieChart({ critical: 1, high: 2, medium: 12, low: 1, info: 3 }, size);
+      const labels = [...svg.matchAll(/<text x="([\d.]+)" y="[\d.]+" font-size="9"[^>]*>([^<]+)</g)];
+      expect(labels).toHaveLength(5);
+      for (const [, x, text] of labels) expect(Number(x) + text.length * 4.9).toBeLessThanOrEqual(size);
+    }
+  });
+});
