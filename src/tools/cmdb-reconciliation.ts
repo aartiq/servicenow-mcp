@@ -14,6 +14,9 @@ import { qv } from '../utils/query.js';
 import { requireCmdbWrite } from '../utils/permissions.js';
 import { more, totalBehind, tryCount } from '../utils/counts.js';
 
+/** A CI has no active flag. It is out of use when it is Retired or Absent (install status) or Retired (operational status). */
+const NOT_RETIRED = 'install_status!=7^install_status!=100^operational_status!=6';
+
 export function getCmdbReconciliationToolDefinitions() {
   return [
     {
@@ -145,7 +148,7 @@ export async function executeCmdbReconciliationToolCall(
 
       const resp = await client.queryRecords({
         table: ciClass,
-        query: 'active=true',
+        query: NOT_RETIRED,
         limit,
         fields: fields.join(','),
       });
@@ -189,7 +192,7 @@ export async function executeCmdbReconciliationToolCall(
 
       const ciResp = await client.queryRecords({
         table: ciClass,
-        query: 'active=true',
+        query: NOT_RETIRED,
         limit,
         fields: `sys_id,name,sys_class_name,operational_status,${LIFE_CYCLE_FIELDS}`,
       });
@@ -231,7 +234,7 @@ export async function executeCmdbReconciliationToolCall(
         either: 'operational_status=1^ORlife_cycle_stage.name=Operational',
       };
       if (!operational[model]) throw new ServiceNowError('lifecycle_model must be legacy, life_cycle or either', 'INVALID_REQUEST');
-      const query = `sys_updated_on<javascript:gs.daysAgo(${daysThreshold})^${operational[model]}^active=true`;
+      const query = `sys_updated_on<javascript:gs.daysAgo(${daysThreshold})^${operational[model]}^install_status!=7`;
 
       const resp = await client.queryRecords({
         table: ciClass,

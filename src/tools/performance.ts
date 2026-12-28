@@ -8,6 +8,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { countRecords, more, softAll, totalBehind, tryCount } from '../utils/counts.js';
+import { named, notUsed } from '../utils/columns.js';
 
 // PA stores aggregate and direction as integer choices.
 const PA_AGGREGATES: Record<string, string> = {
@@ -64,6 +65,17 @@ export async function buildPaIndicatorPayload(
     data.cube = indicatorSource.sys_id;
   }
   return { data, indicatorSource };
+}
+
+/** Score dates are stored as the number 20260131. */
+const scoreDate = (day: unknown): string => String(day).slice(0, 10).replace(/-/g, '');
+const shownDate = (day: unknown): string | null => (/^\d{8}$/.test(String(day)) ? String(day).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3') : String(day ?? '') || null);
+
+const SCORE_PERIODS: Record<string, number> = { last_7_days: 7, last_30_days: 30, last_quarter: 91, last_year: 365 };
+
+function scoreTrend(now: unknown, before: unknown): string {
+  const [a, b] = [parseFloat(String(now)), parseFloat(String(before))];
+  return !Number.isFinite(a) || !Number.isFinite(b) || a === b ? 'stable' : a > b ? 'up' : 'down';
 }
 
 function errText(err: unknown): string {
@@ -208,8 +220,8 @@ export function getPerformanceToolDefinitions() {
         type: 'object',
         properties: {
           query: { type: 'string', description: 'Search indicators by name or description' },
-          category: { type: 'string', description: 'Filter by indicator category' },
-          active: { type: 'boolean', description: 'Filter to active indicators only (default true)' },
+          category: { type: 'string', description: 'Not used: ServiceNow indicators have no category. Search with query instead' },
+          active: { type: 'boolean', description: 'Not used: ServiceNow indicators have no active flag' },
           limit: { type: 'number', description: 'Max records to return (default 50)' },
         },
         required: [],
@@ -229,18 +241,18 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'get_pa_scorecard',
       description:
-        'Get current scorecard data for a PA indicator: returns current value, target, trend direction',
+        'Get the latest score of a PA indicator with the previous score and the trend. With a breakdown it returns the latest score of every element instead. For values over time use get_pa_time_series. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           indicator_sys_id: { type: 'string', description: 'PA indicator sys_id' },
           breakdown_sys_id: {
             type: 'string',
-            description: 'Optional breakdown (dimension) sys_id to segment data by group',
+            description: 'Breakdown sys_id for a score per element, or one breakdown element sys_id for only that element',
           },
           period: {
             type: 'string',
-            description: 'Time period: last_7_days, last_30_days, last_quarter, last_year (default: last_30_days)',
+            description: 'Time period: last_7_days, last_30_days, last_quarter or last_year (default: the latest scores, whatever their age)',
           },
           include_scores: { type: 'boolean', description: 'Include individual score records (default false)' },
         },
@@ -256,9 +268,9 @@ export function getPerformanceToolDefinitions() {
           indicator_sys_id: { type: 'string', description: 'PA indicator sys_id' },
           start_date: {
             type: 'string',
-            description: 'Start date in YYYY-MM-DD format (default: 30 days ago)',
+            description: 'Start date in YYYY-MM-DD format (default: no start)',
           },
-          end_date: { type: 'string', description: 'End date in YYYY-MM-DD format (default: today)' },
+          end_date: { type: 'string', description: 'End date in YYYY-MM-DD format (default: no end)' },
           limit: { type: 'number', description: 'Max data points to return (default 100)' },
         },
         required: ['indicator_sys_id'],
@@ -491,15 +503,14 @@ export async function executePerformanceToolCall(
     // ── PA Indicators ────────────────────────────────────────────────────────
     case 'list_pa_indicators': {
       const parts: string[] = [];
-      if (args.active !== false) parts.push('active=true');
-      if (args.category) parts.push(`category=${qv(args.category)}`);
       if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'pa_indicators',
         query: parts.join('^') || '',
         limit: args.limit ?? 50,
-        fields: 'sys_id,name,description,unit,direction,active,category,sys_updated_on',
+        fields: 'sys_id,name,description,unit,direction,sys_updated_on',
       });
+      return { ...resp, ...notUsed(args, { active: 'ServiceNow indicators have no active flag, so all are listed.', category: 'ServiceNow indicators have no category. Search with query instead.' }) };
     }
     case 'get_pa_indicator': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -517,24 +528,39 @@ export async function executePerformanceToolCall(
     case 'get_pa_scorecard': {
       if (!args.indicator_sys_id) throw new ServiceNowError('indicator_sys_id is required', 'INVALID_REQUEST');
       // Query pa_scores for the indicator's latest data
-      const scoreParts = [`indicator=${qv(args.indicator_sys_id)}`];
-      if (args.breakdown_sys_id) scoreParts.push(`breakdown_element=${qv(args.breakdown_sys_id)}`);
-      const scores = await client.queryRecords({
+      const by = args.breakdown_sys_id ? qv(args.breakdown_sys_id) : '';
+      // Without this filter the scores of every breakdown element are mixed with the overall score.
+      const scoreParts = [`indicator=${qv(args.indicator_sys_id)}`, ...(by ? [`breakdown=${by}^ORelement=${by}`, 'breakdown_level2ISEMPTY'] : ['breakdownISEMPTY'])];
+      if (args.period) {
+        const days = SCORE_PERIODS[String(args.period).toLowerCase()];
+        if (!days) throw new ServiceNowError(`Unknown period "${args.period}". Use one of: ${Object.keys(SCORE_PERIODS).join(', ')}`, 'INVALID_REQUEST');
+        scoreParts.push(`start_at>=${scoreDate(new Date(Date.now() - days * 86_400_000).toISOString())}`);
+      }
+      const page = await client.queryRecords({
         table: 'pa_scores',
         query: scoreParts.join('^'),
-        limit: args.include_scores ? 50 : 5,
-        orderBy: '-sys_created_on',
-        fields: 'sys_id,indicator,value,date,breakdown_element,sys_created_on',
+        limit: by ? 500 : args.include_scores ? 50 : 5,
+        orderBy: '-start_at',
+        fields: 'sys_id,indicator,value,start_at,breakdown,element,sys_created_on',
+        ...(by ? { displayValue: 'all' as const } : {}),
       });
+      const scores = page.records.map((r: any) => ({
+        sys_id: refVal(r.sys_id), indicator: refVal(r.indicator), value: refVal(r.value), date: shownDate(refVal(r.start_at)),
+        breakdown_element: refVal(r.element) || null, ...(by ? { element_name: refDisp(r.element) || null } : {}), sys_created_on: refVal(r.sys_created_on),
+      }));
 
       // Get indicator metadata
       const indicator = await client.getRecord('pa_indicators', args.indicator_sys_id);
 
-      const latestScore = scores.records[0];
-      const prevScore = scores.records[1];
-      const trend = latestScore && prevScore
-        ? (parseFloat(String(latestScore.value)) > parseFloat(String(prevScore.value)) ? 'up' : 'down')
-        : 'stable';
+      // A breakdown has one score per element and period, so there is no single current value.
+      const perElement = by && scores.some((s) => s.breakdown_element !== args.breakdown_sys_id);
+      const dates = [...new Set(scores.map((s) => s.date))];
+      const elements = !perElement ? undefined : scores.filter((s) => s.date === dates[0]).map((s) => {
+        const before = scores.find((p) => p.date === dates[1] && p.breakdown_element === s.breakdown_element);
+        return { element: s.breakdown_element, name: s.element_name, value: s.value, previous_value: before?.value ?? null, trend: scoreTrend(s.value, before?.value) };
+      });
+      const latestScore = perElement ? undefined : scores[0];
+      const prevScore = perElement ? undefined : scores[1];
 
       return {
         indicator: {
@@ -545,33 +571,37 @@ export async function executePerformanceToolCall(
         },
         current_value: latestScore?.value ?? 'N/A',
         previous_value: prevScore?.value ?? 'N/A',
-        trend,
-        last_collected: latestScore?.date ?? latestScore?.sys_created_on ?? 'unknown',
-        scores: args.include_scores ? scores.records : undefined,
+        trend: scoreTrend(latestScore?.value, prevScore?.value),
+        last_collected: scores[0]?.date ?? 'unknown',
+        ...(elements ? { elements, note: `Scores per breakdown element for the latest period.${page.has_more && dates.length < 2 ? ' There are more elements than the 500 scores read.' : ''}` } : {}),
+        ...(!scores.length && by ? { note: 'No scores exist for this breakdown or element. Check the sys_id with list_pa_breakdowns.' } : {}),
+        scores: args.include_scores ? scores : undefined,
       };
     }
     case 'get_pa_time_series': {
       if (!args.indicator_sys_id) throw new ServiceNowError('indicator_sys_id is required', 'INVALID_REQUEST');
-      const parts = [`indicator=${qv(args.indicator_sys_id)}`];
-      if (args.start_date) parts.push(`date>=${qv(args.start_date)}`);
-      if (args.end_date) parts.push(`date<=${qv(args.end_date)}`);
-      return await client.queryRecords({
+      const parts = [`indicator=${qv(args.indicator_sys_id)}`, 'breakdownISEMPTY'];
+      if (args.start_date) parts.push(`start_at>=${qv(scoreDate(args.start_date))}`);
+      if (args.end_date) parts.push(`start_at<=${qv(scoreDate(args.end_date))}`);
+      const resp = await client.queryRecords({
         table: 'pa_scores',
         query: parts.join('^'),
         limit: args.limit ?? 100,
-        orderBy: 'date',
-        fields: 'sys_id,indicator,value,date,sys_created_on',
+        orderBy: 'start_at',
+        fields: 'sys_id,indicator,value,start_at,sys_created_on',
       });
+      return { ...resp, records: resp.records.map(({ start_at: day, ...r }: any) => ({ ...r, date: shownDate(day) })) };
     }
     case 'list_pa_breakdowns': {
       const parts: string[] = [];
       if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'pa_breakdowns',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
-        fields: 'sys_id,name,type,table,field,sys_updated_on',
+        fields: 'sys_id,name,type,facts_table,field,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { table: 'facts_table' }) };
     }
     // ── Dashboards ───────────────────────────────────────────────────────────
     case 'list_pa_dashboards': {

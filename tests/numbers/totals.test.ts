@@ -132,16 +132,16 @@ describe('CMDB', () => {
     expect(r.has_more).toBe(true);
   });
   it('cmdb_find_stale counts every stale CI', async () => {
-    const r = await run({ cmdb_ci: many(700, { active: 'true', operational_status: '1', name: 'x', sys_updated_on: ago(400) }) }, 'cmdb_find_stale', { limit: 20 });
+    const r = await run({ cmdb_ci: many(700, { install_status: '1', operational_status: '1', name: 'x', sys_updated_on: ago(400) }) }, 'cmdb_find_stale', { limit: 20 });
     expect(r).toMatchObject({ stale_count: 700, returned: 20 });
   });
   it('cmdb_find_duplicates says that only part of the class was compared', async () => {
-    const r = await run({ cmdb_ci: many(700, (i) => ({ active: 'true', name: `ci${i}`, serial_number: '', ip_address: '' })) }, 'cmdb_find_duplicates', { limit: 20 });
+    const r = await run({ cmdb_ci: many(700, (i) => ({ install_status: '1', operational_status: '1', name: `ci${i}`, serial_number: '', ip_address: '' })) }, 'cmdb_find_duplicates', { limit: 20 });
     expect(r).toMatchObject({ scanned: 20, has_more: true });
     expect(r.note).toContain('may be more duplicates');
   });
   it('cmdb_find_orphans says that only part of the class was checked', async () => {
-    const r = await run({ cmdb_ci: many(70, { active: 'true', name: 'x' }), cmdb_rel_ci: [] }, 'cmdb_find_orphans', { limit: 5 });
+    const r = await run({ cmdb_ci: many(70, { install_status: '1', operational_status: '1', name: 'x' }), cmdb_rel_ci: [] }, 'cmdb_find_orphans', { limit: 5 });
     expect(r).toMatchObject({ scanned: 5, orphan_count: 5, has_more: true });
   });
   it('cmdb_find_unmapped_cis reads every membership before calling a CI unmapped', async () => {
