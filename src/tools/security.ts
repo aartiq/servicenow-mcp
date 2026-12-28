@@ -1,5 +1,5 @@
 /**
- * Security Operations (SecOps) tools — security incidents, vulnerabilities, and GRC.
+ * Security Operations (SecOps) tools: security incidents, vulnerabilities, and GRC.
  * Read tools: Tier 0. Write tools: Tier 1 (WRITE_ENABLED=true).
  */
 import { explainUnknownFields } from './core.js';
@@ -171,7 +171,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'get_threat_intelligence',
-      description: 'Query threat intelligence data — IOCs, threat actors, and campaigns',
+      description: 'Query threat intelligence data: IOCs, threat actors, and campaigns',
       inputSchema: {
         type: 'object',
         properties: {

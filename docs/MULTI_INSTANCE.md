@@ -1,6 +1,6 @@
 # Multi-Instance Setup Guide
 
-Connect to multiple ServiceNow instances — dev, staging, prod, or multiple customer tenants — from a single MCP session.
+Connect to multiple ServiceNow instances: dev, staging, prod, or multiple customer tenants, from a single MCP session.
 
 ## How It Works
 
@@ -12,7 +12,7 @@ Each tool call can target a specific instance by name. The instance manager load
 
 ### Option 1: `instances.json` File (Recommended)
 
-Create `instances.json` in the project root (or any path — set `SN_INSTANCES_CONFIG`):
+Create `instances.json` in the project root (or any path, set `SN_INSTANCES_CONFIG`):
 
 ```json
 {
@@ -117,7 +117,7 @@ SN_DEFAULT_INSTANCE=dev
 
 ### Option 3: Single Instance (Default / Backwards-Compatible)
 
-The original single-instance setup still works — it registers as the `default` instance:
+The original single-instance setup still works: it registers as the `default` instance:
 
 ```env
 SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com
@@ -198,8 +198,8 @@ AI uses: query_records { "table": "incident", "query": "priority=1^state!=6", "i
 
 ## Security Notes
 
-- Add `instances.json` to `.gitignore` — never commit credentials
-- Use **OAuth** for production and customer instances — Basic Auth is for dev/PDI only
+- Add `instances.json` to `.gitignore` - never commit credentials
+- Use **OAuth** for production and customer instances: Basic Auth is for dev/PDI only
 - Permission tiers are checked per instance. Set `write_enabled: false` on production instances so that they stay read-only next to a writable dev instance (see [Permissions per instance](#permissions-per-instance))
 - Instance URLs must be `https://`
 - Instance names are matched without regard to case
@@ -209,5 +209,5 @@ AI uses: query_records { "table": "incident", "query": "priority=1^state!=6", "i
 
 ## See Also
 
-- [CLIENT_SETUP.md](CLIENT_SETUP.md) — AI client configuration for Claude, Cursor, VS Code, etc.
-- [docs/TOOLS.md](TOOLS.md) — Full tool reference
+- [CLIENT_SETUP.md](CLIENT_SETUP.md): AI client configuration for Claude, Cursor, VS Code, etc.
+- [docs/TOOLS.md](TOOLS.md): Full tool reference

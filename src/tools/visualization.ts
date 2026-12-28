@@ -1,5 +1,5 @@
 /**
- * Visualization / reporting tools — turn a live ServiceNow aggregate into chart-ready data
+ * Visualization / reporting tools: turn a live ServiceNow aggregate into chart-ready data
  * plus a ready-to-render Adaptive Card (Teams native Chart.* element, schema 1.5).
  *
  * Why a card: Microsoft Copilot Studio passes an MCP tool's result to the model as text/JSON;

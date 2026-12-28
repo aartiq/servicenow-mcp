@@ -1,5 +1,5 @@
 /**
- * CMDB Reconciliation tools — find duplicates, orphans, stale CIs, and reconcile.
+ * CMDB Reconciliation tools: find duplicates, orphans, stale CIs, and reconcile.
  * Read tools: Tier 0. Reconcile action: Tier 2 (CMDB_WRITE_ENABLED=true).
  *
  * CSDM life cycle: CIs carry both the legacy status fields (install_status, operational_status)
@@ -60,7 +60,7 @@ export function getCmdbReconciliationToolDefinitions() {
     },
     {
       name: 'cmdb_reconcile',
-      description: 'Act on duplicate, stale, or orphan CIs — merge, retire, or remove (requires CMDB_WRITE_ENABLED). Supports dry_run mode.',
+      description: 'Act on duplicate, stale, or orphan CIs: merge, retire, or remove (requires CMDB_WRITE_ENABLED). Supports dry_run mode.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -47,7 +47,7 @@ function appExists(macPath: string, winExe: string, linuxBin: string): boolean {
 }
 
 /**
- * VS Code's GLOBAL (user-profile) MCP config, which applies across every workspace — unlike the
+ * VS Code's GLOBAL (user-profile) MCP config, which applies across every workspace: unlike the
  * project-level .vscode/mcp.json. Path is platform-specific:
  *   macOS   ~/Library/Application Support/Code/User/mcp.json
  *   Windows %APPDATA%\Code\User\mcp.json
@@ -265,7 +265,7 @@ export function detectClients(): DetectedClient[] {
       configKey: '',
       writeMethod: 'manual',
       requiresRestart: true,
-      note: 'ChatGPT has no config file — MCP is added in its own Settings → Connectors UI. The setup will print the STDIO details to paste.',
+      note: 'ChatGPT has no config file: MCP is added in its own Settings → Connectors UI. The setup will print the STDIO details to paste.',
     },
     {
       id: 'dotenv',

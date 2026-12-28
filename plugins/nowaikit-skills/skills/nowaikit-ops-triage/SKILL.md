@@ -1,6 +1,6 @@
 ---
 name: nowaikit-ops-triage
-description: "Incident Triage. P1/P2 incident triage, fetch details, assess impact via CMDB, check SLAs, search KB, suggest resolution, draft communications. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Incident Triage. P1/P2 incident triage: fetch details, assess impact via CMDB, check SLAs, search KB, suggest resolution, draft communications. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Incident Triage
@@ -28,7 +28,7 @@ and draft stakeholder communications.
 
 ## Triage Workflow
 
-### Step 1, Fetch Incident Details
+### Step 1: Fetch Incident Details
 
 Use get_incident to retrieve the full incident record:
 - Number, short description, detailed description
@@ -38,7 +38,7 @@ Use get_incident to retrieve the full incident record:
 - Caller, opened at, timeline
 - Related records (child incidents, problem, change)
 
-### Step 2, Assess Impact via CMDB
+### Step 2: Assess Impact via CMDB
 
 Use search_cmdb_ci, get_cmdb_ci, and list_relationships to map the blast radius:
 - Identify the affected CI and its class/type
@@ -48,7 +48,7 @@ Use search_cmdb_ci, get_cmdb_ci, and list_relationships to map the blast radius:
 - Determine the number of users/customers potentially impacted
 - Check CI operational status and recent changes
 
-### Step 3, Check SLAs
+### Step 3: Check SLAs
 
 Use get_sla_details and list_active_slas to evaluate:
 - Active SLA definitions attached to this incident
@@ -57,7 +57,7 @@ Use get_sla_details and list_active_slas to evaluate:
 - Escalation actions triggered or pending
 - Business hours vs. 24/7 SLA calculation
 
-### Step 4, Search Knowledge Base
+### Step 4: Search Knowledge Base
 
 Use search_knowledge to find relevant articles:
 - Search by CI, error message, symptoms, category
@@ -65,7 +65,7 @@ Use search_knowledge to find relevant articles:
 - Check for recent similar incident resolutions
 - Identify matching problem records
 
-### Step 5, Check Recent Changes
+### Step 5: Check Recent Changes
 
 Use query_records on change_request to find recent changes:
 - Changes to the affected CI in the last 7 days
@@ -74,16 +74,16 @@ Use query_records on change_request to find recent changes:
 - Scheduled changes in flight during the incident window
 - Correlate change implementation time with incident start time
 
-### Step 6, Suggest Resolution
+### Step 6: Suggest Resolution
 
 Based on gathered evidence, provide:
-- **Root cause hypothesis**, most likely cause ranked by evidence strength
-- **Immediate remediation**, steps to restore service now
-- **Workaround**, temporary mitigation if full fix needs a change window
-- **Permanent fix**, long-term resolution with change request if needed
-- **Similar past incidents**, how they were resolved
+- **Root cause hypothesis**: most likely cause ranked by evidence strength
+- **Immediate remediation**: steps to restore service now
+- **Workaround**: temporary mitigation if full fix needs a change window
+- **Permanent fix**: long-term resolution with change request if needed
+- **Similar past incidents**: how they were resolved
 
-### Step 7, Draft Communications
+### Step 7: Draft Communications
 
 Generate two communication drafts:
 
@@ -99,7 +99,7 @@ Generate two communication drafts:
 - Actions taken and current hypothesis
 - Requested assistance or escalation
 
-### Step 8, Execute Actions
+### Step 8: Execute Actions
 
 Based on the action parameter, execute:
 
@@ -108,7 +108,7 @@ Based on the action parameter, execute:
 | **triage** | Full analysis (steps 1-7), add work notes with findings |
 | **escalate** | Triage + update priority/assignment + notify escalation contacts |
 | **communicate** | Generate stakeholder + technical comms, add as comments |
-| **review** | Post-incident review, timeline, actions taken, lessons learned |
+| **review** | Post-incident review: timeline, actions taken, lessons learned |
 
 Use update_incident to update fields, add_work_note for internal notes,
 and add_comment for customer-visible updates.

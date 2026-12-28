@@ -1,5 +1,5 @@
 /**
- * Deployment & Artifact lifecycle tools — artifact validation, push/pull,
+ * Deployment & Artifact lifecycle tools: artifact validation, push/pull,
  * deployment tracking, rollback, and solution packaging.
  *
  * NOTE: Does NOT duplicate existing devops.ts (pipelines, deployments) or
@@ -46,7 +46,7 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'list_deployment_history',
-      description: 'List deployment history — committed update sets and app installs over time',
+      description: 'List deployment history: committed update sets and app installs over time',
       inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period (default 30)' }, limit: { type: 'number' } }, required: [] },
     },
     {
@@ -66,7 +66,7 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'analyze_data_quality',
-      description: 'Analyse data quality for a table — completeness, duplicates, stale records',
+      description: 'Analyse data quality for a table: completeness, duplicates, stale records',
       inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to analyse' }, required_fields: { type: 'string', description: 'Comma-separated fields that should be populated' }, days_stale: { type: 'number', description: 'Consider records stale after N days without update (default 180)' } }, required: ['table'] },
     },
   ];

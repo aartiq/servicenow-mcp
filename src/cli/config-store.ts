@@ -7,7 +7,7 @@ import { homedir } from 'os';
 import { join } from 'path';
 import type { LlmProvider } from '../direct/llm-client.js';
 
-/** Integration mode — how NowAIKit is consumed. */
+/** Integration mode: how NowAIKit is consumed. */
 export type IntegrationMode = 'mcp' | 'sdk' | 'both';
 
 export interface InstanceConfig {
@@ -28,12 +28,12 @@ export interface InstanceConfig {
   /**
    * Integration mode: mcp (default), sdk, or both.
    * @deprecated Use mcpEnabled / sdkEnabled booleans instead.
-   *             Kept for backward compatibility — computed from booleans when present.
+   *             Kept for backward compatibility: computed from booleans when present.
    */
   integrationMode?: IntegrationMode;
-  /** MCP Server enabled — AI clients discover and call tools automatically */
+  /** MCP Server enabled: AI clients discover and call tools automatically */
   mcpEnabled?: boolean;
-  /** TypeScript SDK enabled — import NowAIKit in your code */
+  /** TypeScript SDK enabled: import NowAIKit in your code */
   sdkEnabled?: boolean;
   /** Apex AI Skills: enable the 40 scan/review/build/ops/docs capabilities */
   apexEnabled?: boolean;

@@ -1,5 +1,5 @@
 /**
- * Machine Learning tools — anomaly detection, change risk prediction,
+ * Machine Learning tools: anomaly detection, change risk prediction,
  * incident forecasting, model training, NLU analysis, process optimization.
  *
  * NOTE: Does NOT duplicate existing Now Assist tools (categorize_incident,
@@ -117,7 +117,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_virtual_agent_nlu',
-      description: 'Analyse Virtual Agent NLU performance — conversation completion rates and fallback metrics',
+      description: 'Analyse Virtual Agent NLU performance: conversation completion rates and fallback metrics',
       inputSchema: {
         type: 'object',
         properties: {

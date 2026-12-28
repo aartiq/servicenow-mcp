@@ -1,12 +1,12 @@
 import { ServiceNowError } from './errors.js';
 
 /**
- * Write guardrails — defense-in-depth beyond the binary WRITE_ENABLED flag.
+ * Write guardrails: defense-in-depth beyond the binary WRITE_ENABLED flag.
  *
  * Config (all optional, comma-separated):
- *   NOWAIKIT_TABLE_DENYLIST   — tables that may never be written (e.g. sys_user,sys_properties)
- *   NOWAIKIT_FIELD_DENYLIST   — fields that may never be written; "table.field" or bare "field"
- *   NOWAIKIT_WRITE_SCOPE_PREFIX — if set, only tables matching one of these prefixes may be written
+ *   NOWAIKIT_TABLE_DENYLIST: tables that may never be written (e.g. sys_user,sys_properties)
+ *   NOWAIKIT_FIELD_DENYLIST: fields that may never be written; "table.field" or bare "field"
+ *   NOWAIKIT_WRITE_SCOPE_PREFIX: if set, only tables matching one of these prefixes may be written
  *                                 (e.g. "x_" to confine agents to scoped-app tables)
  *
  * Built-in always-denied fields protect credentials/security regardless of config.

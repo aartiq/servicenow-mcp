@@ -1,5 +1,5 @@
 /**
- * Interactive setup wizard — `nowaikit setup`
+ * Interactive setup wizard: `nowaikit setup`
  *
  * Walks the user through:
  *   1.  ServiceNow instance (with reachability auto-detect)
@@ -7,8 +7,8 @@
  *   3.  Credentials
  *   4.  Connection test (with auto-fix suggestions on failure)
  *   5.  Permission tier / tool package
- *   6.  Component selection — MCP Server / SDK / Apex AI Skills (checkbox multi-select)
- *   7.  AI Provider — Ollama/LM Studio auto-detect, cloud API key (shown when Apex enabled)
+ *   6.  Component selection: MCP Server / SDK / Apex AI Skills (checkbox multi-select)
+ *   7.  AI Provider: Ollama/LM Studio auto-detect, cloud API key (shown when Apex enabled)
  *   8.  Power Tools & Capabilities overview
  *   9.  Prompts, Shortcuts & Resources
  *   10. AI Client Installation
@@ -29,20 +29,20 @@ import type { InstanceConfig, IntegrationMode } from './config-store.js';
 import { DEFAULT_MODELS } from '../direct/llm-client.js';
 import type { LlmProvider } from '../direct/llm-client.js';
 
-// ─── Brand colors (matches nowaikit.com — teal/navy palette) ───────────────
+// ─── Brand colors (matches nowaikit.com, teal/navy palette) ───────────────
 // NOTE: `white` and `subtle` use terminal-adaptive styles so text remains
 //       visible on both dark *and* light (bright-white) terminal backgrounds.
-const teal    = chalk.hex('#00D4AA');        // teal-500 — primary brand
-const navy    = chalk.hex('#0F4C81');        // deep navy — secondary brand
-const bright  = chalk.hex('#00B899');        // darker teal — visible on light bg too
-const mint    = chalk.hex('#00997F');        // mint — code/light accent (dark-safe)
+const teal    = chalk.hex('#00D4AA');        // teal-500: primary brand
+const navy    = chalk.hex('#0F4C81');        // deep navy: secondary brand
+const bright  = chalk.hex('#00B899');        // darker teal: visible on light bg too
+const mint    = chalk.hex('#00997F');        // mint: code/light accent (dark-safe)
 const brand   = teal;                        // primary brand color
 const brandBg = chalk.bgHex('#00D4AA').black.bold; // teal badge bg (black text = always visible)
 const accent  = teal;                        // accent (AI highlight)
 const success = chalk.hex('#10B981');        // emerald-500
 const warn    = chalk.hex('#FF6B35');        // amber/orange
 const err     = chalk.hex('#E8466A');        // pink-500
-const gray    = chalk.hex('#8B949E');        // muted gray — AI contrast in banner
+const gray    = chalk.hex('#8B949E');        // muted gray: AI contrast in banner
 const dim     = chalk.gray;                  // terminal-adaptive dim text
 const white   = chalk.bold;                  // terminal-adaptive primary text (works on light + dark)
 const subtle  = chalk.dim;                   // terminal-adaptive secondary text
@@ -51,15 +51,15 @@ const TOTAL_STEPS = 11;
 
 const TOOL_PACKAGES = [
   { value: 'full',                 name: `${brand('full')}                 ${dim('- all 500+ tools, loaded on demand (recommended)')}` },
-  { value: 'service_desk',        name: `${brand('service_desk')}        ${dim('— help desk agents')}` },
-  { value: 'change_coordinator',  name: `${brand('change_coordinator')}  ${dim('— change managers')}` },
-  { value: 'knowledge_author',   name: `${brand('knowledge_author')}   ${dim('— KB writers')}` },
-  { value: 'catalog_builder',    name: `${brand('catalog_builder')}    ${dim('— catalog admins')}` },
-  { value: 'system_administrator', name: `${brand('system_administrator')} ${dim('— SysAdmins')}` },
-  { value: 'platform_developer', name: `${brand('platform_developer')} ${dim('— developers')}` },
-  { value: 'itom_engineer',      name: `${brand('itom_engineer')}      ${dim('— IT Ops / monitoring')}` },
-  { value: 'agile_manager',      name: `${brand('agile_manager')}      ${dim('— Scrum / SAFe teams')}` },
-  { value: 'ai_developer',       name: `${brand('ai_developer')}       ${dim('— Now Assist / AI builders')}` },
+  { value: 'service_desk',        name: `${brand('service_desk')}        ${dim('- help desk agents')}` },
+  { value: 'change_coordinator',  name: `${brand('change_coordinator')}  ${dim('- change managers')}` },
+  { value: 'knowledge_author',   name: `${brand('knowledge_author')}   ${dim('- KB writers')}` },
+  { value: 'catalog_builder',    name: `${brand('catalog_builder')}    ${dim('- catalog admins')}` },
+  { value: 'system_administrator', name: `${brand('system_administrator')} ${dim('- SysAdmins')}` },
+  { value: 'platform_developer', name: `${brand('platform_developer')} ${dim('- developers')}` },
+  { value: 'itom_engineer',      name: `${brand('itom_engineer')}      ${dim('- IT Ops / monitoring')}` },
+  { value: 'agile_manager',      name: `${brand('agile_manager')}      ${dim('- Scrum / SAFe teams')}` },
+  { value: 'ai_developer',       name: `${brand('ai_developer')}       ${dim('- Now Assist / AI builders')}` },
 ];
 
 // ─── Box drawing helpers ──────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ function logoText(): string {
 
 function banner(): void {
   console.log('');
-  // ASCII art logo — "NowAIKit" in block thick style, NOW/KIT teal, AI gray
+  // ASCII art logo: "NowAIKit" in block thick style, NOW/KIT teal, AI gray
   console.log(teal.bold('  ███╗  ██╗ ██████╗ ██╗    ██╗') + '   ' + gray(' █████╗ ██╗') + '   ' + teal.bold('██╗  ██╗██╗████████╗'));
   console.log(teal.bold('  ████╗ ██║██╔═══██╗██║    ██║') + '   ' + gray('██╔══██╗██║') + '   ' + teal.bold('██║ ██╔╝██║╚══██╔══╝'));
   console.log(teal.bold('  ██╔██╗██║██║   ██║██║ █╗ ██║') + '   ' + gray('███████║██║') + '   ' + teal.bold('█████╔╝ ██║   ██║'));
@@ -113,7 +113,7 @@ function banner(): void {
   console.log(teal.bold('  ██║ ╚███║╚██████╔╝╚███╔███╔╝') + '   ' + gray('██║  ██║██║') + '   ' + teal.bold('██║  ██╗██║   ██║'));
   console.log(teal.bold('  ╚═╝  ╚══╝ ╚═════╝  ╚══╝╚══╝') + '   ' + gray('╚═╝  ╚═╝╚═╝') + '   ' + teal.bold('╚═╝  ╚═╝╚═╝   ╚═╝') + '  ' + teal('✦'));
   console.log('');
-  console.log(`  ${logoText()}  ${dim('—')} ${subtle('Setup Wizard')}`);
+  console.log(`  ${logoText()}  ${dim('-')} ${subtle('Setup Wizard')}`);
   console.log('');
   console.log(dim('  Connect ') + teal.bold('Any AI') + dim(' to ServiceNow. Instantly.'));
   console.log(dim('  500+ tools  ·  All modules  ·  Any AI client'));
@@ -147,20 +147,20 @@ function extractFetchError(error: unknown): string {
   const cause = (error as Error & { cause?: Error }).cause;
   if (cause) {
     const code = (cause as Error & { code?: string }).code;
-    if (code === 'ENOTFOUND')      return `DNS lookup failed — hostname not found. Check the instance name.`;
-    if (code === 'ECONNREFUSED')   return `Connection refused — the instance may be down or blocking access.`;
+    if (code === 'ENOTFOUND')      return `DNS lookup failed: hostname not found. Check the instance name.`;
+    if (code === 'ECONNREFUSED')   return `Connection refused: the instance may be down or blocking access.`;
     if (code === 'ECONNRESET')     return `Connection reset by the server. Check firewall or VPN settings.`;
     if (code === 'ETIMEDOUT')      return `Connection timed out. Check network connectivity.`;
     if (code === 'CERT_HAS_EXPIRED') return `SSL certificate has expired on the ServiceNow instance.`;
     if (code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') return `SSL certificate verification failed.`;
-    if (code)                      return `Network error: ${code} — ${cause.message}`;
+    if (code)                      return `Network error: ${code}, ${cause.message}`;
     return cause.message;
   }
   return error.message;
 }
 
 /**
- * Quick HEAD check — returns true if the URL is reachable (any HTTP response).
+ * Quick HEAD check: returns true if the URL is reachable (any HTTP response).
  * Does not throw; returns false on any network / DNS error.
  */
 async function isUrlReachable(url: string): Promise<boolean> {
@@ -223,7 +223,7 @@ async function testConnection(
     // Least-privilege auth check: current_user works for ANY authenticated user,
     // so a valid non-admin isn't falsely rejected (a sys_user read needs a role).
     const me = await client.getCurrentUser();
-    spinner.succeed(success('  Connected — authentication verified'));
+    spinner.succeed(success('  Connected: authentication verified'));
     return { ok: true, message: `Connected as ${me.user_name || me.user_display_name || 'user'}` };
   } catch (error) {
     const msg = extractFetchError(error);
@@ -270,7 +270,7 @@ async function ensureGlobalCommand(): Promise<void> {
       });
       spinner.succeed(success('  `nowaikit` linked via npm prefix'));
     } catch {
-      spinner.warn(warn('  Could not link globally — permission denied'));
+      spinner.warn(warn('  Could not link globally: permission denied'));
       console.log('');
       console.log(dim('  Fix options (choose one):'));
       console.log(brand('    sudo npm link')            + dim('              # if using system Node'));
@@ -375,7 +375,7 @@ function printOAuthAppSteps(instanceUrl: string): void {
   console.log('');
   box([
     accent('Create an OAuth app (one time, ~2 minutes)'),
-    dim('Any OAuth app works — it does not have to be a NowAIKit one.'),
+    dim('Any OAuth app works: it does not have to be a NowAIKit one.'),
   ], accent);
   console.log('');
   console.log('  ' + brand('1.') + ' Open ' + accent(`${instanceUrl}/nav_to.do?uri=oauth_entity_list.do`));
@@ -394,7 +394,7 @@ function printOAuthAppSteps(instanceUrl: string): void {
  * Look for an OAuth app already registered on the instance for the CLI loopback, so the user does not
  * have to know whether an admin created one. Returns the app if found, 'forbidden' when the account
  * cannot read oauth_entity (i.e. not an admin, so we cannot detect), or null when none exists.
- * oauth_entity is admin-only, so this only detects for privileged accounts — regular users cannot.
+ * oauth_entity is admin-only, so this only detects for privileged accounts: regular users cannot.
  */
 async function findExistingOAuthApp(
   instanceUrl: string,
@@ -561,7 +561,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   // ─── Step 1: Instance ──────────────────────────────────────────────────────
   step(1, 'ServiceNow Instance');
 
-  sectionLabel('Enter your instance name — just the subdomain, not the full URL');
+  sectionLabel('Enter your instance name: just the subdomain, not the full URL');
   console.log(dim('  Example: if your URL is https://acme.service-now.com, enter ') + brand('acme'));
   console.log('');
 
@@ -602,29 +602,29 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       break;
     }
 
-    // Not reachable — offer auto-fix options
-    reachSpinner.warn(warn('  Instance not reachable — it may be offline or the name may be wrong'));
+    // Not reachable: offer auto-fix options
+    reachSpinner.warn(warn('  Instance not reachable: it may be offline or the name may be wrong'));
     console.log('');
     const fixAction = await select<'retry' | 'try_api' | 'try_https' | 'continue' | 'reenter'>({
       message: warn('?') + ' Auto-fix options' + brand(':'),
       choices: [
         { name: `${brand('↻')} Try again with same URL`,                                 value: 'retry' },
         { name: `${accent('/')} Try with /api prefix ${dim(`(${instanceUrl}/api)`)}`,   value: 'try_api' },
-        { name: `${brand('🔒')} Try HTTPS variant ${dim('(already HTTPS — refresh)')}`, value: 'try_https' },
+        { name: `${brand('🔒')} Try HTTPS variant ${dim('(already HTTPS, refresh)')}`, value: 'try_https' },
         { name: `${dim('✏')} Re-enter instance name`,                                    value: 'reenter' },
         { name: `${subtle('→')} Continue anyway ${dim('(fix manually later)')}`,         value: 'continue' },
       ],
     });
 
     if (fixAction === 'continue') {
-      console.log(`  ${dim('→')} Continuing with unreachable instance — you can fix this in your config later.`);
+      console.log(`  ${dim('→')} Continuing with unreachable instance: you can fix this in your config later.`);
       break;
     }
     if (fixAction === 'try_api') {
       const apiUrl = `${instanceUrl}/api`;
       const apiReachable = await isUrlReachable(apiUrl);
       if (apiReachable) {
-        console.log(`  ${success('✓')} Reachable with /api prefix — continuing`);
+        console.log(`  ${success('✓')} Reachable with /api prefix: continuing`);
         break;
       }
       console.log(`  ${warn('→')} Still not reachable. Try re-entering the instance name.`);
@@ -671,7 +671,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   });
 
   const group = await input({
-    message: brand('?') + ' Instance group ' + dim('(optional — Enter to skip)') + brand(':'),
+    message: brand('?') + ' Instance group ' + dim('(optional, Enter to skip)') + brand(':'),
     default: '',
   });
 
@@ -684,8 +684,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   let authMethod = await select<'basic' | 'oauth'>({
     message: brand('?') + ' Auth method' + brand(':'),
     choices: [
-      { name: `${brand('🔑')} Basic ${dim('(username + password) — good for dev/PDI')}`, value: 'basic' },
-      { name: `${accent('🔒')} OAuth 2.0 ${dim('— recommended for production')}`,       value: 'oauth' },
+      { name: `${brand('🔑')} Basic ${dim('(username + password): good for dev/PDI')}`, value: 'basic' },
+      { name: `${accent('🔒')} OAuth 2.0 ${dim('- recommended for production')}`,       value: 'oauth' },
     ],
   });
 
@@ -693,15 +693,15 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     message: brand('?') + ' Execution context' + brand(':'),
     choices: [
       {
-        name: `${brand('👤')} Service account ${dim('— one shared account (default)')}`,
+        name: `${brand('👤')} Service account ${dim('- one shared account (default)')}`,
         value: 'service-account',
       },
       {
-        name: `${accent('👥')} Per-user ${dim('— each user authenticates individually (enterprise)')}`,
+        name: `${accent('👥')} Per-user ${dim('- each user authenticates individually (enterprise)')}`,
         value: 'per-user',
       },
       {
-        name: `${subtle('🎭')} Impersonation ${dim('— service account + X-Sn-Impersonate per user')}`,
+        name: `${subtle('🎭')} Impersonation ${dim('- service account + X-Sn-Impersonate per user')}`,
         value: 'impersonation',
       },
     ],
@@ -762,9 +762,9 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       userPassword = signInPass;
       connectionVerified = true; // findExistingOAuthApp already made an authenticated call with these creds
       if (clientSecret) {
-        detect.succeed(success('  Found an existing OAuth app — using it ') + dim(`(Client ID ${clientId})`));
+        detect.succeed(success('  Found an existing OAuth app: using it ') + dim(`(Client ID ${clientId})`));
       } else if (caps.publicPkce) {
-        detect.succeed(success('  Found a public OAuth app — using it with PKCE ') + dim(`(Client ID ${clientId})`));
+        detect.succeed(success('  Found a public OAuth app: using it with PKCE ') + dim(`(Client ID ${clientId})`));
       } else {
         detect.succeed(success('  Found an OAuth app ') + dim(`(Client ID ${clientId})`));
         console.log('  ' + dim('Could not read its secret over the API. Paste it, or leave blank to use PKCE.'));
@@ -780,10 +780,10 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       const how = await select<'auto' | 'have' | 'manual' | 'basic'>({
         message: brand('?') + ' How do you want to set up OAuth' + brand('?'),
         choices: [
-          { name: `${success('✨')} Create it for me ${dim('— needs the sign-in above to be an ADMIN')}`, value: 'auto' },
-          { name: `${accent('🔑')} I have the Client ID and Secret ${dim('— enter them')}`, value: 'have' },
+          { name: `${success('✨')} Create it for me ${dim('- needs the sign-in above to be an ADMIN')}`, value: 'auto' },
+          { name: `${accent('🔑')} I have the Client ID and Secret ${dim('- enter them')}`, value: 'have' },
           { name: `${accent('🔧')} Show me the manual steps ${dim('(needs an admin)')}`, value: 'manual' },
-          { name: `${brand('🔒')} Skip OAuth — username/password ${dim('(no app, any user)')}`, value: 'basic' },
+          { name: `${brand('🔒')} Skip OAuth: username/password ${dim('(no app, any user)')}`, value: 'basic' },
         ],
       });
 
@@ -793,7 +793,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           const app = await provisionOAuthApp(instanceUrl, signInUser, signInPass, 'http://localhost:8765/callback', { publicPkce: caps.publicPkce });
           clientId = app.clientId;
           clientSecret = app.clientSecret;
-          spin.succeed(success('  OAuth app created — Client ID ') + accent(clientId) + (caps.publicPkce ? dim(' (public client, PKCE)') : ''));
+          spin.succeed(success('  OAuth app created: Client ID ') + accent(clientId) + (caps.publicPkce ? dim(' (public client, PKCE)') : ''));
           username = signInUser;
           userPassword = signInPass;
           connectionVerified = true; // the create call itself proved the instance + admin creds work
@@ -809,7 +809,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
         console.log('');
         box([
           warn('Skipping OAuth, using username/password (works without an app).'),
-          dim('On SSO-only instances you will need the OAuth app or Entra instead — see AUTH-MODES.md.'),
+          dim('On SSO-only instances you will need the OAuth app or Entra instead: see AUTH-MODES.md.'),
         ], warn);
         console.log('');
         authMethod = 'basic';
@@ -837,7 +837,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
   let connected = false;
 
-  // Already proven during OAuth setup (we provisioned or read an app with these creds) — no re-test.
+  // Already proven during OAuth setup (we provisioned or read an app with these creds): no re-test.
   if (connectionVerified) {
     console.log('  ' + success('✓') + dim(' Connection already verified during sign-in.'));
     connected = true;
@@ -866,7 +866,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
     console.log('');
     const action = await select<'retry' | 'creds' | 'fix_api' | 'fix_https' | 'save' | 'cancel'>({
-      message: warn('?') + ' Connection failed — what would you like to do?' + brand(':'),
+      message: warn('?') + ' Connection failed: what would you like to do?' + brand(':'),
       choices: [
         { name: `${brand('↻')} Retry connection`,                                                    value: 'retry' },
         { name: `${accent('✏')} Re-enter credentials`,                                               value: 'creds' },
@@ -982,17 +982,17 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       message: brand('?') + ' Enable components ' + dim('(space to toggle, enter to confirm)') + brand(':'),
       choices: [
         {
-          name: `${brand('MCP Server')}      ${dim('— AI clients discover and call tools automatically')}`,
+          name: `${brand('MCP Server')}      ${dim('- AI clients discover and call tools automatically')}`,
           value: 'mcp',
           checked: true,
         },
         {
-          name: `${accent('TypeScript SDK')}  ${dim('— import NowAIKit directly in your code')}`,
+          name: `${accent('TypeScript SDK')}  ${dim('- import NowAIKit directly in your code')}`,
           value: 'sdk',
           checked: false,
         },
         {
-          name: `${teal('AI Skills (Apex)')} ${dim('— expert capabilities (scan, review, build, ops, docs)')}`,
+          name: `${teal('AI Skills (Apex)')} ${dim('- expert capabilities (scan, review, build, ops, docs)')}`,
           value: 'apex',
           checked: true,
         },
@@ -1015,10 +1015,10 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   else integrationMode = 'mcp';
 
   console.log('');
-  if (mcpEnabled)  console.log(`  ${success('✓')} MCP Server — AI clients will auto-discover your 500+ tools`);
-  if (sdkEnabled)  console.log(`  ${success('✓')} TypeScript SDK — import NowAIKit in your project`);
+  if (mcpEnabled)  console.log(`  ${success('✓')} MCP Server: AI clients will auto-discover your 500+ tools`);
+  if (sdkEnabled)  console.log(`  ${success('✓')} TypeScript SDK: import NowAIKit in your project`);
   if (apexEnabled) console.log(`  ${success('✓')} AI Skills (Apex) capabilities enabled`);
-  if (!apexEnabled) console.log(`  ${dim('✗')} Apex AI Skills disabled — only MCP tools and ITSM prompts active`);
+  if (!apexEnabled) console.log(`  ${dim('✗')} Apex AI Skills disabled: only MCP tools and ITSM prompts active`);
   console.log('');
 
   if (sdkEnabled) {
@@ -1050,7 +1050,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
     sectionLabel('Configure the LLM for Apex AI capabilities (direct mode)');
     console.log(dim('  Apex capabilities like scan-health need an LLM for analysis.'));
-    console.log(dim('  MCP mode (Claude Desktop, Cursor) uses the host AI — no key needed there.'));
+    console.log(dim('  MCP mode (Claude Desktop, Cursor) uses the host AI: no key needed there.'));
     console.log('');
 
     const detectSpinner = ora({ text: dim('  Detecting local AI providers…'), color: 'cyan' }).start();
@@ -1075,40 +1075,40 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     }
     console.log('');
 
-    // Build choices — detected providers first
+    // Build choices: detected providers first
     type ProviderChoice = { name: string; value: LlmProvider | 'skip' };
     const providerChoices: ProviderChoice[] = [];
 
     if (localProviders.ollama.running) {
       providerChoices.push({
-        name: `${brand('Ollama')} ${dim('(local — detected, running)')}`,
+        name: `${brand('Ollama')} ${dim('(local, detected, running)')}`,
         value: 'ollama',
       });
     } else {
       providerChoices.push({
-        name: `${dim('Ollama')} ${dim('(local — not detected)')}`,
+        name: `${dim('Ollama')} ${dim('(local, not detected)')}`,
         value: 'ollama',
       });
     }
 
     if (localProviders.lmstudio.running) {
       providerChoices.push({
-        name: `${brand('LM Studio')} ${dim('(local — detected, running)')}`,
+        name: `${brand('LM Studio')} ${dim('(local, detected, running)')}`,
         value: 'lmstudio',
       });
     } else {
       providerChoices.push({
-        name: `${dim('LM Studio')} ${dim('(local — not detected)')}`,
+        name: `${dim('LM Studio')} ${dim('(local, not detected)')}`,
         value: 'lmstudio',
       });
     }
 
     providerChoices.push(
-      { name: `${brand('Claude Code subscription')} ${dim('(your Claude Code CLI — no API key)')}`, value: 'claude-cli' },
-      { name: `${brand('Codex subscription')} ${dim('(your Codex CLI — no API key)')}`, value: 'codex-cli' },
-      { name: `${accent('Anthropic')} ${dim('(cloud — requires API key)')}`, value: 'anthropic' },
-      { name: `${accent('OpenAI')} ${dim('(cloud — requires API key)')}`, value: 'openai' },
-      { name: `${accent('Google Gemini')} ${dim('(cloud — requires API key)')}`, value: 'gemini' },
+      { name: `${brand('Claude Code subscription')} ${dim('(your Claude Code CLI, no API key)')}`, value: 'claude-cli' },
+      { name: `${brand('Codex subscription')} ${dim('(your Codex CLI, no API key)')}`, value: 'codex-cli' },
+      { name: `${accent('Anthropic')} ${dim('(cloud, requires API key)')}`, value: 'anthropic' },
+      { name: `${accent('OpenAI')} ${dim('(cloud, requires API key)')}`, value: 'openai' },
+      { name: `${accent('Google Gemini')} ${dim('(cloud, requires API key)')}`, value: 'gemini' },
       { name: `${subtle('Skip')} ${dim('(configure later with --provider flag or env var)')}`, value: 'skip' as LlmProvider | 'skip' },
     );
 
@@ -1133,7 +1133,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           message: brand('?') + ' Select Ollama model' + brand(':'),
           choices: modelChoices,
         });
-        console.log(`  ${success('✓')} Ollama configured with ${accent(aiModel)} — no API key needed`);
+        console.log(`  ${success('✓')} Ollama configured with ${accent(aiModel)}: no API key needed`);
       } else if (selectedProvider === 'lmstudio' && localProviders.lmstudio.models.length > 0) {
         const modelChoices = localProviders.lmstudio.models.map(m => ({
           name: brand(m),
@@ -1143,19 +1143,19 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           message: brand('?') + ' Select LM Studio model' + brand(':'),
           choices: modelChoices,
         });
-        console.log(`  ${success('✓')} LM Studio configured with ${accent(aiModel)} — no API key needed`);
+        console.log(`  ${success('✓')} LM Studio configured with ${accent(aiModel)}: no API key needed`);
       } else if (selectedProvider === 'ollama') {
         aiModel = await input({
           message: brand('?') + ' Ollama model name ' + dim('(e.g. qwen3.8, gemma4, gpt-oss:20b)') + brand(':'),
           default: 'qwen3.8',
         });
-        console.log(`  ${success('✓')} Ollama configured with ${accent(aiModel)} — no API key needed`);
+        console.log(`  ${success('✓')} Ollama configured with ${accent(aiModel)}: no API key needed`);
       } else if (selectedProvider === 'lmstudio') {
-        console.log(`  ${success('✓')} LM Studio configured — uses whatever model is loaded`);
+        console.log(`  ${success('✓')} LM Studio configured: uses whatever model is loaded`);
       } else if (selectedProvider === 'claude-cli') {
-        console.log(`  ${success('✓')} Using your Claude Code subscription — no API key needed. Ensure ${accent('claude')} is on your PATH (or set NOWAIKIT_CLAUDE_BIN).`);
+        console.log(`  ${success('✓')} Using your Claude Code subscription: no API key needed. Ensure ${accent('claude')} is on your PATH (or set NOWAIKIT_CLAUDE_BIN).`);
       } else if (selectedProvider === 'codex-cli') {
-        console.log(`  ${success('✓')} Using your Codex subscription — no API key needed. Ensure ${accent('codex')} is on your PATH (or set NOWAIKIT_CODEX_BIN).`);
+        console.log(`  ${success('✓')} Using your Codex subscription: no API key needed. Ensure ${accent('codex')} is on your PATH (or set NOWAIKIT_CODEX_BIN).`);
       } else if (selectedProvider === 'anthropic') {
         aiApiKey = await password({
           message: brand('?') + ' Anthropic API key ' + dim('(sk-ant-...)') + brand(':'),
@@ -1171,7 +1171,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           });
         } else {
           aiModel = await input({
-            message: brand('?') + ' Model ' + dim('(API fetch failed — enter manually)') + brand(':'),
+            message: brand('?') + ' Model ' + dim('(API fetch failed, enter manually)') + brand(':'),
             default: DEFAULT_MODELS.anthropic,
           });
         }
@@ -1191,7 +1191,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           });
         } else {
           aiModel = await input({
-            message: brand('?') + ' Model ' + dim('(API fetch failed — enter manually)') + brand(':'),
+            message: brand('?') + ' Model ' + dim('(API fetch failed, enter manually)') + brand(':'),
             default: DEFAULT_MODELS.openai,
           });
         }
@@ -1209,10 +1209,10 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       }
 
       // Advanced: a custom AI base URL (proxy / OpenAI-compatible endpoint) can be set via
-      // NOWAIKIT_AI_BASE_URL. No prompt here — it keeps setup short for the common case.
+      // NOWAIKIT_AI_BASE_URL. No prompt here: it keeps setup short for the common case.
       if (process.env.NOWAIKIT_AI_BASE_URL) aiBaseUrl = process.env.NOWAIKIT_AI_BASE_URL;
     } else {
-      console.log(`  ${dim('→')} AI provider skipped — use --provider flag or environment variables when running capabilities.`);
+      console.log(`  ${dim('→')} AI provider skipped: use --provider flag or environment variables when running capabilities.`);
     }
     console.log('');
   }
@@ -1222,7 +1222,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
   console.log(`  ${accent('▸')} ${white('Power Tools')} ${dim('advanced features included in NowAIKit')}`);
   console.log('');
-  console.log(`    ${brand('fluent_query')}       ${dim('GlideQuery-style queries from your AI — structured,')}`);
+  console.log(`    ${brand('fluent_query')}       ${dim('GlideQuery-style queries from your AI: structured,')}`);
   console.log(`                       ${dim('no scripts needed. Filter, aggregate, group, sort.')}`);
   console.log('');
   console.log(`    ${brand('batch_request')}      ${dim('Bundle up to 50 API calls in one request.')}`);
@@ -1246,7 +1246,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     console.log(dim('  Run any capability with: ') + brand('npx nowaikit run <capability>'));
     console.log(dim('  Supports: markdown, ') + accent('PDF (branded)') + dim(', ') + accent('PPTX (slide deck)') + dim(', ') + accent('DOCX (Word)') + dim(' output'));
     console.log(dim('  Generate reports:      ') + brand('npx nowaikit report scan-health --format pdf'));
-    console.log(dim('  Supports: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Ollama') + dim(' (BYOK — bring your own key)'));
+    console.log(dim('  Supports: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Ollama') + dim(' (BYOK, bring your own key)'));
     console.log('');
 
     console.log(dim('  See them all in detail any time: ') + brand('npx nowaikit capabilities'));
@@ -1338,10 +1338,10 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
   // SDK-only mode: skip MCP client configuration
   if (!mcpEnabled) {
-    console.log(`  ${dim('Skipping AI client installation — MCP Server not enabled.')}`);
+    console.log(`  ${dim('Skipping AI client installation: MCP Server not enabled.')}`);
     console.log('');
     box([
-      white('SDK / Apex mode — no MCP client needed'),
+      white('SDK / Apex mode: no MCP client needed'),
       '',
       dim('  Use NowAIKit directly in your code:'),
       brand("    import { ServiceNowClient } from 'nowaikit/sdk';"),
@@ -1365,7 +1365,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   if (notDetected.length > 0) {
     notDetected
       .filter(c => c.id !== 'dotenv')
-      .forEach(c => console.log(`    ${dim('✗')} ${dim(c.name)} ${dim('(not auto-detected — you can still select it below)')}`));
+      .forEach(c => console.log(`    ${dim('✗')} ${dim(c.name)} ${dim('(not auto-detected, you can still select it below)')}`));
   }
   console.log('');
 
@@ -1422,7 +1422,7 @@ async function runAutoConfiguration(
   step(11, 'Auto-Configuration');
 
   // npm link (already handled by ensureGlobalCommand, but we surface it here)
-  console.log(`  ${accent('▸')} ${white('Global command')} ${dim('— already handled by npm link above')}`);
+  console.log(`  ${accent('▸')} ${white('Global command')} ${dim('- already handled by npm link above')}`);
   console.log('');
 
   // MCP: detect ALL clients and offer to configure any that weren't already chosen
@@ -1434,7 +1434,7 @@ async function runAutoConfiguration(
     if (unconfigured.length > 0) {
       console.log(`  ${accent('▸')} ${white('Additional AI clients found')}`);
       console.log('');
-      unconfigured.forEach(c => console.log(`    ${warn('○')} ${white(c.name)} ${dim('— not yet configured')}`));
+      unconfigured.forEach(c => console.log(`    ${warn('○')} ${white(c.name)} ${dim('- not yet configured')}`));
       console.log('');
 
       const configureAll = await confirm({
@@ -1465,12 +1465,12 @@ async function runAutoConfiguration(
     if (existsSync(examplePath)) {
       console.log(`  ${dim('→')} ${dim('Starter file already exists:')} ${accent(examplePath)}`);
     } else {
-      // Just create it (no prompt) — it's harmless, never overwrites, and only runs when SDK is enabled.
+      // Just create it (no prompt): it's harmless, never overwrites, and only runs when SDK is enabled.
       {
         const instanceUrl = instance.instanceUrl;
         const starter = [
           `/**`,
-          ` * NowAIKit SDK — starter example`,
+          ` * NowAIKit SDK: starter example`,
           ` * Generated by \`nowaikit setup\``,
           ` *`,
           ` * Docs: https://nowaikit.com/docs/sdk-quickstart`,
@@ -1566,7 +1566,7 @@ function printSummary(instance: InstanceConfig): void {
 
   // ── What's Next ──────────────────────────────────────────────────────────
   console.log('');
-  console.log(`  ${accent('▸')} ${white("What's Next")} ${dim('— 3 recommended first actions:')}`);
+  console.log(`  ${accent('▸')} ${white("What's Next")} ${dim('- 3 recommended first actions:')}`);
   console.log('');
 
   if (instance.mcpEnabled !== false) {
@@ -1586,7 +1586,7 @@ function printSummary(instance: InstanceConfig): void {
   console.log('');
   console.log(`  ${accent('▸')} ${white('Power Tools')} ${dim('(available to your AI automatically):')}`);
   console.log('');
-  console.log(`    ${brand('fluent_query')}          ${dim('Structured queries — no scripts needed')}`);
+  console.log(`    ${brand('fluent_query')}          ${dim('Structured queries: no scripts needed')}`);
   console.log(`    ${brand('batch_request')}         ${dim('Up to 50 API calls in one request')}`);
   if (instance.scriptingEnabled) {
     console.log(`    ${brand('execute_script')}        ${dim('Run server-side JS on your instance')}`);
@@ -1602,7 +1602,7 @@ function printSummary(instance: InstanceConfig): void {
     console.log('');
   }
 
-  console.log(`  ${accent('▸')} ${white('Direct Mode')} ${dim('(run capabilities from terminal — no MCP client):')}`);
+  console.log(`  ${accent('▸')} ${white('Direct Mode')} ${dim('(run capabilities from terminal, no MCP client):')}`);
   console.log('');
   console.log(`    ${brand('npx nowaikit capabilities')}    ${dim('List all capabilities')}`);
   console.log(`    ${brand('npx nowaikit run scan-health')} ${dim('Run a capability directly')}`);

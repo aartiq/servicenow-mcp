@@ -1,6 +1,6 @@
 ---
 name: nowaikit-ops-deploy
-description: "Deploy to Production. Safe deployment pipeline, validate update set, check conflicts, preview, create change request, run ATF, commit. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Deploy to Production. Safe deployment pipeline: validate update set, check conflicts, preview, create change request, run ATF, commit. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Deploy to Production
@@ -27,16 +27,16 @@ through a structured pipeline with validation, approval, and rollback procedures
 
 ## Deployment Pipeline
 
-### Step 1, Validate Update Set Contents
+### Step 1: Validate Update Set Contents
 
 Use list_update_sets and validate_deployment to inspect:
 - Update set name, state (in progress / complete / committed)
 - Number of customer updates (records) in the set
 - List each update: table, action (insert/update/delete), record name
 - Verify no unfinished or abandoned records
-- Check for completeness, no partial configurations (e.g., BR without SI it references)
+- Check for completeness: no partial configurations (e.g., BR without SI it references)
 
-### Step 2, Dependency Check
+### Step 2: Dependency Check
 
 Use validate_deployment and list_update_sets to verify:
 - Parent update sets that must be committed first
@@ -45,7 +45,7 @@ Use validate_deployment and list_update_sets to verify:
 - Required system properties or configurations in target
 - Verify no records reference sys_ids that only exist in source
 
-### Step 3, Preview in Target
+### Step 3: Preview in Target
 
 On the target instance, use retrieve_update_set. It brings the completed set over and previews it. Nothing is applied yet.
 - Read each open problem with get_update_set_preview: what it means, the choices and the suggestion
@@ -54,7 +54,7 @@ On the target instance, use retrieve_update_set. It brings the completed set ove
 - Review each conflict and determine resolution strategy
 - Flag any out-of-box record modifications
 
-### Step 4, Create Change Request
+### Step 4: Create Change Request
 
 Use create_change_request to create a formal change record:
 - Type: Standard / Normal / Emergency (based on risk)
@@ -66,7 +66,7 @@ Use create_change_request to create a formal change record:
 - Test plan (ATF suites to run post-deploy)
 - Affected CIs and business services
 
-### Step 5, Risk Assessment
+### Step 5: Risk Assessment
 
 Evaluate deployment risk across multiple dimensions:
 
@@ -80,7 +80,7 @@ Evaluate deployment risk across multiple dimensions:
 
 Overall risk = average score: Low (1.0-1.5), Medium (1.6-2.4), High (2.5-3.0)
 
-### Step 6, Submit for Approval
+### Step 6: Submit for Approval
 
 Use submit_change_for_approval:
 - Attach the change request to the appropriate CAB
@@ -88,7 +88,7 @@ Use submit_change_for_approval:
 - Link update set preview results
 - Wait for approval before proceeding
 
-### Step 7, Commit Update Set
+### Step 7: Commit Update Set
 
 - On the source instance, complete the update set if it is still in progress (complete_update_set)
 - On the target instance, preview it again with preview_retrieved_update_set if time has passed since Step 3
@@ -96,7 +96,7 @@ Use submit_change_for_approval:
 - Report the result and any record that failed to commit
 - Note the local_update_set_id it returns. back_out_update_set needs it
 
-### Step 8, Post-Deploy Validation & ATF
+### Step 8: Post-Deploy Validation & ATF
 
 Use run_atf_suite and validate_deployment to verify:
 - Run designated ATF test suites for the application
@@ -105,7 +105,7 @@ Use run_atf_suite and validate_deployment to verify:
 - Validate no new errors in system logs post-deploy
 - Confirm business services are operational
 
-### Step 9, Close Out
+### Step 9: Close Out
 
 - Update change request with deployment results
 - Add work notes summarizing: records committed, tests passed, any issues
@@ -116,8 +116,8 @@ Use run_atf_suite and validate_deployment to verify:
 
 If deployment fails at any step:
 
-1. **During preview**, Abort. No changes have been made.
-2. **During commit (partial)**, Undo what was committed with back_out_update_set, after a yes from the user.
+1. **During preview**: Abort. No changes have been made.
+2. **During commit (partial)**: Undo what was committed with back_out_update_set, after a yes from the user.
 3. **Post-commit (validation failure):**
    - Assess severity: is the issue blocking or degraded?
    - If blocking: immediate rollback with back_out_update_set

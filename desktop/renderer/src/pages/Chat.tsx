@@ -378,7 +378,7 @@ function selectRelevantTools(allTools: ToolDef[], userMessage: string): ToolDef[
   return scored.slice(0, MAX_TOOLS).map(s => s.tool);
 }
 
-// ── Chat via IPC — with full tool execution loop ────────────────────────────
+// ── Chat via IPC: with full tool execution loop ────────────────────────────
 // Flow: send messages + tool defs → AI responds → if tool_use → execute tools →
 //       send results back → AI responds again → repeat until no more tool calls.
 const MAX_TOOL_ROUNDS = 8; // safety limit
@@ -437,7 +437,7 @@ async function callProviderApi(
       // Check if AI wants to call tools
       const toolUses = assistantParts.filter((p): p is CPTool => p.type === 'tool_use');
       if (toolUses.length === 0 || result.stop_reason !== 'tool_use') {
-        // No tool calls — done
+        // No tool calls: done
         return { messages: currentMessages };
       }
 
@@ -493,7 +493,7 @@ function saveChatHistory(providerId: string, msgs: ChatMessage[]) {
     const all = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '{}');
     all[providerId] = msgs;
     localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(all));
-  } catch { /* quota exceeded or other error — ignore */ }
+  } catch { /* quota exceeded or other error: ignore */ }
 }
 
 function loadChatHistory(providerId: string): ChatMessage[] {
@@ -531,7 +531,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
   const slashRef  = useRef<HTMLDivElement>(null);
   const prevProviderRef = useRef(provider);
 
-  // Persist messages whenever they change — but NOT when provider just switched
+  // Persist messages whenever they change: but NOT when provider just switched
   // (otherwise old provider's messages get saved under new provider key)
   useEffect(() => {
     if (prevProviderRef.current === provider) {
@@ -539,7 +539,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
     }
   }, [messages, provider]);
 
-  // Sync model when provider changes — load saved history for that provider
+  // Sync model when provider changes: load saved history for that provider
   useEffect(() => {
     const models = MODELS_BY_PROVIDER[provider];
     const firstModel = models[0].value;
@@ -858,7 +858,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
             boxShadow:'0 8px 24px rgba(0,0,0,0.4)', zIndex:50, maxHeight:280, overflowY:'auto',
           }}>
             <div style={{ padding:'8px 12px 6px', fontSize:'0.7rem', color:'var(--dim)', textTransform:'uppercase', letterSpacing:'0.07em', borderBottom:'1px solid var(--border)' }}>
-              Tools — Tab or Enter to select · Esc to close
+              Tools: Tab or Enter to select · Esc to close
             </div>
             {slashTools.map((t, i) => (
               <button key={t.name} onMouseDown={e => { e.preventDefault(); pickSlashTool(t); }} style={{

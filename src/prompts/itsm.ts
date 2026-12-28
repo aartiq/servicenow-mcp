@@ -17,10 +17,10 @@ export interface PromptDefinition {
 export const itsmPrompts: PromptDefinition[] = [
   {
     name: 'morning-standup',
-    description: 'Daily standup briefing — P1/P2 incidents, SLA breaches, changes due today',
+    description: 'Daily standup briefing: P1/P2 incidents, SLA breaches, changes due today',
     template:
       'Give me a morning standup briefing:\n' +
-      '1. List all active P1 and P2 incidents — number, short description, assigned to, time open.\n' +
+      '1. List all active P1 and P2 incidents: number, short description, assigned to, time open.\n' +
       '2. List any incidents currently breaching or about to breach SLA.\n' +
       '3. List change requests scheduled for today.\n' +
       'Format clearly with sections. Flag anything requiring immediate attention.',
@@ -66,7 +66,7 @@ export const itsmPrompts: PromptDefinition[] = [
   },
   {
     name: 'create-incident',
-    description: 'Guided incident creation — asks for details then creates the record',
+    description: 'Guided incident creation: asks for details then creates the record',
     arguments: [
       { name: 'description', description: 'Brief description of the issue', required: true },
       { name: 'category', description: 'Category (e.g. Network, Hardware, Software)', required: false },

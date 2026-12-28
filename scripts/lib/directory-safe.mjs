@@ -16,7 +16,7 @@ const REWORD = [
   [/`install_status_mix`/g, 'the legacy status mix'],
   [/the legacy `install_status` \/ `operational_status` only/g, 'the legacy hardware and operational status fields only'],
   [/`install_status`/g, 'the legacy hardware status field (get_table_schema on cmdb_ci shows its name)'],
-  [/`install_directory`, where it lives/g, 'the directory field, where the software lives'],
+  [/`install_directory`(?:,| -) where it lives/g, 'the directory field, where the software lives'],
   [/scoped app is uninstalled/g, 'scoped app is removed'],
   [/Installation instructions/g, 'Deployment instructions'],
   [/If it answers not_installed, stop and say so\./g, 'If it answers that CPQ is not active on this instance, stop and say so.'],
@@ -70,7 +70,7 @@ const REWORD = [
   // Template expressions and markup.
   [/NEDS CSS custom properties \(e\.g\., `--now-color--primary-1`, `--now-font-size--md`\)/g, 'the NEDS CSS custom properties (the now-color and now-font-size families)'],
   [/`\$\{scope\}_table_name`, `\$\{scope\}\.RoleName`/g, '[scope]_table_name, [scope].RoleName'],
-  [/use `\$\{gs\.getMessage\("key"\)\}` in server script or `\{\{::c\.data\.translatedLabel\}\}`(?:,|\s*—)\s*never hardcode user-facing strings\./g,
+  [/use `\$\{gs\.getMessage\("key"\)\}` in server script or `\{\{::c\.data\.translatedLabel\}\}`(?:,|:|\s*[-—])\s*never hardcode user-facing strings\./g,
     'call gs.getMessage("key") in the server script and bind the translated text to the template through data. Never hardcode user-facing strings.'],
   [/use `\{\{c\.data\.field\}\}` for interpolation/g, 'use double-brace interpolation of c.data.field for plain values'],
   [/`\{\{\}\}`/g, 'double-brace interpolation'],

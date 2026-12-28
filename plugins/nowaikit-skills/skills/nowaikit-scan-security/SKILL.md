@@ -271,16 +271,16 @@ Compile ALL findings into this structure:
       Recommendation:  [specific fix with code example where applicable]
 
     SEVERITY DEFINITIONS
-      CRITICAL, Exploitable now; data breach or privilege escalation possible
-      HIGH, Exploitable with moderate effort; significant data exposure
-      MEDIUM, Weakness that could be chained with other issues
-      LOW, Best-practice violation; minimal direct risk
+      CRITICAL: Exploitable now; data breach or privilege escalation possible
+      HIGH: Exploitable with moderate effort; significant data exposure
+      MEDIUM: Weakness that could be chained with other issues
+      LOW: Best-practice violation; minimal direct risk
 
     REMEDIATION PRIORITIES
-    1. [Critical items, fix immediately]
-    2. [High items, fix within 1 week]
-    3. [Medium items, fix within 1 month]
-    4. [Low items, address in next review cycle]
+    1. [Critical items: fix immediately]
+    2. [High items: fix within 1 week]
+    3. [Medium items: fix within 1 month]
+    4. [Low items: address in next review cycle]
 
     COMPLIANCE NOTES
     - [Any SOX, HIPAA, GDPR, SOC2 implications]

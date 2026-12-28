@@ -1,11 +1,11 @@
 /**
- * NowAIKit — Capability type definitions.
+ * NowAIKit: Capability type definitions.
  *
  * Capabilities are user-facing commands (/scan-health, /review-code, etc.)
  * backed by domain expertise. Exposed as MCP prompts.
  */
 
-/** Capability category — determines command grouping. */
+/** Capability category: determines command grouping. */
 export type CapabilityCategory = 'scan' | 'review' | 'build' | 'ops' | 'docs';
 
 /** A single message in an MCP prompt conversation. */

@@ -11,7 +11,7 @@ export type AuthMode = 'service-account' | 'per-user' | 'impersonation';
 export interface ServiceNowConfig {
   instanceUrl: string;
   authMethod: 'oauth' | 'basic';
-  /** Execution context — defaults to 'service-account' */
+  /** Execution context: defaults to 'service-account' */
   authMode?: AuthMode;
   /** For impersonation mode: the sys_id of the user to impersonate */
   impersonateUserSysId?: string;
@@ -20,7 +20,7 @@ export interface ServiceNowConfig {
   /**
    * For LOCAL per-user OAuth (authorization-code login via `nowaikit auth`): the stored refresh
    * token used to renew an expired access token. NOTE: the multi-tenant gateway does NOT set this
-   * (it has no refresh token — the token is injected per request by the caller's OAuth), so refresh
+   * (it has no refresh token, the token is injected per request by the caller's OAuth), so refresh
    * only activates for the local stored-session case. Requires oauth.clientId to be usable.
    */
   perUserRefreshToken?: string;

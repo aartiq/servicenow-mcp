@@ -2,7 +2,7 @@
   "_comment": [
     "Copy this file to instances.json and fill in your credentials.",
     "Set SN_INSTANCES_CONFIG=./instances.json in your environment or .env file.",
-    "IMPORTANT: Add instances.json to .gitignore — it contains secrets.",
+    "IMPORTANT: Add instances.json to .gitignore, it contains secrets.",
     "",
     "Supports three use cases:",
     "  1. Single organisation: dev / staging / prod environments",
@@ -40,7 +40,7 @@
       "client_secret": "YOUR_STAGING_CLIENT_SECRET",
       "username": "svc_mcp_staging",
       "password": "YOUR_STAGING_SVC_PASSWORD",
-      "_comment": "Pre-prod validation — OAuth recommended"
+      "_comment": "Pre-prod validation, OAuth recommended"
     },
 
     "prod": {
@@ -61,7 +61,7 @@
       "client_secret": "ACME_CLIENT_SECRET",
       "username": "svc_consultant",
       "password": "ACME_SVC_PASSWORD",
-      "_comment": "MSP/Consultant use case — customer Acme Corp tenant"
+      "_comment": "MSP/Consultant use case: customer Acme Corp tenant"
     },
 
     "customer_globex": {
@@ -71,7 +71,7 @@
       "client_secret": "GLOBEX_CLIENT_SECRET",
       "username": "svc_consultant",
       "password": "GLOBEX_SVC_PASSWORD",
-      "_comment": "MSP/Consultant use case — customer Globex tenant"
+      "_comment": "MSP/Consultant use case: customer Globex tenant"
     }
 
   }

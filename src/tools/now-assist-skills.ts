@@ -1,5 +1,5 @@
 /**
- * Now Assist Skills management tools — create, list, get, and test Now Assist skills.
+ * Now Assist Skills management tools: create, list, get, and test Now Assist skills.
  * All tools require NOW_ASSIST_ENABLED=true (Tier AI).
  * Write tools additionally require WRITE_ENABLED=true (Tier 1).
  */

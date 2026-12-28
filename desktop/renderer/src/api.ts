@@ -1,5 +1,5 @@
 /**
- * Unified API adapter — works in both Electron (via preload) and browser (via localStorage).
+ * Unified API adapter: works in both Electron (via preload) and browser (via localStorage).
  *
  * In Electron:  delegates to window.api (IPC bridge)
  * In Browser:   provides a full in-memory + localStorage implementation
@@ -181,7 +181,7 @@ async function executeSnowTool(name: string, args: Record<string, unknown>): Pro
     }
     // Catch-all: try generic table API based on tool name patterns
     default: {
-      // Tools like list_*, get_*, search_* — attempt generic query
+      // Tools like list_*, get_*, search_*: attempt generic query
       const listMatch = name.match(/^list_(.+)$/);
       const getMatch = name.match(/^get_(.+)$/);
       const searchMatch = name.match(/^search_(.+)$/);
@@ -385,7 +385,7 @@ const webApi: ElectronAPI = {
       const instanceName = data?.result?.[0]?.value || 'OK';
       return { success: true, info: { instanceName, url: instance.instanceUrl } };
     } catch (err) {
-      // CORS will typically block this in browser — show a helpful message
+      // CORS will typically block this in browser: show a helpful message
       if (err instanceof TypeError && String(err).includes('fetch')) {
         return { success: true, info: { instanceName: 'Connection test unavailable in browser (CORS). Use the desktop app for full testing.' } };
       }
@@ -523,7 +523,7 @@ const webApi: ElectronAPI = {
     return null;
   },
   getServerPath: async () => {
-    return 'N/A (browser mode — use desktop app or CLI for MCP server)';
+    return 'N/A (browser mode, use desktop app or CLI for MCP server)';
   },
 
   // ── AI Chat ──
@@ -542,7 +542,7 @@ const webApi: ElectronAPI = {
   }) => {
     const { provider, apiKey, model, messages, tools: toolDefs, authMethod, instanceUrl } = params;
     const isLocalProvider = provider === 'ollama' || provider === 'lmstudio';
-    // Claude Code subscription (local claude CLI) needs no API key — the server spawns claude.
+    // Claude Code subscription (local claude CLI) needs no API key: the server spawns claude.
     const isSubscription = provider === 'anthropic' && authMethod === 'login';
     if (!apiKey && !isLocalProvider && !isSubscription) return { error: 'No API key configured' };
 
@@ -562,7 +562,7 @@ const webApi: ElectronAPI = {
     };
 
     const systemPrompt = toolDefs && toolDefs.length > 0
-      ? 'You are NowAIKit, an AI assistant for ServiceNow. Use tools to fetch real data — never make up data.\n\nUse "query_records" with correct table: incident, change_request, problem, task, sys_user, cmdb_ci.\nQuery syntax: active=true, priority=1, ORDERBYDESCsys_created_on, nameLIKEtext.\nIMPORTANT: Do NOT add assigned_to filter unless user explicitly says "my" or "assigned to me". Query ALL matching records by default.'
+      ? 'You are NowAIKit, an AI assistant for ServiceNow. Use tools to fetch real data: never make up data.\n\nUse "query_records" with correct table: incident, change_request, problem, task, sys_user, cmdb_ci.\nQuery syntax: active=true, priority=1, ORDERBYDESCsys_created_on, nameLIKEtext.\nIMPORTANT: Do NOT add assigned_to filter unless user explicitly says "my" or "assigned to me". Query ALL matching records by default.'
       : undefined;
 
     // Always use proxy paths (/api/ai/*) in browser mode.
@@ -644,7 +644,7 @@ const webApi: ElectronAPI = {
         let res: Response;
         try {
           res = await fetch(proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' }, body: JSON.stringify(body) });
-          // If proxy returns 404 or non-JSON, it means no proxy server — fall back to direct
+          // If proxy returns 404 or non-JSON, it means no proxy server: fall back to direct
           if (res.status === 404) throw new Error('proxy_not_available');
         } catch {
           res = await fetch(directUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

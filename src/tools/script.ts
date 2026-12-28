@@ -1,5 +1,5 @@
 /**
- * Scripting Management tools — latest release (ES2021/ES12 support).
+ * Scripting Management tools: latest release (ES2021/ES12 support).
  * All tools require SCRIPTING_ENABLED=true (Tier 3).
  * Note: ServiceNow supports Promises, async/await, optional chaining.
  * GlideEncrypter is deprecated in recent releases.
@@ -319,7 +319,7 @@ export function getScriptToolDefinitions() {
     // ── ACL Management ───────────────────────────────────────────────────────
     {
       name: 'list_acls',
-      description: 'List Access Control rules (ACLs) — who can read/write/create/delete records. Shows decision_type: allow (Allow If) or deny (Deny Unless)',
+      description: 'List Access Control rules (ACLs): who can read/write/create/delete records. Shows decision_type: allow (Allow If) or deny (Deny Unless)',
       inputSchema: {
         type: 'object',
         properties: {
@@ -410,7 +410,7 @@ export async function executeScriptToolCall(
   name: string,
   args: Record<string, any>
 ): Promise<any> {
-  // Only gate scripting tools — return null for unrelated tools so dispatch continues
+  // Only gate scripting tools: return null for unrelated tools so dispatch continues
   if (!SCRIPT_TOOL_NAMES.has(name)) return null;
   // Reading scripts, ACLs and update sets is a read (ServiceNow ACLs still apply); only changes need
   // WRITE_ENABLED + SCRIPTING_ENABLED.

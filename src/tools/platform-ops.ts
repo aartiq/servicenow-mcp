@@ -3,10 +3,10 @@
  * Read: Tier 0. Reprocess: Tier 1 (WRITE_ENABLED=true). Fix scripts: Tier 2 (SCRIPTING_ENABLED=true).
  *
  * Tables:
- *   scan_check_suite — Instance Scan suites
- *   scan_finding     — Instance Scan best-practice findings (scan_result, scan_check, scan_score)
- *   ecc_queue        — External Communication Channel queue (probes/sensors)
- *   sys_script_fix   — fix scripts
+ *   scan_check_suite: Instance Scan suites
+ *   scan_finding: Instance Scan best-practice findings (scan_result, scan_check, scan_score)
+ *   ecc_queue: External Communication Channel queue (probes/sensors)
+ *   sys_script_fix: fix scripts
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
@@ -80,7 +80,7 @@ export function getPlatformOpsToolDefinitions() {
     },
     {
       name: 'get_ecc_queue',
-      description: 'Inspect the ECC queue (ecc_queue) — MID server probes/sensors, by state, agent, or topic',
+      description: 'Inspect the ECC queue (ecc_queue): MID server probes/sensors, by state, agent, or topic',
       inputSchema: {
         type: 'object',
         properties: {

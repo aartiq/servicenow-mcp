@@ -2,11 +2,11 @@
  * On-Call Scheduling tools. Read: Tier 0. Create/override: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables:
- *   cmn_rota          — rotation (roster group)
- *   cmn_rota_roster   — rosters within a rotation
- *   cmn_rota_member   — roster members
- *   cmn_rota_override — coverage overrides
- *   sys_user_grmember — group membership (used to resolve "who is on call")
+ *   cmn_rota: rotation (roster group)
+ *   cmn_rota_roster: rosters within a rotation
+ *   cmn_rota_member: roster members
+ *   cmn_rota_override: coverage overrides
+ *   sys_user_grmember: group membership (used to resolve "who is on call")
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

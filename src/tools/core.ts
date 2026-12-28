@@ -1,5 +1,5 @@
 /**
- * Core platform tools – the original 15 tools migrated from tools/index.ts.
+ * Core platform tools: the original 15 tools migrated from tools/index.ts.
  * These are always available (Tier 0).
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
@@ -101,7 +101,7 @@ export function getCoreToolDefinitions() {
         properties: {
           table: { type: 'string', description: 'Table name (e.g., "incident", "sys_user_preference")' },
           fields: { type: 'object', description: 'Key-value pairs for the new record fields' },
-          dry_run: { type: 'boolean', description: 'Preview only — return the resolved payload without creating the record' },
+          dry_run: { type: 'boolean', description: 'Preview only: return the resolved payload without creating the record' },
         },
         required: ['table', 'fields'],
       },
@@ -115,7 +115,7 @@ export function getCoreToolDefinitions() {
           table: { type: 'string', description: 'Table name (e.g., "incident", "sys_user_preference")' },
           sys_id: { type: 'string', description: '32-character system ID of the record to update' },
           fields: { type: 'object', description: 'Key-value pairs of fields to update' },
-          dry_run: { type: 'boolean', description: 'Preview only — return a before→after diff without updating the record' },
+          dry_run: { type: 'boolean', description: 'Preview only: return a before→after diff without updating the record' },
         },
         required: ['table', 'sys_id', 'fields'],
       },
@@ -128,7 +128,7 @@ export function getCoreToolDefinitions() {
         properties: {
           table: { type: 'string', description: 'Table name' },
           sys_id: { type: 'string', description: '32-character system ID of the record to delete' },
-          dry_run: { type: 'boolean', description: 'Preview only — return the record that would be deleted without deleting it' },
+          dry_run: { type: 'boolean', description: 'Preview only: return the record that would be deleted without deleting it' },
         },
         required: ['table', 'sys_id'],
       },

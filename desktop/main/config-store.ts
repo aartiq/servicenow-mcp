@@ -74,11 +74,11 @@ export class ConfigStore {
         if (existsSync(saltPath)) {
           salt = readFileSync(saltPath);
         } else if (isExisting) {
-          // Existing installation — use old hardcoded salt for backward compatibility
+          // Existing installation: use old hardcoded salt for backward compatibility
           salt = Buffer.from('nowaikit-salt');
           writeFileSync(saltPath, salt, { mode: 0o600 });
         } else {
-          // Fresh installation — use random salt
+          // Fresh installation: use random salt
           salt = randomBytes(16);
           writeFileSync(saltPath, salt, { mode: 0o600 });
         }
@@ -332,7 +332,7 @@ export class ConfigStore {
       };
       writeFileSync(mcpPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
     } catch {
-      // Non-critical — MCP config sync is best-effort
+      // Non-critical: MCP config sync is best-effort
     }
   }
 

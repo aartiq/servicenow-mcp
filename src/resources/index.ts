@@ -1,16 +1,16 @@
 /**
- * MCP Resources — @ mentions that users can reference in conversation.
+ * MCP Resources: @ mentions that users can reference in conversation.
  *
  * Resources appear as @mention completions in clients that support them
  * (Claude Desktop, Cursor, etc.). Each resource returns live ServiceNow data.
  *
  * Available mentions:
- *   @my-incidents    — open incidents assigned to current user
- *   @open-changes    — change requests pending approval
- *   @sla-breaches    — records currently breaching SLA
- *   @instance:info   — current active instance metadata
- *   @ci:<name>       — CMDB CI by name
- *   @kb:<title>      — Knowledge article by title
+ *   @my-incidents: open incidents assigned to current user
+ *   @open-changes: change requests pending approval
+ *   @sla-breaches: records currently breaching SLA
+ *   @instance:info: current active instance metadata
+ *   @ci:<name>       - CMDB CI by name
+ *   @kb:<title>      - Knowledge article by title
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 
@@ -51,7 +51,7 @@ export function getResources(): McpResource[] {
     {
       uri: 'servicenow://query-syntax',
       name: 'query-syntax',
-      description: 'ServiceNow encoded query syntax reference — operators, patterns, date functions, anti-patterns',
+      description: 'ServiceNow encoded query syntax reference: operators, patterns, date functions, anti-patterns',
       mimeType: 'text/markdown',
     },
   ];

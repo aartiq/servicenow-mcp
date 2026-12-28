@@ -1,11 +1,11 @@
 /**
- * Local Sync — pull large ServiceNow artifacts (widgets, script includes, UI pages…)
+ * Local Sync: pull large ServiceNow artifacts (widgets, script includes, UI pages…)
  * to local files, edit them, and push them back. Avoids stuffing huge script/HTML
  * bodies through the model, and gives a git-style edit loop for pro-code work.
  *
  * File writes are confined to the directory in NOWAIKIT_SYNC_DIR. When that env var is
  * not set (e.g. a hosted multi-tenant server), pull returns content inline and push
- * expects the fields in the call — nothing touches the server filesystem.
+ * expects the fields in the call: nothing touches the server filesystem.
  */
 import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -66,7 +66,7 @@ export function getLocalSyncToolDefinitions() {
     },
     {
       name: 'push_artifact',
-      description: 'Local sync: write edited fields back to an artifact (requires WRITE_ENABLED=true, and SCRIPTING_ENABLED=true for script artifacts such as business rules, script includes and widgets). Pass fields inline as {field:value}; if omitted and NOWAIKIT_SYNC_DIR is set, reads them from the pulled files on disk. Overwrites the listed fields with NO merge — run sync_status first, and pass expected_updated_on to abort if the instance changed since you pulled.',
+      description: 'Local sync: write edited fields back to an artifact (requires WRITE_ENABLED=true, and SCRIPTING_ENABLED=true for script artifacts such as business rules, script includes and widgets). Pass fields inline as {field:value}; if omitted and NOWAIKIT_SYNC_DIR is set, reads them from the pulled files on disk. Overwrites the listed fields with NO merge: run sync_status first, and pass expected_updated_on to abort if the instance changed since you pulled.',
       inputSchema: {
         type: 'object',
         properties: {

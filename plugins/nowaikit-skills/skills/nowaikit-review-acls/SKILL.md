@@ -1,6 +1,6 @@
 ---
 name: nowaikit-review-acls
-description: "ACL Coverage Analysis. Analyze ACL coverage across all tables and fields, find gaps, conflicts, overly permissive rules. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "ACL Coverage Analysis. Analyze ACL coverage across all tables and fields: find gaps, conflicts, overly permissive rules. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # ACL Coverage Analysis
@@ -31,7 +31,7 @@ I will perform a deep ACL analysis on the [table] table and all its fields.
 ## What I Check
 
 ### 1. Tables with NO ACLs Defined
-- Identify tables that have zero ACL records, these rely solely on default security
+- Identify tables that have zero ACL records: these rely solely on default security
 - Flag custom tables (non-OOB) with no ACLs as **Critical**
 - Check inherited ACLs from parent tables and whether they are sufficient
 
@@ -43,12 +43,12 @@ I will perform a deep ACL analysis on the [table] table and all its fields.
 - Fields containing PII or financial data without explicit field-level ACLs
 
 ### 3. Wildcard / Overly Permissive ACLs
-- ACLs with **empty script AND empty condition**, effectively grants access to anyone with the role
-- ACLs with no role requirement and no condition, grants access to all authenticated users
-- ACLs using * operation type, applies to all CRUD operations indiscriminately
+- ACLs with **empty script AND empty condition**: effectively grants access to anyone with the role
+- ACLs with no role requirement and no condition: grants access to all authenticated users
+- ACLs using * operation type: applies to all CRUD operations indiscriminately
 
 ### 4. Admin-Only Shortcut ACLs
-- ACLs that only require admin role, often a lazy shortcut
+- ACLs that only require admin role: often a lazy shortcut
 - Identify where scoped roles (x_*) should replace admin requirements
 - Flag tables where admin is the only role with write access
 
@@ -72,15 +72,15 @@ I will perform a deep ACL analysis on the [table] table and all its fields.
 - Domain-separated instances missing domain ACL conditions
 
 ### 7. Script Conditions That Could Be Simplified
-- ACLs with script conditions that perform simple field comparisons, these should
+- ACLs with script conditions that perform simple field comparisons: these should
   use the condition builder instead for better performance and maintainability
-- Scripts that only check gs.hasRole(), should use the role field instead
-- Scripts that only check current.field == value, should use a condition
+- Scripts that only check gs.hasRole() - should use the role field instead
+- Scripts that only check current.field == value - should use a condition
 
 ### 8. Missing CRUD Operation Coverage
 - Tables with read ACLs but missing create, write, or delete ACLs
-- Tables with write but no delete, users can edit but deletion is uncontrolled
-- Tables missing create ACLs, anyone can insert records
+- Tables with write but no delete - users can edit but deletion is uncontrolled
+- Tables missing create ACLs: anyone can insert records
 - Attachment ACLs missing for tables that store sensitive attachments
 
 ## Output Format

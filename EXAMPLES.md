@@ -1,10 +1,10 @@
-# NowAIKit — Usage Examples
+# NowAIKit: Usage Examples
 
 This document provides real-world examples of using the NowAIKit ServiceNow MCP server (500+ tools across all ServiceNow modules).
 
 ## Table of Contents
 
-- [Quick Reference — Full Tool Catalog](#quick-reference)
+- [Quick Reference: Full Tool Catalog](#quick-reference)
 - [Setup](#setup)
 
 ### Platform & Operations
@@ -295,10 +295,10 @@ nowaikit instances remove dev
 | list_discovery_schedules | Core | Check discovery schedules | No | active_only |
 | list_mid_servers | Core | List MID servers | No | active_only |
 | list_active_events | Core | Monitor infrastructure events | No | query, limit |
-| cmdb_health_dashboard | Core | CMDB data quality metrics | No | — |
+| cmdb_health_dashboard | Core | CMDB data quality metrics | No |: |
 | service_mapping_summary | Core | Service dependency map | No | service_sys_id |
 | natural_language_search | Core | Plain-English record search | No | query, limit |
-| get_my_approvals | Core | Get pending approvals | No | — |
+| get_my_approvals | Core | Get pending approvals | No |: |
 | approve_request | Core | Approve a request | **Yes** | sys_id |
 | reject_request | Core | Reject a request | **Yes** | sys_id, reason |
 | **Incidents** | | | | |
@@ -381,9 +381,9 @@ nowaikit instances remove dev
 | summarize_record | NowAssist | Summarize a record (Now Assist skill when available) | No | table, record |
 | investigate_incident | Bundle | Incident, similar incidents, CI and knowledge in one call | No | number_or_sysid |
 | categorize_incident | NowAssist | AI categorization | AI | description |
-| get_virtual_agent_topics | NowAssist | List VA topics | No | — |
+| get_virtual_agent_topics | NowAssist | List VA topics | No |: |
 | execute_playbook | NowAssist | Run a playbook step by step | AI | playbook, context, dry_run |
-| get_pi_models | NowAssist | List PI AI models | AI | — |
+| get_pi_models | NowAssist | List PI AI models | AI |: |
 | **Scripting (SCRIPTING_ENABLED=true)** | | | | |
 | list_business_rules | Script | List business rules | No | table, active |
 | get_business_rule | Script | Get rule script | No | sys_id |
@@ -418,7 +418,7 @@ nowaikit instances remove dev
 | list_stories | Agile | List stories | No | sprint_sys_id |
 | create_epic | Agile | Create an epic | **Yes** | name |
 | update_epic | Agile | Update an epic | **Yes** | sys_id, fields |
-| list_epics | Agile | List epics | No | — |
+| list_epics | Agile | List epics | No |: |
 | create_scrum_task | Agile | Create a scrum task | **Yes** | story_sys_id, name |
 | update_scrum_task | Agile | Update a scrum task | **Yes** | sys_id, fields |
 | list_scrum_tasks | Agile | List scrum tasks | No | story_sys_id |
@@ -428,7 +428,7 @@ nowaikit instances remove dev
 | update_hr_case | HRSD | Update HR case | **Yes** | sys_id, fields |
 | list_hr_cases | HRSD | List HR cases | No | state, hr_service |
 | close_hr_case | HRSD | Close HR case | **Yes** | sys_id, close_notes |
-| list_hr_services | HRSD | List available HR services | No | — |
+| list_hr_services | HRSD | List available HR services | No |: |
 | **CSM** | | | | |
 | create_csm_case | CSM | Create customer case | **Yes** | short_description |
 | get_csm_case | CSM | Get customer case | No | number_or_sysid |
@@ -2254,19 +2254,19 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 50: Incident Triage Workflow
 
-**Use Case:** Triage a reported outage — query CMDB, create incident, assign, and add work note.
+**Use Case:** Triage a reported outage: query CMDB, create incident, assign, and add work note.
 
-**Step 1 — Find the affected CI:**
+**Step 1: Find the affected CI:**
 ```json
 { "tool": "search_cmdb_ci", "arguments": { "query": "name=PROD-WEB-01" } }
 ```
 
-**Step 2 — Create the incident:**
+**Step 2: Create the incident:**
 ```json
 {
   "tool": "create_incident",
   "arguments": {
-    "short_description": "PROD-WEB-01 unresponsive — HTTP 503",
+    "short_description": "PROD-WEB-01 unresponsive: HTTP 503",
     "urgency": 1,
     "impact": 1,
     "category": "Infrastructure",
@@ -2275,7 +2275,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 3 — Add initial work note:**
+**Step 3: Add initial work note:**
 ```json
 {
   "tool": "add_work_note",
@@ -2291,7 +2291,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 51: Change Request with CAB Approval
 
-**Step 1 — Create change request:**
+**Step 1: Create change request:**
 ```json
 {
   "tool": "create_change_request",
@@ -2304,12 +2304,12 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 2 — Submit for CAB approval:**
+**Step 2: Submit for CAB approval:**
 ```json
 { "tool": "submit_change_for_approval", "arguments": { "sys_id": "chg001abc" } }
 ```
 
-**Step 3 — Check approval status:**
+**Step 3: Check approval status:**
 ```json
 { "tool": "get_my_approvals", "arguments": {} }
 ```
@@ -2318,7 +2318,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 52: End-to-End Security Incident Response
 
-**Step 1 — Create SecOps incident:**
+**Step 1: Create SecOps incident:**
 ```json
 {
   "tool": "create_security_incident",
@@ -2331,17 +2331,17 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 2 — Check threat intel on source IPs:**
+**Step 2: Check threat intel on source IPs:**
 ```json
 { "tool": "get_threat_intelligence", "arguments": { "query": "91.108.4.0/22", "type": "ip_address" } }
 ```
 
-**Step 3 — Find associated vulnerabilities:**
+**Step 3: Find associated vulnerabilities:**
 ```json
 { "tool": "list_vulnerabilities", "arguments": { "severity": "high", "state": "open", "limit": 10 } }
 ```
 
-**Step 4 — Update incident with findings:**
+**Step 4: Update incident with findings:**
 ```json
 {
   "tool": "update_security_incident",
@@ -2359,19 +2359,19 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 53: HR Onboarding End-to-End
 
-**Step 1 — Open HR case:**
+**Step 1: Open HR case:**
 ```json
 {
   "tool": "create_hr_case",
   "arguments": {
-    "short_description": "Onboarding — Alex Turner, Software Engineer",
+    "short_description": "Onboarding: Alex Turner, Software Engineer",
     "hr_service": "Onboarding",
     "subject_person": "alex.turner"
   }
 }
 ```
 
-**Step 2 — Add provisioning task:**
+**Step 2: Add provisioning task:**
 ```json
 {
   "tool": "create_hr_task",
@@ -2384,7 +2384,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 3 — Trigger onboarding flow:**
+**Step 3: Trigger onboarding flow:**
 ```json
 {
   "tool": "trigger_flow",
@@ -2399,29 +2399,29 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 54: ATF Regression Test Run
 
-**Step 1 — List test suites:**
+**Step 1: List test suites:**
 ```json
 { "tool": "list_atf_suites", "arguments": { "active": true, "limit": 10 } }
 ```
 
-**Step 2 — Run the regression suite:**
+**Step 2: Run the regression suite:**
 ```json
 { "tool": "run_atf_suite", "arguments": { "suite_sys_id": "suite001abc" } }
 ```
 
-**Step 3 — Check suite results:**
+**Step 3: Check suite results:**
 ```json
 { "tool": "get_atf_suite_result", "arguments": { "result_sys_id": "result001abc" } }
 ```
 
-**Step 4 — Get Failure Insight for a failed test:**
+**Step 4: Get Failure Insight for a failed test:**
 ```json
 { "tool": "get_atf_failure_insight", "arguments": { "test_result_sys_id": "testresult001abc" } }
 ```
 
 ---
 
-### Example 55: Reporting — Incident Trend Analysis
+### Example 55: Reporting, Incident Trend Analysis
 
 **Use Case:** Analyse incident volume by category over the last quarter.
 
@@ -2453,14 +2453,14 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ---
 
-### Example 56: Knowledge Base — Find and Publish Article
+### Example 56: Knowledge Base, Find and Publish Article
 
-**Step 1 — Search for existing articles:**
+**Step 1: Search for existing articles:**
 ```json
 { "tool": "search_knowledge", "arguments": { "query": "VPN setup guide", "limit": 5 } }
 ```
 
-**Step 2 — Create a new article if none exists:**
+**Step 2: Create a new article if none exists:**
 ```json
 {
   "tool": "create_knowledge_article",
@@ -2473,7 +2473,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 3 — Publish the article:**
+**Step 3: Publish the article:**
 ```json
 { "tool": "publish_knowledge_article", "arguments": { "sys_id": "kb001abc" } }
 ```
@@ -2482,7 +2482,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ### Example 57: Agile Sprint Planning
 
-**Step 1 — Create an epic:**
+**Step 1: Create an epic:**
 ```json
 {
   "tool": "create_epic",
@@ -2494,7 +2494,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 2 — Create stories under the epic:**
+**Step 2: Create stories under the epic:**
 ```json
 {
   "tool": "create_story",
@@ -2507,14 +2507,14 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 3 — List stories in the epic:**
+**Step 3: List stories in the epic:**
 ```json
 { "tool": "list_stories", "arguments": { "epic_sys_id": "epic001abc", "limit": 20 } }
 ```
 
 ---
 
-### Example 58: Now Assist — AI-Powered Incident Resolution
+### Example 58: Now Assist, AI-Powered Incident Resolution
 
 **Step 1: Summarize a complex incident:**
 ```json
@@ -2526,7 +2526,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 { "tool": "investigate_incident", "arguments": { "number_or_sysid": "INC0010001" } }
 ```
 
-**Step 3 — Auto-categorise a new incident:**
+**Step 3: Auto-categorise a new incident:**
 ```json
 {
   "tool": "categorize_incident",
@@ -2570,12 +2570,12 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 **Use Case:** Understand the full dependency chain for a business service before a change window.
 
-**Step 1 — Find the service CI:**
+**Step 1: Find the service CI:**
 ```json
 { "tool": "search_cmdb_ci", "arguments": { "query": "name=Customer Portal" } }
 ```
 
-**Step 2 — Get its relationships:**
+**Step 2: Get its relationships:**
 ```json
 {
   "tool": "list_relationships",
@@ -2586,14 +2586,14 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 }
 ```
 
-**Step 3 — Get service mapping summary:**
+**Step 3: Get service mapping summary:**
 ```json
 { "tool": "service_mapping_summary", "arguments": { "service_sys_id": "ci001abc" } }
 ```
 
 ---
 
-### Example 61: Scripting — Create a Business Rule
+### Example 61: Scripting, Create a Business Rule
 
 **Use Case:** Add a business rule to auto-assign incidents based on category.
 
@@ -2614,7 +2614,7 @@ The client includes automatic retry with exponential backoff, but be mindful of:
 
 ---
 
-### Example 62: Multi-Instance — Switch Context
+### Example 62: Multi-Instance, Switch Context
 
 **Use Case:** Query production data without leaving your AI session.
 
@@ -2626,21 +2626,21 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 ---
 
-### Example 63: Service Catalog — Order an Item
+### Example 63: Service Catalog, Order an Item
 
 **Use Case:** Submit a catalog request for a new software license.
 
-**Step 1 — Browse catalog:**
+**Step 1: Browse catalog:**
 ```json
 { "tool": "list_catalog_items", "arguments": { "category": "Software", "limit": 20 } }
 ```
 
-**Step 2 — Get item details and variables:**
+**Step 2: Get item details and variables:**
 ```json
 { "tool": "get_catalog_item", "arguments": { "item_sys_id": "catalog001abc" } }
 ```
 
-**Step 3 — Place the order:**
+**Step 3: Place the order:**
 ```json
 {
   "tool": "order_catalog_item",
@@ -2657,16 +2657,16 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 ---
 
-### Example 64: User Management — Bulk Group Update
+### Example 64: User Management, Bulk Group Update
 
 **Use Case:** Add multiple engineers to the On-Call rotation group.
 
-**Step 1 — Get the group sys_id:**
+**Step 1: Get the group sys_id:**
 ```json
 { "tool": "get_group", "arguments": { "group_identifier": "On-Call Rotation" } }
 ```
 
-**Step 2 — Add each user:**
+**Step 2: Add each user:**
 ```json
 { "tool": "add_user_to_group", "arguments": { "user_identifier": "alice.smith", "group_identifier": "group001abc" } }
 ```
@@ -2695,7 +2695,7 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 ---
 
-### Example 66: Discovery — Check MID Server Health
+### Example 66: Discovery, Check MID Server Health
 
 **Use Case:** Verify all MID servers are up before running a discovery schedule.
 
@@ -2718,7 +2718,7 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 ---
 
-### Example 67: Virtual Agent — List Topics
+### Example 67: Virtual Agent, List Topics
 
 **Use Case:** Audit active Virtual Agent conversation topics.
 
@@ -2753,7 +2753,7 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 ---
 
-### Example 69: AI Search — Semantic Knowledge Query
+### Example 69: AI Search, Semantic Knowledge Query
 
 **Use Case:** Use the AI Search API to find contextually relevant KB articles.
 
@@ -2774,17 +2774,17 @@ Switch to the production instance and show me the top 5 open P1 incidents.
 
 **Use Case:** Commit and publish a development changeset to the next environment.
 
-**Step 1 — List open changesets:**
+**Step 1: List open changesets:**
 ```json
 { "tool": "list_changesets", "arguments": { "state": "in_progress" } }
 ```
 
-**Step 2 — Commit the changeset:**
+**Step 2: Commit the changeset:**
 ```json
 { "tool": "commit_changeset", "arguments": { "changeset_sys_id": "cs001abc" } }
 ```
 
-**Step 3 — Publish it:**
+**Step 3: Publish it:**
 ```json
 { "tool": "publish_changeset", "arguments": { "changeset_sys_id": "cs001abc" } }
 ```
@@ -2827,8 +2827,8 @@ Always use OAuth 2.0 Client Credentials in production rather than Basic Auth. Se
 
 The client includes automatic retry with exponential backoff, but be mindful of:
 - ServiceNow instance rate limits (configurable in `glide.rest.quota.enabled`)
-- Large result sets — use `limit` and `offset` for pagination
-- Frequent polling — cache read-only results where possible
+- Large result sets: use `limit` and `offset` for pagination
+- Frequent polling: cache read-only results where possible
 
 ### 7. Use Encoded Queries for Precision
 
@@ -3204,7 +3204,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
 
 ---
 
-### Example 93: Predictive Intelligence — Get Models
+### Example 93: Predictive Intelligence, Get Models
 
 **Use Case:** List available Predictive Intelligence models for categorisation and routing.
 
@@ -3304,7 +3304,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
 
 ---
 
-### Example 100: NLQ Query — Natural Language to ServiceNow Query
+### Example 100: NLQ Query, Natural Language to ServiceNow Query
 
 **Use Case:** Convert a business question into a ServiceNow query automatically.
 
@@ -3366,7 +3366,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
     "sys_id": "chg001abc",
     "fields": {
       "risk": "low",
-      "justification": "Low-risk update — only configuration file change, fully reversible within 5 minutes."
+      "justification": "Low-risk update: only configuration file change, fully reversible within 5 minutes."
     }
   }
 }
@@ -3629,7 +3629,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
 
 ### Example 116: Check Table Data Completeness
 
-**Use Case:** Audit how complete the incident table data is — are key fields being filled in?
+**Use Case:** Audit how complete the incident table data is: are key fields being filled in?
 
 **Tool Call:**
 ```json
@@ -3815,7 +3815,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
     "sys_id": "abc123def456…",
     "fields": {
       "version": "1.1.0",
-      "short_description": "Tracks custom hardware assets — now with lifecycle reporting"
+      "short_description": "Tracks custom hardware assets: now with lifecycle reporting"
     }
   }
 }
@@ -3986,7 +3986,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
     "fields": {
       "price": "0",
       "delivery_time": "2 00:00:00",
-      "short_description": "Request a standard or developer laptop — now delivered in 2 days"
+      "short_description": "Request a standard or developer laptop: now delivered in 2 days"
     }
   }
 }

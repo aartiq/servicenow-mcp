@@ -3,7 +3,7 @@
  *
  * NowAIKit already exposes live SDK docs (fluent_explain) and instance Knowledge
  * (search_knowledge). These tools cover the third surface developers reach for:
- * the official ServiceNow product documentation at servicenow.com/docs — API
+ * the official ServiceNow product documentation at servicenow.com/docs: API
  * references (GlideRecord, GlideSystem…), admin guides, encoded-query operators,
  * release notes, etc. Lets an AI ground answers in current docs instead of
  * training-data guesses.
@@ -22,7 +22,7 @@ const DOCS_BASE = 'https://www.servicenow.com/docs';
 const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
-/** Hosts we are willing to fetch from — keeps fetch_servicenow_doc free of SSRF risk. */
+/** Hosts we are willing to fetch from: keeps fetch_servicenow_doc free of SSRF risk. */
 const ALLOWED_DOC_HOSTS = new Set(['www.servicenow.com', 'servicenow.com', 'docs.servicenow.com']);
 
 export function getDocsToolDefinitions() {
@@ -30,7 +30,7 @@ export function getDocsToolDefinitions() {
     {
       name: 'search_servicenow_docs',
       description:
-        'Search the official ServiceNow product documentation (servicenow.com/docs) — API references ' +
+        'Search the official ServiceNow product documentation (servicenow.com/docs): API references ' +
         '(GlideRecord, GlideSystem, GlideAjax…), admin & developer guides, encoded-query operators, release notes. ' +
         'Returns ranked results with title, breadcrumb, URL, snippet, and a `ref` to read the full page with ' +
         'fetch_servicenow_doc. Use this to ground answers in current ServiceNow docs rather than memory. ' +
@@ -66,7 +66,7 @@ export function getDocsToolDefinitions() {
         properties: {
           ref: {
             type: 'string',
-            description: 'The `ref` from a search_servicenow_docs result (preferred — resolves directly to page content).',
+            description: 'The `ref` from a search_servicenow_docs result (preferred, resolves directly to page content).',
           },
           url: {
             type: 'string',
@@ -170,7 +170,7 @@ function breadcrumbOf(t: FtTopic): string {
   return stripTags(t.mapTitle || '');
 }
 
-/** The page filename (case preserved) — e.g. "c_GlideRecordScopedAPI". */
+/** The page filename (case preserved): e.g. "c_GlideRecordScopedAPI". */
 function urlFilename(u: string): string {
   try {
     const path = new URL(u).pathname.replace(/\.html?$/i, '');
@@ -259,7 +259,7 @@ export async function executeDocsToolCall(name: string, args: Record<string, any
           matches.find((m) => m.mapId && m.contentId && (m.readerUrl || '').endsWith(parsed.pathname));
         if (!hit || !hit.mapId || !hit.contentId) {
           // Docs search ranking is fuzzy, so an exact URL match isn't guaranteed.
-          // Return close candidates (each with a reliable `ref`) instead of failing —
+          // Return close candidates (each with a reliable `ref`) instead of failing:
           // the caller can re-call with the right ref.
           return {
             resolved: false,
@@ -281,7 +281,7 @@ export async function executeDocsToolCall(name: string, args: Record<string, any
 
       const [mapId, contentId] = ref.split('/');
       if (!mapId || !contentId) {
-        throw new ServiceNowError('Invalid `ref` — expected "<mapId>/<contentId>" from a search result.', 'INVALID_REQUEST');
+        throw new ServiceNowError('Invalid `ref` - expected "<mapId>/<contentId>" from a search result.', 'INVALID_REQUEST');
       }
 
       const res = await http(`api/khub/maps/${encodeURIComponent(mapId)}/topics/${encodeURIComponent(contentId)}/content`);

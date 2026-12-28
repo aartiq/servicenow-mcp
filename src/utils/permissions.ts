@@ -5,12 +5,12 @@ import { getToolCall, type InstanceFlags } from './call-context.js';
 /**
  * Permission tier utilities for NowAIKit tools.
  *
- * Tier 0 – Always available (all read tools)
- * Tier 1 – WRITE_ENABLED=true (standard ITSM writes)
- * Tier 2 – WRITE_ENABLED=true + CMDB_WRITE_ENABLED=true (CI create/update)
- * Tier 3 – WRITE_ENABLED=true + SCRIPTING_ENABLED=true (scripts/changesets)
- * Tier AI – NOW_ASSIST_ENABLED=true (generative AI tools)
- * Tier ATF – ATF_ENABLED=true (test execution)
+ * Tier 0: Always available (all read tools)
+ * Tier 1: WRITE_ENABLED=true (standard ITSM writes)
+ * Tier 2: WRITE_ENABLED=true + CMDB_WRITE_ENABLED=true (CI create/update)
+ * Tier 3: WRITE_ENABLED=true + SCRIPTING_ENABLED=true (scripts/changesets)
+ * Tier AI: NOW_ASSIST_ENABLED=true (generative AI tools)
+ * Tier ATF: ATF_ENABLED=true (test execution)
  *
  * Flags are resolved PER TARGET INSTANCE, on every call. Inside a tool call the target instance
  * comes from the call context (the `instance` argument, or the instance switch_instance selected):

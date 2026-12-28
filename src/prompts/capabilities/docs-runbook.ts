@@ -4,7 +4,7 @@ const capability: CapabilityDefinition = {
   name: 'docs-runbook',
   title: 'Generate Runbook',
   description:
-    'Generate operational runbook for a service, application, or CI — incident response steps, health checks, escalation paths',
+    'Generate operational runbook for a service, application, or CI: incident response steps, health checks, escalation paths',
   category: 'docs',
 
   arguments: [
@@ -50,7 +50,7 @@ const capability: CapabilityDefinition = {
             '- Business criticality and tier (Tier 1/2/3)',
             '- Owner, support group, managed by',
             '- Environment (production, staging, dev)',
-            '- Architecture description — what the service does, how it works',
+            '- Architecture description: what the service does, how it works',
             '- Technology stack and platform dependencies',
             '- SLA commitments (uptime, response time)',
             '',

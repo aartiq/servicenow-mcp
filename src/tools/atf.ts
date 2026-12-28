@@ -1,5 +1,5 @@
 /**
- * ATF (Automated Test Framework) tools — latest release.
+ * ATF (Automated Test Framework) tools: latest release.
  * Read tools: Tier 0. Execution tools require ATF_ENABLED=true.
  * Latest release added: Failure Insight (get_atf_failure_insight) showing metadata diffs.
  */
@@ -107,7 +107,7 @@ export function getAtfToolDefinitions() {
     },
     {
       name: 'get_atf_failure_insight',
-      description: 'Get ATF Failure Insight data — metadata changes between last successful and failed run (role changes, field value changes)',
+      description: 'Get ATF Failure Insight data: metadata changes between last successful and failed run (role changes, field value changes)',
       inputSchema: {
         type: 'object',
         properties: {

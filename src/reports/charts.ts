@@ -1,6 +1,6 @@
 /**
  * Zero-dependency SVG chart generators for PDF reports.
- * pdfmake supports SVG natively — no canvas/browser needed.
+ * pdfmake supports SVG natively: no canvas/browser needed.
  * pptxgenjs has its own chart API, so these are PDF-only.
  */
 import type { Severity } from './types.js';

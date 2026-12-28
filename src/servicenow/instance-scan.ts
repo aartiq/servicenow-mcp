@@ -7,7 +7,7 @@
  *   scan_check (+ scan_table_check, scan_column_type_check, scan_linter_check, scan_script_only_check)
  *     name, category, priority (1 critical .. 4 low), short_description, resolution_details, documentation_url
  *   scan_check_suite, scan_check_suite_check (suite <-> check), scan_check_suite_m2m (suite <-> child suite)
- *   scan_combo (sources -> scan_source{table, record_id}, targets -> scan_target) — the saved "what to scan"
+ *   scan_combo (sources -> scan_source{table, record_id}, targets -> scan_target): the saved "what to scan"
  *   scan_result (number SR..., state, scan_type, combo, finding_count, execution_time, progress_id)
  *   scan_suite_execution (result <-> suite), scan_score (result, category, score), scan_check_execution
  *   scan_finding (result, check, source_table, source, finding_details, count, muted, sys_package, product_family)

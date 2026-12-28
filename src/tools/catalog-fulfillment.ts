@@ -2,11 +2,11 @@
  * Catalog fulfillment + user criteria tools. Read: Tier 0. Create/update: Tier 1.
  *
  * Tables:
- *   sc_req_item                     — requested items (RITM)
- *   sc_task                         — catalog fulfillment tasks (SCTASK)
- *   sc_category                     — catalog categories
- *   user_criteria                   — audience/entitlement criteria
- *   sc_cat_item_user_criteria_mtom  — criteria ↔ catalog item link (available-for)
+ *   sc_req_item: requested items (RITM)
+ *   sc_task: catalog fulfillment tasks (SCTASK)
+ *   sc_category: catalog categories
+ *   user_criteria: audience/entitlement criteria
+ *   sc_cat_item_user_criteria_mtom: criteria ↔ catalog item link (available-for)
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

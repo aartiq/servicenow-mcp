@@ -1,8 +1,8 @@
 /**
- * NowAIKit — BYOK LLM Client
+ * NowAIKit: BYOK LLM Client
  *
  * Supports multiple LLM providers for direct mode execution.
- * Users bring their own API key (BYOK) — no vendor lock-in.
+ * Users bring their own API key (BYOK): no vendor lock-in.
  *
  * Features:
  *  - Providers: Anthropic, OpenAI, Google Gemini, Ollama, LM Studio, and the
@@ -40,7 +40,7 @@ export interface LlmResponse {
   usage?: { input_tokens: number; output_tokens: number };
 }
 
-/** Optional streaming callback — invoked with each text delta as it arrives. */
+/** Optional streaming callback: invoked with each text delta as it arrives. */
 export type OnToken = (delta: string) => void;
 
 export const DEFAULT_MODELS: Record<LlmProvider, string> = {
@@ -126,7 +126,7 @@ async function fetchWithRetry(
       if (response.ok || !RETRYABLE_STATUS.has(response.status) || attempt === maxRetries) {
         return response;
       }
-      // Retryable status — compute backoff (prefer Retry-After header).
+      // Retryable status: compute backoff (prefer Retry-After header).
       const retryAfter = Number(response.headers.get('retry-after'));
       const backoff = Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
@@ -415,7 +415,7 @@ async function callClaudeCli(config: LlmConfig, messages: LlmMessage[]): Promise
   return { content: text, model: config.model || 'claude-code' };
 }
 
-/** OpenAI Codex CLI — uses the user's Codex/ChatGPT subscription. Headless via `codex exec`. */
+/** OpenAI Codex CLI: uses the user's Codex/ChatGPT subscription. Headless via `codex exec`. */
 async function callCodexCli(config: LlmConfig, messages: LlmMessage[]): Promise<LlmResponse> {
   const { system, prompt } = flattenMessages(messages);
   const full = system ? `${system}\n\n${prompt}` : prompt;

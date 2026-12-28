@@ -4,7 +4,7 @@ Cross-platform Electron desktop app with React 18 + Vite renderer.
 
 ## Prerequisites
 
-- **Node.js 20+** — [nodejs.org](https://nodejs.org/)
+- **Node.js 20+**: [nodejs.org](https://nodejs.org/)
 - **npm 9+** (comes with Node.js)
 - The parent `nowaikit` project must be built first (`npm run build` in root)
 
@@ -89,7 +89,7 @@ npm run package:mac
 desktop/
   main/                    # Electron main process (Node.js, CommonJS)
     index.ts               # Window management, IPC handlers, app lifecycle
-    preload.ts             # Context bridge — exposes window.api to renderer
+    preload.ts             # Context bridge: exposes window.api to renderer
     server-manager.ts      # Spawns and manages the MCP server child process
     config-store.ts        # Persists instances, settings, audit logs
   renderer/                # React 18 UI (Vite, ESM)
@@ -135,8 +135,8 @@ Run `npm run build` in the root `nowaikit` directory first. The desktop app look
 ### Blank window on launch
 
 Check the developer console (View > Toggle Developer Tools or Ctrl+Shift+I). Common causes:
-- Missing `renderer/dist/` — run `npm run build:renderer`
-- CSP violation — check Content-Security-Policy in `renderer/index.html`
+- Missing `renderer/dist/` - run `npm run build:renderer`
+- CSP violation: check Content-Security-Policy in `renderer/index.html`
 
 ### Windows: "This app has been blocked"
 

@@ -1,6 +1,6 @@
 ---
 name: nowaikit-docs-app
-description: "Document Application. Auto-generate comprehensive documentation for a scoped application, tables, scripts, flows, ACLs, catalog items, and architecture. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Document Application. Auto-generate comprehensive documentation for a scoped application: tables, scripts, flows, ACLs, catalog items, and architecture. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Document Application
@@ -38,12 +38,12 @@ Use get_scoped_app and query_records on sys_scope to gather:
 Use get_table_schema and query_records on sys_db_object, sys_dictionary, sys_relationship:
 
 For each table in the app scope:
-- **Table definition**, name, label, extends, access controls
-- **Fields**, name, type, max length, mandatory, default value, reference target
-- **Relationships**, parent-child, reference, many-to-many
-- **Indexes**, indexed fields and composite indexes
-- **Number prefix**, auto-number configuration
-- **Table hierarchy**, inheritance chain and extended tables
+- **Table definition**: name, label, extends, access controls
+- **Fields**: name, type, max length, mandatory, default value, reference target
+- **Relationships**: parent-child, reference, many-to-many
+- **Indexes**: indexed fields and composite indexes
+- **Number prefix**: auto-number configuration
+- **Table hierarchy**: inheritance chain and extended tables
 
 Output: ER diagram description and field-level detail tables
 
@@ -54,7 +54,7 @@ Use list_business_rules filtered by app scope:
 - Table, when (before/after/async/display), order
 - Filter conditions and role conditions
 - Insert/update/delete/query operations
-- Script summary, what it does in plain language
+- Script summary: what it does in plain language
 - Active/inactive status
 
 #### Script Includes
@@ -83,7 +83,7 @@ Use query_records on sysauto_script:
 Use list_client_scripts filtered by app scope:
 - Type (onChange, onLoad, onSubmit, onCellEdit)
 - Table and field (for onChange)
-- What it does, UI behavior, validations, field manipulation
+- What it does: UI behavior, validations, field manipulation
 - Global vs. scoped
 
 #### UI Policies
@@ -109,9 +109,9 @@ Use query_records on sys_user_role:
 
 #### ACLs
 Use list_acls filtered by app scope:
-- **Table-level ACLs**, read, write, create, delete per role
-- **Field-level ACLs**, restricted fields and who can access them
-- **Row-level ACLs**, conditional access based on record values
+- **Table-level ACLs**: read, write, create, delete per role
+- **Field-level ACLs**: restricted fields and who can access them
+- **Row-level ACLs**: conditional access based on record values
 - Advanced scripts in ACLs
 - ACL evaluation order
 
@@ -123,20 +123,20 @@ Use query_records on sys_data_policy2:
 ### 6. Flows & Automation
 
 Use list_flows and query_records on flow-related tables:
-- **Flows**, trigger type, trigger conditions, actions, subflow calls
-- **Subflows**, inputs/outputs, reusable logic
-- **Actions**, custom flow actions in the app scope
-- **Workflows (legacy)**, if any classic workflows exist
+- **Flows**: trigger type, trigger conditions, actions, subflow calls
+- **Subflows**: inputs/outputs, reusable logic
+- **Actions**: custom flow actions in the app scope
+- **Workflows (legacy)**: if any classic workflows exist
 
 ### 7. Service Catalog
 
 Use list_catalog_items and query_records:
-- **Catalog items**, name, category, description, price
-- **Variables**, variable sets, types, mandatory, reference qualifiers
-- **Variable sets**, reusable variable groups
-- **Approval rules**, who approves, conditions, stages
-- **Fulfillment**, workflow/flow that processes the request
-- **Order guides**, multi-item ordering configurations
+- **Catalog items**: name, category, description, price
+- **Variables**: variable sets, types, mandatory, reference qualifiers
+- **Variable sets**: reusable variable groups
+- **Approval rules**: who approves, conditions, stages
+- **Fulfillment**: workflow/flow that processes the request
+- **Order guides**: multi-item ordering configurations
 
 ### 8. Integrations
 
@@ -163,23 +163,23 @@ Use query_records on sys_data_source:
 ### 9. Portal
 
 Use query_records on portal-related tables:
-- **Widgets**, name, template (HTML), client script, server script, CSS
-- **Pages**, URL, layout, widget instances
-- **Angular providers**, services, factories
-- **Portal themes**, branding, CSS variables
+- **Widgets**: name, template (HTML), client script, server script, CSS
+- **Pages**: URL, layout, widget instances
+- **Angular providers**: services, factories
+- **Portal themes**: branding, CSS variables
 
 ### 10. Notifications
 
 Use query_records on sysevent_email_action, sysevent_email_template:
-- **Email notifications**, event/condition, recipients, template
-- **Email templates**, subject, body (with variable replacements)
-- **SMS/push notifications**, if configured
+- **Email notifications**: event/condition, recipients, template
+- **Email templates**: subject, body (with variable replacements)
+- **SMS/push notifications**: if configured
 
 ## Output Format
 
 Generate the complete documentation in clean markdown format:
 
-    # [Application Name], Technical Documentation
+    # [Application Name]: Technical Documentation
     ## Version: [version], Scope: [scope]
 
     ### Table of Contents

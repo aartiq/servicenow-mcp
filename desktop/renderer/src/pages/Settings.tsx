@@ -112,7 +112,7 @@ const PROVIDERS: {
     keyPlaceholder: 'sk-or-v1-…',
     portalUrl: 'https://openrouter.ai/keys',
     portalLabel: 'OpenRouter',
-    subscriptionNote: 'OpenRouter is a unified gateway to 200+ models from OpenAI, Anthropic, Google, xAI, Meta, DeepSeek and more. Many models have free tiers — no credit card required.',
+    subscriptionNote: 'OpenRouter is a unified gateway to 200+ models from OpenAI, Anthropic, Google, xAI, Meta, DeepSeek and more. Many models have free tiers: no credit card required.',
     signInSteps: [
       'Click "Open OpenRouter" below',
       'Sign up or sign in (free)',
@@ -129,14 +129,14 @@ const PROVIDERS: {
     keyPlaceholder: 'http://localhost:11434',
     portalUrl: 'https://ollama.com/download',
     portalLabel: 'Ollama',
-    subscriptionNote: 'Ollama runs AI models locally on your machine — completely free, private, and offline. No API key needed.',
+    subscriptionNote: 'Ollama runs AI models locally on your machine: completely free, private, and offline. No API key needed.',
     signInSteps: [
       'Download Ollama from ollama.com/download',
-      'Install and open — it runs in the background',
+      'Install and open: it runs in the background',
       'Open Terminal and pull a model: ollama pull qwen3.8',
-      'Wait for download (models are 2–40 GB depending on size)',
-      'Verify it\'s running: open http://localhost:11434 in browser — should show "Ollama is running"',
-      'Come back here — no API key needed, just keep the default URL',
+      'Wait for download (models are 2-40 GB depending on size)',
+      'Verify it\'s running: open http://localhost:11434 in browser, should show "Ollama is running"',
+      'Come back here: no API key needed, just keep the default URL',
     ],
   },
   {
@@ -147,14 +147,14 @@ const PROVIDERS: {
     keyPlaceholder: 'http://localhost:1234',
     portalUrl: 'https://lmstudio.ai',
     portalLabel: 'LM Studio',
-    subscriptionNote: 'LM Studio provides a visual interface to download and run AI models locally — free for personal use. No API key needed.',
+    subscriptionNote: 'LM Studio provides a visual interface to download and run AI models locally: free for personal use. No API key needed.',
     signInSteps: [
       'Download LM Studio from lmstudio.ai',
       'Install and launch the application',
       'Go to the "Discover" tab and download a model (e.g., Llama 3.3, Qwen 3, DeepSeek R1)',
       'Go to the "Developer" tab on the left sidebar',
-      'Click "Start Server" — it will start on port 1234',
-      'Come back here — no API key needed, just keep the default URL',
+      'Click "Start Server" - it will start on port 1234',
+      'Come back here: no API key needed, just keep the default URL',
     ],
   },
 ];
@@ -306,7 +306,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
       if (expected.length > 0 && !expected.some(p => key.startsWith(p))) {
         setTestResult({ ok: false, msg: `Key doesn't match expected format for ${tab}` });
       } else {
-        setTestResult({ ok: true, msg: 'Key format looks valid — save to use it' });
+        setTestResult({ ok: true, msg: 'Key format looks valid: save to use it' });
         // Pull the provider's current model list so the picker reflects the latest models.
         void fetchCloudModels(tab, key);
       }
@@ -370,13 +370,13 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
       const proxyPath = tab === 'ollama' ? '/api/ai/ollama/api/tags' : '/api/ai/lmstudio/v1/models';
       const res = await localFetch(directUrl, proxyPath);
       if (res.ok) {
-        setTestResult({ ok: true, msg: 'Connected — server is running' });
+        setTestResult({ ok: true, msg: 'Connected: server is running' });
       } else {
         setTestResult({ ok: false, msg: `Server responded with status ${res.status}` });
       }
     } catch {
       const name = tab === 'ollama' ? 'Ollama' : 'LM Studio';
-      setTestResult({ ok: false, msg: `Cannot reach server — make sure ${name} is running` });
+      setTestResult({ ok: false, msg: `Cannot reach server: make sure ${name} is running` });
     } finally {
       setTesting(false);
     }
@@ -406,7 +406,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
       }
     } catch {
       const name = tab === 'ollama' ? 'Ollama' : 'LM Studio';
-      setTestResult({ ok: false, msg: `Cannot reach ${name} — make sure it's running` });
+      setTestResult({ ok: false, msg: `Cannot reach ${name}: make sure it's running` });
     } finally {
       setDetecting(false);
     }
@@ -500,7 +500,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
           </div>
         </div>
 
-        {/* Subscription note — Claude Code / Codex subscriptions run through the CLI, not the chat.
+        {/* Subscription note: Claude Code / Codex subscriptions run through the CLI, not the chat.
             The chat is agentic (live tool calls) and needs a provider API, so it can't drive a CLI subprocess. */}
         <div style={{
           marginBottom:12, padding:'10px 14px', borderRadius:8,
@@ -513,7 +513,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
           The chat here uses live tool calls, so it needs a provider API key below.
         </div>
 
-        {/* Provider card grid — each card is self-contained and expands on click */}
+        {/* Provider card grid: each card is self-contained and expands on click */}
         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
           {PROVIDERS.map(p => {
             const isLocal = LOCAL_PROVIDERS.has(p.id);
@@ -528,7 +528,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                 borderColor: isExpanded ? 'var(--accent)' : hasKey ? 'var(--green-dim, var(--border))' : 'var(--border)',
                 transition:'border-color .2s',
               }}>
-                {/* Collapsed header — always visible */}
+                {/* Collapsed header: always visible */}
                 <button onClick={() => {
                   if (isExpanded) { setTab('' as AiProviderId); } else {
                     setTab(p.id);
@@ -585,7 +585,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                   <span style={{ fontSize:'0.7rem', color:'var(--dim)', transition:'transform .2s', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
                 </button>
 
-                {/* Expanded panel — only shown when this provider is selected */}
+                {/* Expanded panel: only shown when this provider is selected */}
                 {isExpanded && (
                   <div style={{ padding:'0 20px 20px', borderTop:'1px solid var(--border)' }}>
 
@@ -608,7 +608,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                         {signingIn && (
                           <div style={{ marginTop:16, display:'flex', alignItems:'center', gap:10, color:'var(--dim)', fontSize:'0.82rem' }}>
                             <span className="spinner" style={{ width:14, height:14, borderWidth:2 }} />
-                            Portal open — sign in and copy your API key, then close the window
+                            Portal open: sign in and copy your API key, then close the window
                           </div>
                         )}
                         {!signingIn && (
@@ -811,9 +811,9 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                                 {testResult.ok ? '✓ ' : '✗ '}{testResult.msg}
                               </div>
                             ) : prov.apiKey ? (
-                              <div style={{ fontSize:'0.78rem', color:'var(--green)', marginBottom:16 }}>✓ Key configured — click Test to verify</div>
+                              <div style={{ fontSize:'0.78rem', color:'var(--green)', marginBottom:16 }}>✓ Key configured: click Test to verify</div>
                             ) : (
-                              <div style={{ fontSize:'0.78rem', color:'var(--dim)', marginBottom:16 }}>No key set — this provider is unavailable</div>
+                              <div style={{ fontSize:'0.78rem', color:'var(--dim)', marginBottom:16 }}>No key set: this provider is unavailable</div>
                             )}
                             </>)}
                           </>
@@ -911,7 +911,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
       {/* ── About ────────────────────────────────────────────────────────────── */}
       {section('About', <>
         <div style={{ fontSize:'0.85rem', color:'var(--text2)', lineHeight:1.7 }}>
-          <div><strong>nowaikit</strong> — Your AI companion for ServiceNow</div>
+          <div><strong>nowaikit</strong> - Your AI companion for ServiceNow</div>
           <div>Config: <code style={{ fontSize:'0.8rem' }}>~/.config/nowaikit/</code></div>
           <div style={{ marginTop:8 }}>
             <button
@@ -941,7 +941,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
 
       {/* Encryption note */}
       <div style={{ marginTop:28, padding:'14px 18px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:8, fontSize:'0.78rem', color:'var(--text2)', lineHeight:1.6 }}>
-        <strong style={{ color:'var(--text)' }}>Security note:</strong> Passwords and API keys are encrypted at rest using AES-256-GCM (keys stored in your OS keychain). You can edit <code style={{ background:'var(--surface2)', padding:'1px 5px', borderRadius:3 }}>config.json</code> directly with plaintext values — they will be automatically encrypted the next time the app saves settings.
+        <strong style={{ color:'var(--text)' }}>Security note:</strong> Passwords and API keys are encrypted at rest using AES-256-GCM (keys stored in your OS keychain). You can edit <code style={{ background:'var(--surface2)', padding:'1px 5px', borderRadius:3 }}>config.json</code> directly with plaintext values: they will be automatically encrypted the next time the app saves settings.
       </div>
     </div>
   );

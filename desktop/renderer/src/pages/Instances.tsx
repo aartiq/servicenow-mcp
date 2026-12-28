@@ -238,7 +238,7 @@ export default function Instances({ instances, onRemove, onSetDefault, onTest, o
                           textTransform:'uppercase', letterSpacing:'0.04em',
                           background:es.bg, color:es.fg,
                         }}>
-                          {inst.environment || '—'}
+                          {inst.environment || '-'}
                         </div>
 
                         {/* Instance info */}

@@ -1,6 +1,6 @@
 ---
 name: nowaikit-build-test-plan
-description: "Build Test Plan. Generate comprehensive ATF test suites from requirements or existing artifacts, covers all testable ServiceNow components. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Build Test Plan. Generate comprehensive ATF test suites from requirements or existing artifacts: covers all testable ServiceNow components. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Build Test Plan
@@ -24,7 +24,7 @@ Generate a comprehensive **[type]** test plan for: **[target]**
 
 Follow these steps:
 
-### Step 1, Identify the Artifact(s) Under Test
+### Step 1: Identify the Artifact(s) Under Test
 Determine what "[target]" refers to. Use the appropriate tool to retrieve details:
 - **get_business_rule** if it is a business rule name or sys_id.
 - **get_script_include** if it is a script include.
@@ -34,7 +34,7 @@ Determine what "[target]" refers to. Use the appropriate tool to retrieve detail
 
 Retrieve the full source code and configuration of each artifact. Use **get_table_schema** for tables involved.
 
-### Step 2, Analyze Test Coverage Requirements
+### Step 2: Analyze Test Coverage Requirements
 Based on the artifact type(s), apply the relevant test strategy below. Test type: **[type]**.
 
 ---
@@ -50,7 +50,7 @@ Based on the artifact type(s), apply the relevant test strategy below. Test type
 #### Script Includes
 - Test each **public method** individually.
 - Test with valid inputs, invalid inputs, null/undefined inputs, and boundary values.
-- Test error handling paths, verify exceptions are thrown or handled gracefully.
+- Test error handling paths: verify exceptions are thrown or handled gracefully.
 - If the Script Include extends AbstractAjaxProcessor, test via GlideAjax simulation.
 - Test any caching behavior or state management.
 
@@ -65,14 +65,14 @@ Based on the artifact type(s), apply the relevant test strategy below. Test type
 - Verify field **visibility** states (visible/hidden) based on condition.
 - Verify field **mandatory** states based on condition.
 - Verify field **read-only** states based on condition.
-- Test condition boundaries, one record that matches, one that does not.
+- Test condition boundaries: one record that matches, one that does not.
 - Test reverse behavior when condition becomes false (if "reverse if false" is enabled).
 
 #### Flows / Flow Designer
-- Test **trigger conditions**, verify the flow fires for matching records and does NOT fire for non-matching.
+- Test **trigger conditions**: verify the flow fires for matching records and does NOT fire for non-matching.
 - Test each **flow step/action** in isolation where possible.
 - Test the **end-to-end flow** with realistic data.
-- Test **error handling**, what happens when a step fails (fault handler, error output).
+- Test **error handling**: what happens when a step fails (fault handler, error output).
 - Test **subflow** invocations with various inputs.
 - Test **approval steps** with approve and reject paths.
 
@@ -86,22 +86,22 @@ Based on the artifact type(s), apply the relevant test strategy below. Test type
 - Test row-level conditions if the ACL has a script or condition.
 
 #### Catalog Items
-- Test **variable validation**, mandatory variables, regex validators, reference qualifiers.
+- Test **variable validation**: mandatory variables, regex validators, reference qualifiers.
 - Test **catalog client scripts** and **variable sets**.
-- Test **approval flow**, verify approval is requested from the correct group/user.
-- Test **fulfillment**, verify the requested item is provisioned correctly.
+- Test **approval flow**: verify approval is requested from the correct group/user.
+- Test **fulfillment**: verify the requested item is provisioned correctly.
 - Test **order guides** if the item is part of one.
 
 #### REST API (Scripted REST)
-- Test each endpoint with valid payloads, verify response status and body.
-- Test with invalid/malformed payloads, verify appropriate error responses.
-- Test authentication, unauthenticated, basic auth, OAuth, API key.
-- Test authorization, verify role enforcement.
+- Test each endpoint with valid payloads: verify response status and body.
+- Test with invalid/malformed payloads: verify appropriate error responses.
+- Test authentication: unauthenticated, basic auth, OAuth, API key.
+- Test authorization: verify role enforcement.
 - Test rate limiting and pagination if applicable.
 
 ---
 
-### Step 3, Generate the Test Suite Specification
+### Step 3: Generate the Test Suite Specification
 For EACH test case, provide:
 
 | Field | Description |
@@ -117,16 +117,16 @@ For EACH test case, provide:
 | **Teardown Steps** | Delete test records, restore impersonation, reset properties |
 | **Edge Cases** | Boundary conditions, null values, concurrent modifications |
 
-### Step 4, Check for Existing Tests
+### Step 4: Check for Existing Tests
 Use **list_atf_suites** and **list_atf_tests** to find any existing tests for these artifacts. Report overlap and recommend whether to extend existing tests or create new ones.
 
-### Step 5, Create and Run the ATF Suite
+### Step 5: Create and Run the ATF Suite
 If the user wants to proceed with creation:
 1. Use the ServiceNow ATF tools to create the test suite and individual test cases.
 2. Use **run_atf_suite** to execute the suite.
-3. Report results, pass/fail per test, execution time, any failures with details.
+3. Report results: pass/fail per test, execution time, any failures with details.
 
-### Step 6, Output Summary
+### Step 6: Output Summary
 Provide a final summary table:
 
 | Metric | Value |

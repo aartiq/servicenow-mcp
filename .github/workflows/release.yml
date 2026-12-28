@@ -23,7 +23,7 @@ jobs:
         working-directory: desktop
         run: npm ci && npm run build
 
-      - name: Package macOS (dmg — x64 + arm64)
+      - name: Package macOS (dmg, x64 + arm64)
         working-directory: desktop
         run: npx electron-builder --mac --publish never
 

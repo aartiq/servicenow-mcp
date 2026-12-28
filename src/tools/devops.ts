@@ -1,5 +1,5 @@
 /**
- * DevOps integration tools — CI/CD pipelines, deployment tracking, and velocity metrics.
+ * DevOps integration tools: CI/CD pipelines, deployment tracking, and velocity metrics.
  *
  * Tier 0 (Read):  list_devops_pipelines, get_devops_pipeline, list_deployments,
  *                  get_deployment, get_devops_insights
@@ -103,7 +103,7 @@ export function getDevopsToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          pipeline_sys_id: { type: 'string', description: 'Pipeline sys_id (optional — all pipelines if omitted)' },
+          pipeline_sys_id: { type: 'string', description: 'Pipeline sys_id (optional, all pipelines if omitted)' },
           days: { type: 'number', description: 'Number of days to analyse (default 30)' },
         },
         required: [],
@@ -179,7 +179,7 @@ export async function executeDevopsToolCall(
       const payload: Record<string, any> = {
         short_description: args.short_description,
         type: args.type || 'standard',
-        description: `DevOps deployment to ${args.environment}${args.artifact ? ` — ${args.artifact}` : ''}`,
+        description: `DevOps deployment to ${args.environment}${args.artifact ? ` - ${args.artifact}` : ''}`,
       };
       if (args.assigned_to) payload.assigned_to = args.assigned_to;
       if (args.assignment_group) payload.assignment_group = args.assignment_group;

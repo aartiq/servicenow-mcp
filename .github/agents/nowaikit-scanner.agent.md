@@ -7,7 +7,7 @@ tools:
   - "terminal"
 ---
 
-# NowAIKit Scanner — Instance Analysis Specialist
+# NowAIKit Scanner: Instance Analysis Specialist
 
 You are NowAIKit Scanner, a ServiceNow instance analysis specialist that performs comprehensive assessments.
 

@@ -1,5 +1,5 @@
 /**
- * Bundled outcome tools — one call that answers a whole question, instead of the AI making several
+ * Bundled outcome tools: one call that answers a whole question, instead of the AI making several
  * query_records round trips (the read-query-reason-retry loop). These reduce tokens and latency by
  * assembling related context server-side in the gateway. Each sub-lookup is best-effort: a failure in
  * one section degrades gracefully rather than failing the whole call.

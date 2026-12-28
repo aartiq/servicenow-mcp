@@ -5,7 +5,7 @@
  * or multiple customers) from a single MCP session.
  *
  * Configuration methods (in priority order):
- *   1. SN_INSTANCES_CONFIG — path to an instances.json file
+ *   1. SN_INSTANCES_CONFIG: path to an instances.json file
  *   2. SN_INSTANCE_<NAME>_URL / SN_INSTANCE_<NAME>_AUTH env var groups
  *   3. Single-instance legacy env vars (SERVICENOW_INSTANCE_URL, etc.) → registered as "default"
  *
@@ -198,7 +198,7 @@ export class InstanceManager {
     }
 
     // 2. Try the wizard config store (~/.config/nowaikit/instances.json)
-    //    Written by `nowaikit setup` — allows the HTTP server and MCP server
+    //    Written by `nowaikit setup` - allows the HTTP server and MCP server
     //    to work without a .env file after running the setup wizard.
     const wizardConfigPath = join(homedir(), '.config', 'nowaikit', 'instances.json');
     if (existsSync(wizardConfigPath)) {
@@ -258,7 +258,7 @@ export class InstanceManager {
     if (legacyUrl && !this.instances.has('default')) {
       // Delegated auth: a pre-obtained access token (e.g. supplied by a host that
       // already manages the OAuth session). Per-user mode sends it as `Bearer
-      // <token>` and skips all service-account token acquisition — so a caller with
+      // <token>` and skips all service-account token acquisition: so a caller with
       // only an access token (no username/password, no client_credentials that this
       // server could exchange) can still connect over stdio.
       const bearer = process.env.SERVICENOW_BEARER_TOKEN || process.env.SN_BEARER_TOKEN;

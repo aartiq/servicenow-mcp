@@ -106,7 +106,7 @@ function RunDrawer({ tool, onClose }: { tool: ToolDef; serverUrl: string; onClos
             {schema.enum ? (
               <select value={params[k] ?? ''} onChange={e => setParams(p => ({ ...p, [k]: e.target.value }))}
                 style={{ width:'100%', background:'var(--surface2)', border:'1px solid var(--border2)', borderRadius:6, color:'var(--text)', padding:'8px 10px', fontSize:'0.85rem' }}>
-                <option value="">— select —</option>
+                <option value="">- select: </option>
                 {schema.enum.map(v => <option key={v} value={v}>{v}</option>)}
               </select>
             ) : (
@@ -204,7 +204,7 @@ export default function Tools({ activeToolPackage, serverOnline, serverUrl, onRe
       {!serverOnline && !loading && (
         <div style={{ background:'rgba(251,191,36,0.1)', border:'1px solid rgba(251,191,36,0.25)', borderRadius:8, padding:'10px 16px', marginBottom:16, fontSize:'0.85rem', color:'var(--yellow)', display:'flex', alignItems:'center', gap:10 }}>
           <span>⚠</span>
-          <span style={{ flex:1 }}>HTTP server offline — <strong>Run</strong> will fail.</span>
+          <span style={{ flex:1 }}>HTTP server offline: <strong>Run</strong> will fail.</span>
           <button
             disabled={restarting}
             onClick={async () => {
@@ -232,7 +232,7 @@ export default function Tools({ activeToolPackage, serverOnline, serverUrl, onRe
         </div>
       ) : filtered.length === 0 ? (
         <div style={{ flex:1, display:'flex', alignItems:'center', justifyContent:'center', color:'var(--dim)' }}>
-          {tools.length === 0 ? 'No tools loaded — ensure HTTP server is running' : 'No tools match the filter'}
+          {tools.length === 0 ? 'No tools loaded: ensure HTTP server is running' : 'No tools match the filter'}
         </div>
       ) : (
         <div style={{ flex:1, overflowY:'auto', display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))', gap:10, alignContent:'start' }}>

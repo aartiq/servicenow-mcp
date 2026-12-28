@@ -1,5 +1,5 @@
 /**
- * Reporting & Analytics tools — ServiceNow Reporting API + branded report generation.
+ * Reporting & Analytics tools: ServiceNow Reporting API + branded report generation.
  * All tools are Tier 0 (read-only) unless noted.
  * ServiceNow API: GET /api/now/reporting, /api/now/stats/{table}, /api/now/pa/widget/{sys_id}
  */

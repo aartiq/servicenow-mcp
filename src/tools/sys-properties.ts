@@ -1,5 +1,5 @@
 /**
- * System Properties tools — read and manage ServiceNow sys_properties records.
+ * System Properties tools: read and manage ServiceNow sys_properties records.
  *
  * Tier 0 (Read): list, get, search, bulk_get, categories
  * Tier 1 (Write): set, delete, bulk_set, import

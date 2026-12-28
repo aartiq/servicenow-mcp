@@ -1,12 +1,12 @@
 /**
- * Decision Builder tools — author and inspect ServiceNow Decision Tables
+ * Decision Builder tools: author and inspect ServiceNow Decision Tables
  * (Decision Builder / Workflow Studio). Read tools: Tier 0. Create tools: Tier 1
  * (WRITE_ENABLED=true).
  *
  * Tables:
- *   sys_decision         — the Decision Table (metadata)
- *   sys_decision_input    — inputs to a decision (referenced by `model`)
- *   sys_decision_question — rows of a decision table, each with its answer (referenced by `decision_table`)
+ *   sys_decision: the Decision Table (metadata)
+ *   sys_decision_input: inputs to a decision (referenced by `model`)
+ *   sys_decision_question: rows of a decision table, each with its answer (referenced by `decision_table`)
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
@@ -94,7 +94,7 @@ export function getDecisionToolDefinitions() {
     },
     {
       name: 'publish_decision_table',
-      description: 'Publish a Decision Builder decision table — sets sys_decision.status to "published". Requires WRITE_ENABLED=true',
+      description: 'Publish a Decision Builder decision table: sets sys_decision.status to "published". Requires WRITE_ENABLED=true',
       inputSchema: {
         type: 'object',
         properties: {

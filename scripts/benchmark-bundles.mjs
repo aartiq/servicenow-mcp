@@ -32,7 +32,7 @@ const approxTokens = (b) => Math.round(b / 4); // rough proxy: ~4 bytes/token
 
 async function timed(fn) { const t0 = Date.now(); const r = await fn(); return { ms: Date.now() - t0, r }; }
 
-// The chained path: what an AI does WITHOUT the bundle — one tool call per query, sequentially.
+// The chained path: what an AI does WITHOUT the bundle, one tool call per query, sequentially.
 async function chained() {
   let calls = 0, total = 0;
   const inc = await client.queryRecords({ table: 'incident', query: `number=${number}`, limit: 1, displayValue: 'all' }); calls++; total += bytes(inc);

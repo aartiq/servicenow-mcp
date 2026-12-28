@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ── Brand gradients (matches nowaikit.com — teal/navy) ── */
+/* ── Brand gradients (matches nowaikit.com, teal/navy) ── */
 :root {
   --brand-gradient: linear-gradient(135deg, #00D4AA 0%, #0F4C81 100%);
   --text-gradient:  linear-gradient(135deg, #00F0C0 0%, #00D4AA 100%);
@@ -50,7 +50,7 @@
   --accent2:    #fb923c;
 }
 
-/* ── Dark theme — matches nowaikit.com ── */
+/* ── Dark theme: matches nowaikit.com ── */
 :root,
 [data-theme="dark"] {
   --bg:       #0A1628;
@@ -72,7 +72,7 @@
   color-scheme: dark;
 }
 
-/* ── Light theme — matches nowaikit.com ── */
+/* ── Light theme: matches nowaikit.com ── */
 [data-theme="light"] {
   --bg:       #F4F7FA;
   --surface:  #EDF0F5;
@@ -177,7 +177,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; }
 /* ── Card ── */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 
-/* ── Badges — exact from dashboard ── */
+/* ── Badges: exact from dashboard ── */
 .badge-green  { display:inline-block; background:rgba(16,185,129,0.12); color:#34d399;  padding:2px 8px; border-radius:12px; font-size:.72rem; font-weight:500; }
 .badge-blue   { display:inline-block; background:rgba(59,130,246,0.12); color:#60a5fa;  padding:2px 8px; border-radius:12px; font-size:.72rem; font-weight:500; }
 .badge-teal   { display:inline-block; background:rgba(0,212,170,0.12);  color:#33DCBB;  padding:2px 8px; border-radius:12px; font-size:.72rem; font-weight:500; }

@@ -3,15 +3,15 @@
  * nowaikit CLI entry point.
  *
  * Commands:
- *   nowaikit setup [--add]   — interactive setup wizard
- *   nowaikit web             — start the web dashboard in your browser
- *   nowaikit auth login      — per-user OAuth login
- *   nowaikit auth logout     — remove stored token
- *   nowaikit auth whoami     — show current authenticated user
- *   nowaikit instances list  — list configured instances
- *   nowaikit instances remove <name>  — remove an instance
- *   nowaikit capabilities    — list all Apex capabilities
- *   nowaikit run <capability> — run a capability in direct mode (BYOK)
+ *   nowaikit setup [--add]: interactive setup wizard
+ *   nowaikit web: start the web dashboard in your browser
+ *   nowaikit auth login: per-user OAuth login
+ *   nowaikit auth logout: remove stored token
+ *   nowaikit auth whoami: show current authenticated user
+ *   nowaikit instances list: list configured instances
+ *   nowaikit instances remove <name>  - remove an instance
+ *   nowaikit capabilities: list all Apex capabilities
+ *   nowaikit run <capability> - run a capability in direct mode (BYOK)
  */
 import { randomBytes } from 'node:crypto';
 import './suppress-warnings.js'; // must be first: installs the warning filter before ora/cli-spinners load
@@ -38,7 +38,7 @@ const CLI_VERSION: string = __pkgJson.version;
 import { runShortcuts } from './shortcuts.js';
 import { runDoctor } from './doctor.js';
 
-// Brand colors (matches nowaikit.com — teal/navy palette)
+// Brand colors (matches nowaikit.com, teal/navy palette)
 // Terminal-adaptive: white/subtle/dim use chalk built-ins so text stays visible
 // on both dark and light (bright-white) terminal backgrounds.
 const teal    = chalk.hex('#00D4AA');
@@ -64,12 +64,12 @@ function cliBanner(): void {
   console.log(teal.bold('  ██║ ╚███║╚██████╔╝╚███╔███╔╝') + '   ' + gray('██║  ██║██║') + '   ' + teal.bold('██║  ██╗██║   ██║'));
   console.log(teal.bold('  ╚═╝  ╚══╝ ╚═════╝  ╚══╝╚══╝') + '   ' + gray('╚═╝  ╚═╝╚═╝') + '   ' + teal.bold('╚═╝  ╚═╝╚═╝   ╚═╝') + '  ' + teal('✦'));
   console.log('');
-  console.log(`  ${logoText()}  ${dim('—')} ${subtle('The #1 AI App for ServiceNow')}`);
+  console.log(`  ${logoText()}  ${dim('-')} ${subtle('The #1 AI App for ServiceNow')}`);
   console.log(dim('  Connect ') + teal.bold('Any AI') + dim(' to ServiceNow. Instantly.'));
   console.log('');
 }
 
-/** Non-blocking update check — returns the newer version on npm, or null. */
+/** Non-blocking update check: returns the newer version on npm, or null. */
 async function checkForUpdate(): Promise<string | null> {
   try {
     const controller = new AbortController();
@@ -91,7 +91,7 @@ async function checkForUpdate(): Promise<string | null> {
       || (lat[0] === cur[0] && lat[1] === cur[1] && lat[2] > cur[2]);
     return isNewer ? latest : null;
   } catch {
-    // Network error, timeout, offline — skip silently
+    // Network error, timeout, offline: skip silently
     return null;
   }
 }
@@ -134,7 +134,7 @@ async function maybePromptUpdate(latest: string | null): Promise<void> {
   const { confirm } = await import('@inquirer/prompts');
   let yes: boolean;
   try { yes = await confirm({ message: 'Update now?', default: true }); }
-  catch { return; } // Ctrl-C — carry on with the current version
+  catch { return; } // Ctrl-C: carry on with the current version
   if (!yes) { console.log(dim(`  Skipped. Update later with ${teal('npm install -g nowaikit@latest')}`)); console.log(''); return; }
 
   if (!(await installUpdate(latest))) { console.log(''); return; }
@@ -157,7 +157,7 @@ const MCP_MODE = startsServer(LAUNCH_ARGS, process.env, !process.stdout.isTTY &&
 // HTTPS_PROXY / HTTP_PROXY / NO_PROXY apply to every CLI command (setup, auth, doctor, run), not only the server.
 await configureProxy();
 
-// Fire update check in background (non-blocking). Never in MCP mode — it writes to stdout.
+// Fire update check in background (non-blocking). Never in MCP mode: it writes to stdout.
 const updateCheckPromise: Promise<string | null> = MCP_MODE ? Promise.resolve(null) : checkForUpdate();
 
 const program = new Command();
@@ -175,7 +175,7 @@ program
 // ─── setup ────────────────────────────────────────────────────────────────────
 program
   .command('setup')
-  .description('Interactive setup wizard — connect to ServiceNow and your AI client')
+  .description('Interactive setup wizard: connect to ServiceNow and your AI client')
   .option('--add', 'Add another instance without overwriting existing config')
   .action(async (opts: { add?: boolean }) => {
     await runSetup({ add: opts.add });
@@ -186,7 +186,7 @@ const auth = program.command('auth').description('Per-user authentication manage
 
 auth
   .command('login')
-  .description('Authenticate as yourself — queries run in your own ServiceNow permission context')
+  .description('Authenticate as yourself: queries run in your own ServiceNow permission context')
   .option('-i, --instance <name>', 'Instance to sign in to (skips the picker)')
   .option('--no-browser', 'Print the sign-in link instead of opening a browser (SSH / headless)')
   .action(async (opts: { instance?: string; browser?: boolean }) => {
@@ -369,7 +369,7 @@ program
           else if (process.platform === 'win32') execFileSync('cmd', ['/c', 'start', '""', url], { stdio: 'ignore' });
           else execFileSync('xdg-open', [url], { stdio: 'ignore' });
         } catch {
-          // Browser open failed silently — user can open manually
+          // Browser open failed silently: user can open manually
         }
       }, 1000);
     }
@@ -438,7 +438,7 @@ function collectArg(value: string, prev: Record<string, string>): Record<string,
 // ─── run (direct mode) ───────────────────────────────────────────────────────
 program
   .command('run <capability>')
-  .description('Run a capability in direct mode (no MCP client needed — BYOK)')
+  .description('Run a capability in direct mode (no MCP client needed, BYOK)')
   .option('-i, --instance <name>', 'ServiceNow instance name')
   .option('-p, --provider <provider>', 'LLM provider: anthropic, openai, ollama, lmstudio')
   .option('-m, --model <model>', 'LLM model name')
@@ -477,7 +477,7 @@ program
       console.log('');
       console.log(err('  AI analysis requires an LLM provider. Options:'));
       console.log('');
-      console.log(`    ${teal('1.')} Run ${teal('npx nowaikit setup')} to configure ${dim('(Ollama recommended — free, local)')}`);
+      console.log(`    ${teal('1.')} Run ${teal('npx nowaikit setup')} to configure ${dim('(Ollama is recommended: free and local)')}`);
       console.log(`    ${teal('2.')} Set ${teal('ANTHROPIC_API_KEY')} or ${teal('OPENAI_API_KEY')} environment variable`);
       console.log(`    ${teal('3.')} Use ${teal('--provider ollama')} for local Ollama ${dim('(no API key needed)')}`);
       console.log(`    ${teal('4.')} Use ${teal('--provider claude-cli')} or ${teal('--provider codex-cli')} for your Claude Code / Codex subscription ${dim('(no API key)')}`);
@@ -610,7 +610,7 @@ program
 // ─── report (convenience alias for run --format) ────────────────────────────
 program
   .command('report <capability>')
-  .description('Generate a branded report — shortcut for `run <capability> --format pdf`')
+  .description('Generate a branded report: shortcut for `run <capability> --format pdf`')
   .option('-i, --instance <name>', 'ServiceNow instance name')
   .option('-p, --provider <provider>', 'LLM provider: anthropic, openai, ollama, lmstudio')
   .option('-m, --model <model>', 'LLM model name')

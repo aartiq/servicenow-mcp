@@ -6,7 +6,7 @@
  *  - Pure REST (work on any instance): list_csm_case_tasks, advance_hr_case,
  *    search_hr_knowledge, mcp_health_check.
  *  - Now Assist skill-backed (light up when Now Assist is licensed; otherwise they still
- *    return the assembled record context so the connected LLM can do the reasoning — this
+ *    return the assembled record context so the connected LLM can do the reasoning: this
  *    is deliberately better than ServiceNow, which hard-requires Now Assist): summarize_record,
  *    get_case_sentiment, generate_case_activity_response, generate_csm_resolution_notes,
  *    check_hr_eligibility.

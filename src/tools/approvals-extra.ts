@@ -1,13 +1,13 @@
 /**
- * Approval-management parity tools — matches ServiceNow's Advanced Approval Management AI
+ * Approval-management parity tools: matches ServiceNow's Advanced Approval Management AI
  * MCP surface (quotes, ad-hoc approvers, routing preview, recall, history) but generalized
  * to any approvable record, not just CPQ quotes. Read: Tier 0. Actions: Tier 1 (WRITE_ENABLED).
  *
  * Tables:
- *   sysapproval_approver — approval requests (the approver rows)
- *   sysapproval_group    — approval groups
- *   sn_quote / sn_sales_quote / quote — CPQ quotes (name varies by version)
- *   wf_approval / sys_approval_rule — routing definitions
+ *   sysapproval_approver: approval requests (the approver rows)
+ *   sysapproval_group: approval groups
+ *   sn_quote / sn_sales_quote / quote: CPQ quotes (name varies by version)
+ *   wf_approval / sys_approval_rule: routing definitions
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

@@ -1,8 +1,8 @@
 /**
- * MCP Prompts registry — exposes built-in ITSM prompts, user-defined prompts,
+ * MCP Prompts registry: exposes built-in ITSM prompts, user-defined prompts,
  * and the Apex capability prompts (scan/review/build/ops/docs).
  *
- * Performance: Capability modules are lazy-loaded — only imported when a
+ * Performance: Capability modules are lazy-loaded, only imported when a
  * capability prompt is actually resolved. The prompt listing uses a lightweight
  * metadata array so MCP clients never pay the cost of loading every capability
  * files + knowledge base just to list available prompts.
@@ -35,7 +35,7 @@ export interface GetPromptResult {
   messages: McpPromptMessage[];
 }
 
-// ─── Capability metadata (lightweight — no module imports) ──────────────────
+// ─── Capability metadata (lightweight, no module imports) ──────────────────
 
 interface CapabilityMeta {
   name: string;
@@ -48,37 +48,37 @@ interface CapabilityMeta {
 
 const capabilityMeta: CapabilityMeta[] = [
   // Scan
-  { name: 'scan-health', title: 'Instance Health Scan', description: 'Complete instance health assessment — plugins, scheduled jobs, logs, quotas, system diagnostics', category: 'scan', file: 'scan-health' },
-  { name: 'scan-security', title: 'Security Audit', description: 'Comprehensive security scan — ACLs, roles, scripts, APIs, compliance across ALL artifact types', category: 'scan', file: 'scan-security', arguments: [{ name: 'scope', description: 'Audit scope: "instance" for full audit, or a specific table/app name', required: true }, { name: 'focus', description: 'Narrow focus: "acls", "roles", "scripts", "api", or "all"', required: false }] },
+  { name: 'scan-health', title: 'Instance Health Scan', description: 'Complete instance health assessment: plugins, scheduled jobs, logs, quotas, system diagnostics', category: 'scan', file: 'scan-health' },
+  { name: 'scan-security', title: 'Security Audit', description: 'Comprehensive security scan: ACLs, roles, scripts, APIs, compliance across ALL artifact types', category: 'scan', file: 'scan-security', arguments: [{ name: 'scope', description: 'Audit scope: "instance" for full audit, or a specific table/app name', required: true }, { name: 'focus', description: 'Narrow focus: "acls", "roles", "scripts", "api", or "all"', required: false }] },
   { name: 'scan-debt', title: 'Technical Debt Analysis', description: 'Find dead code, unused scripts, duplicate logic, stale configurations across ALL artifact types', category: 'scan', file: 'scan-debt' },
   { name: 'scan-upgrade', title: 'Upgrade Readiness Check', description: 'Check deprecated APIs, incompatible patterns, and plugin conflicts before upgrading', category: 'scan', file: 'scan-upgrade' },
-  { name: 'scan-cmdb', title: 'CMDB Health Scan', description: 'CMDB health — stale CIs, broken relationships, data quality, orphan detection, class compliance', category: 'scan', file: 'scan-cmdb' },
+  { name: 'scan-cmdb', title: 'CMDB Health Scan', description: 'CMDB health: stale CIs, broken relationships, data quality, orphan detection, class compliance', category: 'scan', file: 'scan-cmdb' },
   { name: 'scan-instance', title: 'Instance Scan Report', description: 'Instance Scan report: latest results and findings by category, priority, check, table and app, trend against the previous run, AI and agent check coverage, remediation, and an optional fresh scan', category: 'scan', file: 'scan-instance', arguments: [{ name: 'scope', description: 'Categories: "all" (default) or a comma list of security, performance, upgradability, manageability, user_experience', required: false }, { name: 'result', description: 'One scan result (sys_id, SR number or progress id)', required: false }, { name: 'run_scan', description: 'Run a scan first: full, suite:<name|sys_id>, combo:<sys_id>, point:<table>:<sys_id>', required: false }] },
-  { name: 'scan-automation', title: 'Automation Conflict Scan', description: 'Automation conflict detection — overlapping business rules and flows, circular triggers, execution order', category: 'scan', file: 'scan-automation' },
+  { name: 'scan-automation', title: 'Automation Conflict Scan', description: 'Automation conflict detection: overlapping business rules and flows, circular triggers, execution order', category: 'scan', file: 'scan-automation' },
   // Review
-  { name: 'review-code', title: 'Deep Code Review', description: 'Deep code review — security, performance, best practices, upgrade safety across all artifact types', category: 'review', file: 'review-code' },
-  { name: 'review-acls', title: 'ACL Coverage Analysis', description: 'ACL coverage analysis — missing ACLs, field-level gaps, overly permissive rules, conflicts', category: 'review', file: 'review-acls' },
-  { name: 'review-scripts', title: 'Bulk Script Scan', description: 'Bulk script scan — injection, performance antipatterns, deprecated APIs, hardcoded sys_ids', category: 'review', file: 'review-scripts' },
-  { name: 'review-flows', title: 'Flow Designer Audit', description: 'Flow Designer audit — error handling, performance, dead paths, async issues, security, compliance', category: 'review', file: 'review-flows' },
+  { name: 'review-code', title: 'Deep Code Review', description: 'Deep code review: security, performance, best practices, upgrade safety across all artifact types', category: 'review', file: 'review-code' },
+  { name: 'review-acls', title: 'ACL Coverage Analysis', description: 'ACL coverage analysis: missing ACLs, field-level gaps, overly permissive rules, conflicts', category: 'review', file: 'review-acls' },
+  { name: 'review-scripts', title: 'Bulk Script Scan', description: 'Bulk script scan: injection, performance antipatterns, deprecated APIs, hardcoded sys_ids', category: 'review', file: 'review-scripts' },
+  { name: 'review-flows', title: 'Flow Designer Audit', description: 'Flow Designer audit: error handling, performance, dead paths, async issues, security, compliance', category: 'review', file: 'review-flows' },
   // Build
-  { name: 'build-business-rule', title: 'Build Business Rule', description: 'Guided business rule creation — understand, check existing, generate, review, create, test', category: 'build', file: 'build-business-rule', arguments: [{ name: 'description', description: 'what the business rule should do', required: true }, { name: 'table', description: 'target table', required: true }, { name: 'when', description: 'before, after, async, display', required: false }] },
-  { name: 'build-client-script', title: 'Build Client Script', description: 'Guided client script creation — onChange, onLoad, onSubmit, onCellEdit with best practices', category: 'build', file: 'build-client-script', arguments: [{ name: 'description', description: 'what the client script should do', required: true }, { name: 'table', description: 'target table', required: true }, { name: 'type', description: 'onChange, onLoad, onSubmit, onCellEdit', required: false }] },
-  { name: 'build-test-plan', title: 'Build Test Plan', description: 'Generate ATF test plan for any artifact type — BRs, SIs, Client Scripts, Flows, ACLs, Catalog', category: 'build', file: 'build-test-plan', arguments: [{ name: 'artifact_type', description: 'artifact type to test', required: true }, { name: 'description', description: 'what the artifact does', required: true }] },
-  { name: 'build-app', title: 'Build Application', description: 'Complete 7-phase scoped application builder — from data model to packaging', category: 'build', file: 'build-app', arguments: [{ name: 'description', description: 'what the application should do', required: true }, { name: 'app_name', description: 'application name', required: true }, { name: 'scope_prefix', description: 'scope prefix e.g. x_myco', required: false }] },
-  { name: 'build-flow', title: 'Build Flow', description: 'Flow Designer creation — triggers, actions, error handling, subflows, testing', category: 'build', file: 'build-flow', arguments: [{ name: 'description', description: 'what the flow should do', required: true }, { name: 'trigger_type', description: 'record, scheduled, application, email', required: false }] },
-  { name: 'build-portal', title: 'Build Portal Widget', description: 'Service Portal widget builder — server, client, HTML, CSS with architectural guidance', category: 'build', file: 'build-portal', arguments: [{ name: 'description', description: 'what the widget should do', required: true }, { name: 'widget_name', description: 'widget name', required: false }, { name: 'table', description: 'data table', required: false }] },
-  { name: 'build-uib', title: 'Build UIB Component', description: 'UI Builder / Next Experience component builder — Seismic, NEDS, macroponents', category: 'build', file: 'build-uib', arguments: [{ name: 'description', description: 'what the component should do', required: true }, { name: 'component_type', description: 'page, macroponent, data_resource', required: false }] },
-  { name: 'build-catalog', title: 'Build Catalog Item', description: 'End-to-end catalog item builder — variables, approval, fulfillment, client scripts', category: 'build', file: 'build-catalog', arguments: [{ name: 'description', description: 'what the catalog item provides', required: true }, { name: 'item_name', description: 'catalog item name', required: false }, { name: 'category', description: 'catalog category', required: false }] },
-  { name: 'build-rest-api', title: 'Build REST API', description: 'Scripted REST API builder — resources, auth, error handling, versioning, documentation', category: 'build', file: 'build-rest-api', arguments: [{ name: 'description', description: 'what the API should do', required: true }, { name: 'api_name', description: 'API name', required: false }, { name: 'http_methods', description: 'GET, POST, PUT, DELETE', required: false }] },
+  { name: 'build-business-rule', title: 'Build Business Rule', description: 'Guided business rule creation: understand, check existing, generate, review, create, test', category: 'build', file: 'build-business-rule', arguments: [{ name: 'description', description: 'what the business rule should do', required: true }, { name: 'table', description: 'target table', required: true }, { name: 'when', description: 'before, after, async, display', required: false }] },
+  { name: 'build-client-script', title: 'Build Client Script', description: 'Guided client script creation: onChange, onLoad, onSubmit, onCellEdit with best practices', category: 'build', file: 'build-client-script', arguments: [{ name: 'description', description: 'what the client script should do', required: true }, { name: 'table', description: 'target table', required: true }, { name: 'type', description: 'onChange, onLoad, onSubmit, onCellEdit', required: false }] },
+  { name: 'build-test-plan', title: 'Build Test Plan', description: 'Generate ATF test plan for any artifact type: BRs, SIs, Client Scripts, Flows, ACLs, Catalog', category: 'build', file: 'build-test-plan', arguments: [{ name: 'artifact_type', description: 'artifact type to test', required: true }, { name: 'description', description: 'what the artifact does', required: true }] },
+  { name: 'build-app', title: 'Build Application', description: 'Complete 7-phase scoped application builder: from data model to packaging', category: 'build', file: 'build-app', arguments: [{ name: 'description', description: 'what the application should do', required: true }, { name: 'app_name', description: 'application name', required: true }, { name: 'scope_prefix', description: 'scope prefix e.g. x_myco', required: false }] },
+  { name: 'build-flow', title: 'Build Flow', description: 'Flow Designer creation: triggers, actions, error handling, subflows, testing', category: 'build', file: 'build-flow', arguments: [{ name: 'description', description: 'what the flow should do', required: true }, { name: 'trigger_type', description: 'record, scheduled, application, email', required: false }] },
+  { name: 'build-portal', title: 'Build Portal Widget', description: 'Service Portal widget builder: server, client, HTML, CSS with architectural guidance', category: 'build', file: 'build-portal', arguments: [{ name: 'description', description: 'what the widget should do', required: true }, { name: 'widget_name', description: 'widget name', required: false }, { name: 'table', description: 'data table', required: false }] },
+  { name: 'build-uib', title: 'Build UIB Component', description: 'UI Builder / Next Experience component builder: Seismic, NEDS, macroponents', category: 'build', file: 'build-uib', arguments: [{ name: 'description', description: 'what the component should do', required: true }, { name: 'component_type', description: 'page, macroponent, data_resource', required: false }] },
+  { name: 'build-catalog', title: 'Build Catalog Item', description: 'End-to-end catalog item builder: variables, approval, fulfillment, client scripts', category: 'build', file: 'build-catalog', arguments: [{ name: 'description', description: 'what the catalog item provides', required: true }, { name: 'item_name', description: 'catalog item name', required: false }, { name: 'category', description: 'catalog category', required: false }] },
+  { name: 'build-rest-api', title: 'Build REST API', description: 'Scripted REST API builder: resources, auth, error handling, versioning, documentation', category: 'build', file: 'build-rest-api', arguments: [{ name: 'description', description: 'what the API should do', required: true }, { name: 'api_name', description: 'API name', required: false }, { name: 'http_methods', description: 'GET, POST, PUT, DELETE', required: false }] },
   // Ops
-  { name: 'ops-triage', title: 'Incident Triage', description: 'P1/P2 incident triage — fetch details, assess CMDB impact, check SLAs, search KB, suggest resolution', category: 'ops', file: 'ops-triage', arguments: [{ name: 'incident', description: 'incident number or situation description', required: true }, { name: 'action', description: 'triage, escalate, communicate, review', required: false }] },
-  { name: 'ops-deploy', title: 'Deploy to Production', description: 'Safe deployment pipeline — validate, preview, create change, ATF, commit, rollback plan', category: 'ops', file: 'ops-deploy', arguments: [{ name: 'updateset', description: 'update set name or sys_id', required: true }, { name: 'target', description: 'target instance', required: false }] },
+  { name: 'ops-triage', title: 'Incident Triage', description: 'P1/P2 incident triage: fetch details, assess CMDB impact, check SLAs, search KB, suggest resolution', category: 'ops', file: 'ops-triage', arguments: [{ name: 'incident', description: 'incident number or situation description', required: true }, { name: 'action', description: 'triage, escalate, communicate, review', required: false }] },
+  { name: 'ops-deploy', title: 'Deploy to Production', description: 'Safe deployment pipeline: validate, preview, create change, ATF, commit, rollback plan', category: 'ops', file: 'ops-deploy', arguments: [{ name: 'updateset', description: 'update set name or sys_id', required: true }, { name: 'target', description: 'target instance', required: false }] },
   { name: 'ops-risk', title: 'Change Risk Assessment', description: 'Change risk scoring, conflict detection, CAB preparation, and rollback planning', category: 'ops', file: 'ops-risk', arguments: [{ name: 'change', description: 'change number or description', required: true }, { name: 'action', description: 'assess, prepare-cab, check-conflicts, plan-rollback', required: false }] },
   // Docs
-  { name: 'docs-app', title: 'Document Application', description: 'Auto-generate comprehensive application documentation — tables, scripts, flows, ACLs, catalog', category: 'docs', file: 'docs-app', arguments: [{ name: 'app', description: 'scoped app name or scope prefix', required: true }] },
-  { name: 'docs-release', title: 'Generate Release Notes', description: 'Generate release notes from update set — categorize changes, highlight breaking changes', category: 'docs', file: 'docs-release', arguments: [{ name: 'updateset', description: 'update set name or sys_id', required: true }, { name: 'version', description: 'version number', required: false }] },
-  { name: 'docs-runbook', title: 'Generate Runbook', description: 'Operational runbook — incident response, health checks, escalation, recovery procedures', category: 'docs', file: 'docs-runbook', arguments: [{ name: 'service', description: 'service, CI, or application name', required: true }] },
-  { name: 'docs-script', title: 'Document Script', description: 'Detailed script documentation — JSDoc, explanation, usage examples, dependencies, security', category: 'docs', file: 'docs-script', arguments: [{ name: 'script', description: 'script name or pasted code', required: true }] },
+  { name: 'docs-app', title: 'Document Application', description: 'Auto-generate comprehensive application documentation: tables, scripts, flows, ACLs, catalog', category: 'docs', file: 'docs-app', arguments: [{ name: 'app', description: 'scoped app name or scope prefix', required: true }] },
+  { name: 'docs-release', title: 'Generate Release Notes', description: 'Generate release notes from update set: categorize changes, highlight breaking changes', category: 'docs', file: 'docs-release', arguments: [{ name: 'updateset', description: 'update set name or sys_id', required: true }, { name: 'version', description: 'version number', required: false }] },
+  { name: 'docs-runbook', title: 'Generate Runbook', description: 'Operational runbook: incident response, health checks, escalation, recovery procedures', category: 'docs', file: 'docs-runbook', arguments: [{ name: 'service', description: 'service, CI, or application name', required: true }] },
+  { name: 'docs-script', title: 'Document Script', description: 'Detailed script documentation: JSDoc, explanation, usage examples, dependencies, security', category: 'docs', file: 'docs-script', arguments: [{ name: 'script', description: 'script name or pasted code', required: true }] },
   // v4.0 addition
   { name: 'build-atf-suite', title: 'Generate ATF Test Suite', description: 'AI-generates runnable ATF test suites from business rules, script includes, flows, or any artifact', category: 'build', file: 'build-atf-suite', arguments: [{ name: 'target', description: 'artifact name/sys_id or feature description', required: true }, { name: 'coverage', description: 'basic, standard, comprehensive. Default: standard', required: false }] },
   // Platform and AI assessments
@@ -178,7 +178,7 @@ function isApexEnabled(): boolean {
     return envFlag !== 'false' && envFlag !== '0';
   }
 
-  // Check config store — if *any* instance has apexEnabled explicitly false, respect it.
+  // Check config store: if *any* instance has apexEnabled explicitly false, respect it.
   // Typically the default instance is the one that matters.
   try {
     const config = loadConfig();
@@ -187,7 +187,7 @@ function isApexEnabled(): boolean {
       return false;
     }
   } catch {
-    // Config not available — default to enabled
+    // Config not available: default to enabled
   }
 
   return true;
@@ -195,7 +195,7 @@ function isApexEnabled(): boolean {
 
 // ─── Public API ─────────────────────────────────────────────────────────────
 
-/** All prompts merged (ITSM + user-defined + capabilities). Lightweight — no capability module loading. */
+/** All prompts merged (ITSM + user-defined + capabilities). Lightweight: no capability module loading. */
 export function getPrompts(): McpPrompt[] {
   const userPrompts = loadUserPrompts();
 
@@ -242,7 +242,7 @@ export async function resolvePromptAsync(name: string, args?: Record<string, str
     };
   }
 
-  // 2. Check capabilities (lazy-load) — only if Apex is enabled
+  // 2. Check capabilities (lazy-load): only if Apex is enabled
   if (isApexEnabled()) {
     const capMeta = capabilityMeta.find(c => c.name === name);
     if (capMeta) {
@@ -262,12 +262,12 @@ export async function resolvePromptAsync(name: string, args?: Record<string, str
   return null;
 }
 
-/** Synchronous resolve — for backward compatibility. Only resolves ITSM/user prompts. */
+/** Synchronous resolve: for backward compatibility. Only resolves ITSM/user prompts. */
 export function resolvePrompt(name: string, args?: Record<string, string>): GetPromptResult | null {
   const allTemplated = [...itsmPrompts, ...loadUserPrompts()];
   const prompt = allTemplated.find(p => p.name === name);
   if (!prompt) {
-    // Check if it's a capability — return a minimal prompt directing to use async
+    // Check if it's a capability: return a minimal prompt directing to use async
     const capMeta = isApexEnabled() ? capabilityMeta.find(c => c.name === name) : undefined;
     if (capMeta) {
       // Synchronous fallback: build a lightweight redirect prompt
@@ -298,7 +298,7 @@ export function resolvePrompt(name: string, args?: Record<string, string>): GetP
   };
 }
 
-/** Get capability metadata for CLI listing. Lightweight — no module loading. */
+/** Get capability metadata for CLI listing. Lightweight: no module loading. */
 export function getCapabilityMeta(): CapabilityMeta[] {
   if (!isApexEnabled()) return [];
   return [...capabilityMeta];
@@ -315,7 +315,7 @@ export async function getCapabilities(): Promise<CapabilityDefinition[]> {
   return loaded;
 }
 
-/** Initialize registry — loads pro extensions if configured. */
+/** Initialize registry: loads pro extensions if configured. */
 export async function initializeRegistry(): Promise<void> {
   await loadProExtensions();
 }

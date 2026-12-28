@@ -246,7 +246,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_sla_definitions` |  | List SLA/OLA definitions (contract_sla), optionally filtered by name, table, or active status | `query`, `table`, `active`, `limit` |
 | `create_sla_definition` | Write | Create an SLA/OLA definition (contract_sla). | `name`*, `collection`*, `duration_type`, `duration`, `start_condition`, `stop_condition`, `schedule`, `type`, `fields` |
 | `update_sla_definition` | Write | Update an SLA/OLA definition (contract_sla). | `sys_id`*, `fields`* |
-| `get_task_sla` |  | Get live SLA instances (task_sla) for a task, percent complete, breach status, stage, planned end | `task`, `task_number`, `active_only` |
+| `get_task_sla` |  | Get live SLA instances (task_sla) for a task: percent complete, breach status, stage, planned end | `task`, `task_number`, `active_only` |
 | `list_breached_slas` |  | List SLA instances that have breached or are at risk within a window (task_sla) | `breached`, `min_percentage`, `sla_table`, `limit` |
 
 ## On-call scheduling
@@ -277,9 +277,9 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `list_table_config` |  | List every configuration artifact on a table, business rules, client scripts, UI policies, ACLs, UI actions, data policies, and dictionary fields, with per-type counts. | `table`*, `limit` |
-| `find_field_references` |  | Find where a table field is used, its dictionary entry plus any scripts (business rules, script includes, client scripts, UI actions, widgets) that mention the field name. | `table`*, `field`*, `limit` |
-| `find_script_references` |  | Find what references a Script Include or named artifact, scans script-bearing config tables for textual use of the name. | `name`*, `limit` |
+| `list_table_config` |  | List every configuration artifact on a table: business rules, client scripts, UI policies, ACLs, UI actions, data policies, and dictionary fields, with per-type counts. | `table`*, `limit` |
+| `find_field_references` |  | Find where a table field is used: its dictionary entry plus any scripts (business rules, script includes, client scripts, UI actions, widgets) that mention the field name. | `table`*, `field`*, `limit` |
+| `find_script_references` |  | Find what references a Script Include or named artifact: scans script-bearing config tables for textual use of the name. | `name`*, `limit` |
 | `find_update_sets` |  | List the update sets that contain changes to an artifact (by name), so you know what is in-flight or already captured for promotion before you touch it. | `name`*, `limit` |
 | `find_property_usage` |  | Find scripts that read a system property (sys_properties) by name, plus the property record itself. | `name`*, `limit` |
 
@@ -418,7 +418,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 |------|------|--------------|------------|
 | `list_pa_indicators` |  | List Performance Analytics (PA) indicators (KPIs) available in the instance | `query`, `category`, `active`, `limit` |
 | `get_pa_indicator` |  | Get details of a specific Performance Analytics indicator including its formula | `sys_id_or_name`* |
-| `get_pa_scorecard` |  | Get current scorecard data for a PA indicator, returns current value, target, trend direction | `indicator_sys_id`*, `breakdown_sys_id`, `period`, `include_scores` |
+| `get_pa_scorecard` |  | Get current scorecard data for a PA indicator: returns current value, target, trend direction | `indicator_sys_id`*, `breakdown_sys_id`, `period`, `include_scores` |
 | `get_pa_time_series` |  | Get historical time-series data for a PA indicator to identify trends | `indicator_sys_id`*, `start_date`, `end_date`, `limit` |
 | `list_pa_breakdowns` |  | List PA breakdowns (dimensions) available for segmenting indicator data | `query`, `limit` |
 | `list_pa_dashboards` |  | List dashboards: Core UI (legacy) Performance Analytics dashboards (pa_dashboards) and Platform Analytics dashboards (par_dashboard, the current dashboard type since Australia). | `query`, `source`, `limit` |
@@ -431,9 +431,9 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `update_dashboard` | Write | Update an existing PA dashboard (requires WRITE_ENABLED=true) | `sys_id`*, `fields`* |
 | `create_pa_indicator` | Write | Create a Performance Analytics (PA) indicator / KPI on `pa_indicators` (requires WRITE_ENABLED=true). | `name`*, `description`, `facts_table`, `indicator_source`, `aggregate`, `field`, `conditions`, `unit`, `direction`, `active` |
 | `create_pa_breakdown` | Write | Create a Performance Analytics (PA) breakdown on `pa_breakdowns` (requires WRITE_ENABLED=true). | `name`*, `description`, `related_field`, `breakdown_source`, `active` |
-| `check_table_completeness` |  | Analyze data quality and field completeness for a ServiceNow table, returns percentage of non-empty values per field | `table`*, `fields`*, `query`, `sample_size`, `async` |
+| `check_table_completeness` |  | Analyze data quality and field completeness for a ServiceNow table: returns percentage of non-empty values per field | `table`*, `fields`*, `query`, `sample_size`, `async` |
 | `get_table_record_count` |  | Get total record count for a ServiceNow table with optional filters | `table`*, `query` |
-| `compare_record_counts` |  | Compare record counts across multiple ServiceNow tables or time periods, useful for capacity planning | `tables`*, `query` |
+| `compare_record_counts` |  | Compare record counts across multiple ServiceNow tables or time periods: useful for capacity planning | `tables`*, `query` |
 
 ## Automated Test Framework
 
@@ -448,7 +448,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_atf_test` |  | Get one ATF test case's definition and steps. | `sys_id`* |
 | `get_atf_suite_result` |  | Get the overall outcome of one ATF suite run (pass/fail counts, status, duration). | `result_sys_id`* |
 | `list_atf_test_results` |  | List the individual test results inside one ATF suite run. | `suite_result_sys_id`, `limit` |
-| `get_atf_failure_insight` |  | Get ATF Failure Insight data, metadata changes between last successful and failed run (role changes, field value changes) | `result_sys_id`* |
+| `get_atf_failure_insight` |  | Get ATF Failure Insight data: metadata changes between last successful and failed run (role changes, field value changes) | `result_sys_id`* |
 
 ## Scripting (business rules, script includes, ACLs)
 
@@ -479,7 +479,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_ui_action` |  | Get one UI action's full definition, conditions and script. | `sys_id`* |
 | `create_ui_action` | Scripting | Create a new UI Action (button or link) on a form (requires SCRIPTING_ENABLED=true) | `name`*, `table`*, `action_name`*, `script`, `type`, `condition`, `active`, `form_button`, `list_button` |
 | `update_ui_action` | Scripting | Update an existing UI Action (requires SCRIPTING_ENABLED=true) | `sys_id`*, `fields`* |
-| `list_acls` |  | List Access Control rules (ACLs), who can read/write/create/delete records. | `table`, `operation`, `active`, `decision_type`, `limit` |
+| `list_acls` |  | List Access Control rules (ACLs): who can read/write/create/delete records. | `table`, `operation`, `active`, `decision_type`, `limit` |
 | `get_acl` |  | Get full details of an ACL rule including its script, decision type and required roles (required_roles flags any role that no longer exists) | `sys_id`* |
 | `create_acl` | Scripting | Create a new ACL rule to control access to a table or field (requires SCRIPTING_ENABLED=true). | `name`*, `type`, `operation`*, `decision_type`, `admin_overrides`, `active`, `script`, `condition`, `security_attribute`, `roles`, `allow_missing_roles`, `description` |
 | `update_acl` | Scripting | Update an existing ACL rule (requires SCRIPTING_ENABLED=true). | `sys_id`*, `fields`, `decision_type`, `roles`, `allow_missing_roles` |
@@ -521,10 +521,10 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `validate_artifact` |  | Validate an artifact for best practices, security issues, and performance concerns | `table`*, `sys_id`* |
 | `clone_artifact` | Scripting | Clone a platform artifact to a new name/scope. | `table`*, `sys_id`*, `new_name`*, `target_scope` |
 | `validate_deployment` |  | Check an update set or app before deployment: whether the set is complete, how many changes it has and what they are, or the version and scope of an app. | `update_set_sys_id`, `app_sys_id` |
-| `list_deployment_history` |  | List deployment history, committed update sets and app installs over time | `days`, `limit` |
+| `list_deployment_history` |  | List deployment history: committed update sets and app installs over time | `days`, `limit` |
 | `execute_background_script` | Scripting | Run server-side JavaScript as a background script and return a compact result: action (executed or failed), output and how it ran. | `script`*, `scope` |
 | `import_cmdb_data` | CMDB write (Write for a table that is not a CMDB class) | Load configuration items into a CMDB class, one per item in data, up to 50 per call. | `table`*, `data`*, `data_source`, `use_ire`, `async` |
-| `analyze_data_quality` |  | Analyse data quality for a table, completeness, duplicates, stale records | `table`*, `required_fields`, `days_stale`, `async` |
+| `analyze_data_quality` |  | Analyse data quality for a table: completeness, duplicates, stale records | `table`*, `required_fields`, `days_stale`, `async` |
 
 ## Scoped applications
 
@@ -597,7 +597,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_decision_answers` |  | List the answer rows of one decision table. | `decision_sys_id`*, `limit` |
 | `create_decision_table` | Write | Create a Decision Builder decision table (sys_decision). | `name`*, `description`, `active`, `answer_table`, `fields` |
 | `create_decision_input` | Write | Add an input to a decision table (sys_decision_input). | `decision_sys_id`*, `name`*, `type`, `order`, `fields` |
-| `publish_decision_table` | Write | Publish a Decision Builder decision table, sets sys_decision.status to "published". | `decision_sys_id`* |
+| `publish_decision_table` | Write | Publish a Decision Builder decision table: sets sys_decision.status to "published". | `decision_sys_id`* |
 
 ## Playbooks and orchestration
 
@@ -686,7 +686,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `get_instance_scan_findings` |  | List Instance Scan findings (scan_finding) with the check name, category, priority, affected record and details. | `check`, `suite_result`, `result`, `table`, `category`, `priority`, `include_muted`, `limit`, `async` |
 | `get_instance_scan_summary` |  | Summarise the latest Instance Scan results: each saved scan with its latest and previous run and scores, findings grouped by category, priority, check, table and application, trend per check against the previous run,... | `result`, `categories`, `max_results`, `top_checks`, `samples_per_check`, `async` |
 | `run_instance_scan` | Write | Start an Instance Scan through the CI/CD API: a saved suite scan (by suite or combo), a suite against scoped apps or update sets, a point scan of one record, or a full scan. | `scan_type`*, `suite`, `combo_sys_id`, `target_table`, `target_sys_id`, `app_scope_sys_ids`, `update_set_sys_ids`, `async` |
-| `get_ecc_queue` |  | Inspect the ECC queue (ecc_queue), MID server probes/sensors, by state, agent, or topic | `state`, `queue`, `agent`, `topic`, `limit` |
+| `get_ecc_queue` |  | Inspect the ECC queue (ecc_queue): MID server probes/sensors, by state, agent, or topic | `state`, `queue`, `agent`, `topic`, `limit` |
 | `resubmit_ecc_probe` | Write | Re-queue an ECC probe/sensor by setting its state back to ready (ecc_queue). | `sys_id`* |
 | `run_fix_script` | Scripting | Run a saved fix script (sys_script_fix), found by name or sys_id, by executing its script body on the server. | `name`, `sys_id`, `async` |
 
@@ -699,7 +699,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `cmdb_find_duplicates` |  | Find duplicate CIs by matching on specified fields (in-memory grouping) | `ci_class`, `match_fields`, `limit`, `async` |
 | `cmdb_find_orphans` |  | Find CIs with no relationships: scans up to `limit` active CIs of a class and keeps those that are neither parent nor child in cmdb_rel_ci. | `ci_class`, `limit`, `async` |
 | `cmdb_find_stale` |  | Find CIs not updated within a given number of days that are still operational. | `ci_class`, `lifecycle_model`, `days_threshold`, `limit`, `async` |
-| `cmdb_reconcile` | CMDB write | Act on duplicate, stale, or orphan CIs, merge, retire, or remove (requires CMDB_WRITE_ENABLED). | `action`*, `targets`*, `dry_run`, `retire_using`, `async` |
+| `cmdb_reconcile` | CMDB write | Act on duplicate, stale, or orphan CIs: merge, retire, or remove (requires CMDB_WRITE_ENABLED). | `action`*, `targets`*, `dry_run`, `retire_using`, `async` |
 
 ## Service Mapping
 
@@ -855,7 +855,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `ml_train_change_risk` | Write | Start training of the Predictive Intelligence classification solution on change_request, or the solution you name. | `solution_name`, `dry_run`, `async` |
 | `ml_evaluate_model` |  | Get accuracy, training status, and metrics for a trained ML solution | `model_sys_id`* |
 | `ml_model_training_history` |  | Get training run history and accuracy trends for an ML solution over time | `model_sys_id`*, `days` |
-| `ml_virtual_agent_nlu` |  | Analyse Virtual Agent NLU performance, conversation completion rates and fallback metrics | `topic_sys_id`, `days` |
+| `ml_virtual_agent_nlu` |  | Analyse Virtual Agent NLU performance: conversation completion rates and fallback metrics | `topic_sys_id`, `days` |
 | `ml_process_optimization` |  | Identify process bottlenecks using analysis of task durations and reassignment patterns | `table`*, `days` |
 | `ml_similar_incidents` |  | Find similar past incidents using keyword-based matching. | `incident_sys_id`, `short_description`, `limit` |
 | `ml_auto_categorize` |  | Auto-categorize a record based on its description by analysing resolved records of the same table. | `short_description`*, `description`, `table` |
@@ -948,7 +948,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_grc_risks` |  | List GRC risk register entries. | `state`, `category`, `limit` |
 | `get_grc_risk` |  | Get details of a GRC risk including impact, likelihood, and controls | `number_or_sysid`* |
 | `list_grc_controls` |  | List GRC controls, optionally filtered by risk or policy. | `risk_sysid`, `state`, `limit` |
-| `get_threat_intelligence` |  | Query threat intelligence data, IOCs, threat actors, and campaigns | `query`*, `type`, `limit` |
+| `get_threat_intelligence` |  | Query threat intelligence data: IOCs, threat actors, and campaigns | `query`*, `type`, `limit` |
 | `list_security_playbooks` |  | List security response playbooks available to run. | `active`, `category`, `limit` |
 | `get_security_dashboard` |  | Security posture: active security incidents by severity, active vulnerable items by risk rating, KEV items open, and incidents resolved in the period | `days` |
 | `create_grc_risk` | Write | Create a GRC risk entry in the risk register (sn_risk_risk). | `name`*, `category`*, `description`, `impact`, `likelihood`, `owner` |
@@ -979,7 +979,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `update_asset` | Write | Update fields on an IT asset record (alm_asset) by sys_id. | `sys_id`*, `fields`* |
 | `retire_asset` | Write | Retire an asset (mark it disposed or retired). | `sys_id`*, `disposal_reason`, `disposal_date` |
 | `list_software_licenses` |  | List software license records with their compliance status. | `query`, `limit` |
-| `get_license_compliance` |  | Get license compliance summary, purchased vs. | `license_sys_id` |
+| `get_license_compliance` |  | Get license compliance summary: purchased vs. | `license_sys_id` |
 | `list_asset_contracts` |  | List asset maintenance and support contracts (ast_contract). | `asset_sys_id`, `active`, `limit` |
 | `track_asset_lifecycle` | Write | Move an asset (alm_asset) to a new lifecycle stage by setting its install status and substatus: in_stock, in_use, in_maintenance, retired, disposed, missing or in_transit, with optional work notes. | `asset_id`*, `new_stage`*, `notes` |
 | `get_license_optimization` |  | Analyse software license usage and suggest reclaim or reallocation. | `software_name`, `threshold_pct` |
@@ -1042,9 +1042,9 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_portfolios` |  | List Strategic Portfolio Management portfolios (pm_portfolio). | `query`, `limit`, `fields` |
 | `get_portfolio` |  | Get a portfolio (pm_portfolio) by sys_id, with the projects linked to it. | `sys_id`* |
 | `list_programs` |  | List Strategic Portfolio Management programs (pm_program), the groups of related projects, with an optional encoded query. | `query`, `limit`, `fields` |
-| `list_demands` |  | List SPM demands (dmn_demand), the intake pipeline that feeds projects. | `query`, `limit`, `fields` |
+| `list_demands` |  | List SPM demands (dmn_demand): the intake pipeline that feeds projects. | `query`, `limit`, `fields` |
 | `create_demand` | Write | Create an SPM demand (dmn_demand). | `short_description`*, `description`, `fields` |
-| `list_goals` |  | List SPM goals (sn_gf_goal), the strategic goals portfolios and programs align to. | `query`, `limit`, `fields` |
+| `list_goals` |  | List SPM goals (sn_gf_goal): the strategic goals portfolios and programs align to. | `query`, `limit`, `fields` |
 | `list_project_tasks` |  | List project tasks (pm_project_task), optionally scoped to a parent project. | `project_sys_id`, `query`, `limit` |
 
 ## DevOps
@@ -1122,7 +1122,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `create_mobile_layout` | Write | Create a mobile card layout (sys_sg_view_config) for a table, using a card template (sys_sg_view_template, default the first active one). | `name`*, `table`*, `type`, `template`, `description` |
 | `configure_offline_sync` | Write | Configure which records of a table are available offline in mobile: sets the data item offline query condition, and optionally marks a screen available offline and enables offline on an app config. | `table`*, `query`, `max_records`, `data_item`, `screen`, `app_config` |
 | `send_push_notification` | Write | Send a push notification to ServiceNow mobile app users (Now Mobile / Mobile Agent) the way ServiceNow does it: an event fires a push-only notification whose push message carries the text. | `user`, `group`, `users`, `groups`, `title`*, `body`*, `action_url`, `table`, `record_sys_id`, `push_app`, `setup_only` |
-| `get_mobile_analytics` |  | Get mobile app usage analytics, sessions, active users, popular applets | `days` |
+| `get_mobile_analytics` |  | Get mobile app usage analytics: sessions, active users, popular applets | `days` |
 
 ## Surveys and assessments
 
@@ -1141,7 +1141,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `search_servicenow_docs` |  | Search the official ServiceNow product documentation (servicenow.com/docs), API references (GlideRecord, GlideSystem, GlideAjax…), admin & developer guides, encoded-query operators, release notes. | `query`*, `limit`, `product` |
+| `search_servicenow_docs` |  | Search the official ServiceNow product documentation (servicenow.com/docs): API references (GlideRecord, GlideSystem, GlideAjax…), admin & developer guides, encoded-query operators, release notes. | `query`*, `limit`, `product` |
 | `fetch_servicenow_doc` |  | Fetch the full readable text of a specific ServiceNow documentation page. | `ref`, `url`, `maxChars` |
 
 ## ai-platform

@@ -1,15 +1,15 @@
 /**
- * REST API routes — HTTP wrapper around MCP tools, resources, and prompts.
+ * REST API routes: HTTP wrapper around MCP tools, resources, and prompts.
  *
  * Endpoints:
- *   GET  /api/tools          — List all available tools
- *   GET  /api/tools/:name    — Get single tool schema
- *   POST /api/tool           — Execute a tool
- *   GET  /api/resources      — List MCP resources
- *   GET  /api/resource       — Read a resource by URI (?uri=...)
- *   GET  /api/prompts        — List prompts
- *   GET  /api/instances      — List configured ServiceNow instances
- *   POST /api/instances/switch — Switch active instance
+ *   GET  /api/tools: List all available tools
+ *   GET  /api/tools/:name: Get single tool schema
+ *   POST /api/tool: Execute a tool
+ *   GET  /api/resources: List MCP resources
+ *   GET  /api/resource: Read a resource by URI (?uri=...)
+ *   GET  /api/prompts: List prompts
+ *   GET  /api/instances: List configured ServiceNow instances
+ *   POST /api/instances/switch: Switch active instance
  */
 import type { NowAIKitHttpServer } from '../transport/http-server.js';
 import { getCatalogTool, getDiscoveredTool, getTools, executeTool } from '../tools/index.js';

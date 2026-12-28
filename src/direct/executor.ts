@@ -1,11 +1,12 @@
 /**
- * NowAIKit — Direct Execution Engine
+ * NowAIKit: Direct Execution Engine
  *
  * Executes capabilities without MCP by using the ServiceNow client directly.
  * Gathers data from ServiceNow, builds context, sends to LLM.
  *
  * Token savings: ~83% reduction vs MCP mode (no tool schemas sent).
  */
+import { plainPunctuation } from '../reports/punctuation.js';
 import { ServiceNowClient } from '../servicenow/client.js';
 import { loadConfig } from '../cli/config-store.js';
 import type { LlmConfig, LlmMessage, LlmResponse } from './llm-client.js';
@@ -395,7 +396,7 @@ export function createClientFromConfig(instanceName?: string): { client: Service
   const inst = config.instances[name];
   if (!inst) {
     const available = Object.keys(config.instances).join(', ');
-    throw new Error(`Instance "${name}" not found. Available: ${available || 'none — run nowaikit setup'}`);
+    throw new Error(`Instance "${name}" not found. Available: ${available || 'none, run nowaikit setup'}`);
   }
 
   const client = new ServiceNowClient({
@@ -491,6 +492,7 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
       // Repeated here because smaller models drop it from the long instructions, and the report then has no findings list.
       ...(cap?.category === 'scan' || cap?.category === 'review' ? ['Start every finding on its own line with its severity in square brackets and a short title, for example "- [HIGH] Expired certificate for outgoing mail". Use only [CRITICAL], [HIGH], [MEDIUM], [LOW] and [INFO]. Put area names in headings, never in square brackets.'] : []),
       `If a list was cut short or a section is missing, say which one in the "Data coverage" note.`,
+      `Use plain punctuation: commas, colons and full stops, no em dashes or en dashes.`,
     ].join('\n'),
   });
 
@@ -499,7 +501,7 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
   const checked = keepKnownLinks(response.content, data, client.instanceUrl);
 
   return {
-    content: checked.content,
+    content: plainPunctuation(checked.content),
     ...(checked.removed ? { linksRemoved: checked.removed } : {}),
     model: response.model,
     usage: response.usage,

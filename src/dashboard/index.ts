@@ -1,5 +1,5 @@
 /**
- * Dashboard — serves a dark-theme web UI at GET / when HTTP transport is active.
+ * Dashboard: serves a dark-theme web UI at GET / when HTTP transport is active.
  * Self-contained HTML with embedded CSS/JS, no build step required.
  */
 import type { NowAIKitHttpServer } from '../transport/http-server.js';
@@ -74,10 +74,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
     <button class="btn" type="submit">Connect</button>
   </form>
   <div class="grid">
-    <div class="card"><div class="stat" id="tool-count">—</div><div class="stat-label">Available Tools</div></div>
-    <div class="card"><div class="stat" id="resource-count">—</div><div class="stat-label">Resources</div></div>
-    <div class="card"><div class="stat" id="prompt-count">—</div><div class="stat-label">Prompts</div></div>
-    <div class="card"><div class="stat" id="health-status">—</div><div class="stat-label">Server Status</div></div>
+    <div class="card"><div class="stat" id="tool-count">-</div><div class="stat-label">Available Tools</div></div>
+    <div class="card"><div class="stat" id="resource-count">-</div><div class="stat-label">Resources</div></div>
+    <div class="card"><div class="stat" id="prompt-count">-</div><div class="stat-label">Prompts</div></div>
+    <div class="card"><div class="stat" id="health-status">-</div><div class="stat-label">Server Status</div></div>
   </div>
   <div class="card" style="margin-bottom:1.5rem">
     <h2>Tool Explorer</h2>

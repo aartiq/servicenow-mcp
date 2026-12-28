@@ -3,9 +3,9 @@
  * Read: Tier 0. Create/run: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables (may vary by IRM version):
- *   sn_compliance_control       — compliance controls
- *   sn_compliance_control_test  — control tests/attestations
- *   sn_grc_issue                — GRC issues/findings
+ *   sn_compliance_control: compliance controls
+ *   sn_compliance_control_test: control tests/attestations
+ *   sn_grc_issue: GRC issues/findings
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

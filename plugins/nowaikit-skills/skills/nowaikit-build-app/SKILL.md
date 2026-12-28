@@ -1,6 +1,6 @@
 ---
 name: nowaikit-build-app
-description: "Build Scoped App. Build a complete scoped application from scratch, tables, scripts, ACLs, catalog item, tests, and update set packaging. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Build Scoped App. Build a complete scoped application from scratch: tables, scripts, ACLs, catalog item, tests, and update set packaging. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Build Scoped App
@@ -29,7 +29,7 @@ Execute all 7 phases below. After each phase, summarize what was created (name, 
 
 ---
 
-## Phase 1, App Setup
+## Phase 1: App Setup
 
 1. **Create the scoped application** using **create_scoped_app** with:
    - Name: "[name]"
@@ -41,7 +41,7 @@ Execute all 7 phases below. After each phase, summarize what was created (name, 
 
 ---
 
-## Phase 2, Data Model
+## Phase 2: Data Model
 
 Analyze the description ("[description]") and design the data model:
 
@@ -58,7 +58,7 @@ Analyze the description ("[description]") and design the data model:
 
 ---
 
-## Phase 3, Server-Side Logic
+## Phase 3: Server-Side Logic
 
 For each table, create the necessary server-side artifacts:
 
@@ -71,7 +71,7 @@ Use **create_business_rule** for each:
 
 ### Script Includes
 Use **create_script_include** for each:
-- **Utility class** for the app, encapsulate reusable business logic.
+- **Utility class** for the app: encapsulate reusable business logic.
 - **Client-callable Script Include** (extends AbstractAjaxProcessor) for any server data the UI needs.
 - Follow the Class.create() / prototype pattern.
 - Include JSDoc for all public methods.
@@ -82,14 +82,14 @@ Use **create_script_include** for each:
 
 ---
 
-## Phase 4, Client-Side UX
+## Phase 4: Client-Side UX
 
 ### Client Scripts
 Use **create_client_script** for each:
 - **onChange:** dynamic field behavior (show/hide, set mandatory, populate references).
 - **onLoad:** form initialization, user-specific defaults.
 - **onSubmit:** client-side validation (always backed by server-side validation).
-- Use GlideAjax to call the Script Includes from Phase 3, never use synchronous GlideRecord.
+- Use GlideAjax to call the Script Includes from Phase 3: never use synchronous GlideRecord.
 
 ### UI Policies
 Use **create_ui_policy** for each:
@@ -104,7 +104,7 @@ Use **create_ui_action** for each:
 
 ---
 
-## Phase 5, Security
+## Phase 5: Security
 
 Design a comprehensive security model:
 
@@ -131,11 +131,11 @@ Use **create_acl** for each. Create three layers:
    - Managers can see all records in their department.
    - Admins can see everything.
 
-Test each ACL mentally: "Can user X with role Y perform operation Z on this record?", document the expected results.
+Test each ACL mentally: "Can user X with role Y perform operation Z on this record?" - document the expected results.
 
 ---
 
-## Phase 6, Service Catalog
+## Phase 6: Service Catalog
 
 Create a catalog item so end-users can request/interact with the application:
 
@@ -159,10 +159,10 @@ Create a catalog item so end-users can request/interact with the application:
 
 ---
 
-## Phase 7, Quality & Packaging
+## Phase 7: Quality & Packaging
 
 ### Code Review
-Review ALL artifacts created in Phases 2 to 6:
+Review ALL artifacts created in Phases 2-6:
 - No hardcoded sys_ids (use gs.getProperty() or reference qualifiers).
 - No N+1 query patterns in business rules or script includes.
 - No the eval function or dynamic script execution.

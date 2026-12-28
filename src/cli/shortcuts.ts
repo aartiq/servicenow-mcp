@@ -1,11 +1,11 @@
 /**
- * `nowaikit shortcuts` — print all available commands and keyboard shortcuts
+ * `nowaikit shortcuts` - print all available commands and keyboard shortcuts
  * in a nicely formatted table.
  */
 import chalk from 'chalk';
 import { skillGroups } from './skill-list.js';
 
-// Brand colors (matches nowaikit.com — teal/navy palette)
+// Brand colors (matches nowaikit.com, teal/navy palette)
 const teal   = chalk.hex('#00D4AA');
 const bright = chalk.hex('#00B899');
 const dim    = chalk.gray;
@@ -42,7 +42,7 @@ export function runShortcuts(): void {
   console.log(teal.bold('  ██║ ╚███║╚██████╔╝╚███╔███╔╝') + '   ' + gray('██║  ██║██║') + '   ' + teal.bold('██║  ██╗██║   ██║'));
   console.log(teal.bold('  ╚═╝  ╚══╝ ╚═════╝  ╚══╝╚══╝') + '   ' + gray('╚═╝  ╚═╝╚═╝') + '   ' + teal.bold('╚═╝  ╚═╝╚═╝   ╚═╝') + '  ' + teal('✦'));
   console.log('');
-  console.log(`  ${white('Now') + teal.bold('AI') + white('Kit')}  ${dim('—')} ${subtle('All Commands & Shortcuts')}`);
+  console.log(`  ${white('Now') + teal.bold('AI') + white('Kit')}  ${dim('-')} ${subtle('All Commands & Shortcuts')}`);
   console.log('');
   divider();
 

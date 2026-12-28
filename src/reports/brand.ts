@@ -221,7 +221,7 @@ export function findAllEntityMatches(text: string, instanceUrl: string): EntityM
     matches.push({ start: m.index!, end: m.index! + m[0].length, text: m[0], link: buildPropertyLink(instanceUrl, m[0]) });
   }
 
-  // 5. Table names (lowest priority — most prone to false positives)
+  // 5. Table names (lowest priority, most prone to false positives)
   for (const m of text.matchAll(TABLE_NAME_RE)) {
     matches.push({ start: m.index!, end: m.index! + m[0].length, text: m[0], link: buildTableLink(instanceUrl, m[0]) });
   }

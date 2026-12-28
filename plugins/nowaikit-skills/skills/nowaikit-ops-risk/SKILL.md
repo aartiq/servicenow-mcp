@@ -29,7 +29,7 @@ detect conflicts, prepare CAB documentation, and create rollback plans.
 
 Each change is scored across five dimensions on a 1-5 scale:
 
-### Dimension 1, Scope
+### Dimension 1: Scope
 
 | Score | Criteria |
 |-------|----------|
@@ -39,7 +39,7 @@ Each change is scored across five dimensions on a 1-5 scale:
 | 4 | Multiple services, schema changes, new integrations |
 | 5 | Platform-wide impact, core table changes, plugin activation |
 
-### Dimension 2, History
+### Dimension 2: History
 
 | Score | Criteria |
 |-------|----------|
@@ -49,7 +49,7 @@ Each change is scored across five dimensions on a 1-5 scale:
 | 4 | Team has < 75% success rate or first-time change type |
 | 5 | Previous failed changes on same CI, or high-risk team history |
 
-### Dimension 3, Complexity
+### Dimension 3: Complexity
 
 | Score | Criteria |
 |-------|----------|
@@ -59,17 +59,17 @@ Each change is scored across five dimensions on a 1-5 scale:
 | 4 | New integrations, data migrations, ACL restructuring |
 | 5 | Architecture changes, platform upgrade, multi-system coordination |
 
-### Dimension 4, Reversibility
+### Dimension 4: Reversibility
 
 | Score | Criteria |
 |-------|----------|
 | 1 | Fully reversible via update set rollback |
 | 2 | Reversible with minor manual steps |
-| 3 | Partially reversible, some data changes persist |
-| 4 | Difficult to reverse, schema changes, data transformations |
-| 5 | Irreversible, data deletion, third-party system changes |
+| 3 | Partially reversible: some data changes persist |
+| 4 | Difficult to reverse: schema changes, data transformations |
+| 5 | Irreversible: data deletion, third-party system changes |
 
-### Dimension 5, Window
+### Dimension 5: Window
 
 | Score | Criteria |
 |-------|----------|
@@ -84,10 +84,10 @@ Each change is scored across five dimensions on a 1-5 scale:
     Total Risk Score = (Scope + History + Complexity + Reversibility + Window) / 5
 
     Risk Level:
-      1.0 - 2.0  =  LOW, Standard approval, minimal oversight
-      2.1 - 3.0  =  MODERATE, Peer review required, monitoring post-deploy
-      3.1 - 4.0  =  HIGH, CAB approval required, dedicated rollback team
-      4.1 - 5.0  =  CRITICAL, Executive approval, war room during implementation
+      1.0 - 2.0  =  LOW: Standard approval, minimal oversight
+      2.1 - 3.0  =  MODERATE: Peer review required, monitoring post-deploy
+      3.1 - 4.0  =  HIGH: CAB approval required, dedicated rollback team
+      4.1 - 5.0  =  CRITICAL: Executive approval, war room during implementation
 
 ## Conflict Detection
 
@@ -165,13 +165,13 @@ When action is prepare-cab, generate a complete CAB submission:
 
 When action is plan-rollback, generate a detailed rollback plan:
 
-- **Rollback triggers**, specific conditions that mandate a rollback
-- **Decision authority**, who can authorize the rollback
-- **Pre-rollback checklist**, data backups, user notification, etc.
-- **Rollback steps**, ordered list with estimated duration per step
-- **Verification steps**, how to confirm the system is back to baseline
-- **Communication plan**, who to notify at each stage
-- **Partial rollback options**, if only some changes need reverting
+- **Rollback triggers**: specific conditions that mandate a rollback
+- **Decision authority**: who can authorize the rollback
+- **Pre-rollback checklist**: data backups, user notification, etc.
+- **Rollback steps**: ordered list with estimated duration per step
+- **Verification steps**: how to confirm the system is back to baseline
+- **Communication plan**: who to notify at each stage
+- **Partial rollback options**: if only some changes need reverting
 
 ## Tools I Use
 

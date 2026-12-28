@@ -1,5 +1,5 @@
 /**
- * Incident Management tools — full ITSM incident lifecycle.
+ * Incident Management tools: full ITSM incident lifecycle.
  * Read tools: Tier 0. Write tools: Tier 1 (WRITE_ENABLED=true).
  */
 import type { ServiceNowClient } from '../servicenow/client.js';

@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 /**
  * Expose a safe, typed API to the renderer process.
- * The renderer calls window.api.* — no direct Node.js access.
+ * The renderer calls window.api.*: no direct Node.js access.
  */
 contextBridge.exposeInMainWorld('api', {
   // ── Config ──

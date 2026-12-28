@@ -1,6 +1,6 @@
 ---
 name: nowaikit-scan-cmdb
-description: "CMDB Health Scan. CMDB health assessment, stale CIs, broken relationships, data quality, orphan detection, class compliance. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "CMDB Health Scan. CMDB health assessment: stale CIs, broken relationships, data quality, orphan detection, class compliance. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # CMDB Health Scan
@@ -24,7 +24,7 @@ get_cmdb_data_foundations, get_csdm_health, cmdb_find_duplicates, cmdb_find_orph
 **CI Class Filter:** Filtered to CI class: [ci_class]
 
 This capability performs a comprehensive health assessment of the Configuration
-Management Database (CMDB). The CMDB is the foundation of ITSM, incident routing,
+Management Database (CMDB). The CMDB is the foundation of ITSM: incident routing,
 change impact analysis, service mapping, and asset management all depend on accurate
 CI data and relationships.
 
@@ -100,16 +100,18 @@ Focus on [ci_class] and its child classes.
 Use query_records and run_aggregate_query with date-based filters to find stale CIs:
 
 ### Staleness Thresholds
-- **Critical (>180 days):** CIs not updated (sys_updated_on) in 180+ days, likely decommissioned
+- **Critical (>180 days):** CIs not updated (sys_updated_on) in 180+ days: likely decommissioned
   but not retired. Hardware decomposes, software is unpatched, yet CMDB shows "operational".
-- **High (90-180 days):** CIs not updated in 90-180 days, discovery may have lost track
-- **Medium (60-90 days):** CIs not updated in 60-90 days, monitor for continued staleness
+- **High (90-180 days):** CIs not updated in 90-180 days: discovery may have lost track
+- **Medium (60-90 days):** CIs not updated in 60-90 days: monitor for continued staleness
 
 ### Stale CI Categories
-- **Never discovered:** CIs where last_discovered is empty AND discovery_source is empty, manually created, never validated by any automated source
-- **Discovery lost:** CIs where last_discovered is > 90 days ago but discovery_source is set, discovery stopped finding this CI (decommissioned? network change? credential issue?)
+- **Never discovered:** CIs where last_discovered is empty AND discovery_source is empty
+  - manually created, never validated by any automated source
+- **Discovery lost:** CIs where last_discovered is > 90 days ago but discovery_source is set
+  - discovery stopped finding this CI (decommissioned? network change? credential issue?)
 - **No recent changes:** CIs where sys_updated_on is > 90 days and operational_status is
-  still "Operational", if truly operational, something should be updating it
+  still "Operational" - if truly operational, something should be updating it
 - **Zombie CIs:** CIs that are Retired in CMDB but still have active incidents, change requests,
   or relationships pointing to them
 
@@ -142,7 +144,8 @@ Query cmdb_rel_type and cmdb_rel_ci for counts by type:
 | Managed by::Manages | CI → Management tool | Server managed by monitoring tool |
 
 ### Orphaned CIs
-- CIs with ZERO relationships (no parent, no child, no dependency), an isolated CI is likely missing connections or is stale
+- CIs with ZERO relationships (no parent, no child, no dependency)
+  - an isolated CI is likely missing connections or is stale
 - Servers with no "Runs on" children (nothing running on them?)
 - Applications with no "Runs on" parent (where does this app run?)
 - Business services with no "Depends on" relationships (service with no infrastructure?)
@@ -153,12 +156,12 @@ Query cmdb_rel_type and cmdb_rel_ci for counts by type:
 - Relationships where parent or child CI has a legacy hardware status of Retired but relationship is active
 
 ### Circular Dependencies
-- A depends on B, B depends on C, C depends on A, circular dependency chain
+- A depends on B, B depends on C, C depends on A: circular dependency chain
 - Self-referencing relationships (CI related to itself)
 - Bidirectional "Depends on" between same CIs (A depends on B AND B depends on A)
 
 ### Relationship Anomalies
-- CIs with > 100 relationships, possible data quality issue or misconfigured discovery
+- CIs with > 100 relationships: possible data quality issue or misconfigured discovery
 - Duplicate relationships (same parent, child, and type appearing multiple times)
 - Wrong relationship type (e.g., a server "Depends on" a desktop, unlikely)
 - Cross-class relationship violations (e.g., "Runs on" between two services instead of app→server)
@@ -175,33 +178,33 @@ Use check_table_completeness, query_records, and run_aggregate_query to evaluate
 For each major CI class, check completeness of key fields:
 
 **Server CIs (cmdb_ci_server and children):**
-- name, must be populated (flag empty)
-- ip_address, critical for discovery and network mapping
-- os, operating system must be set
-- os_version, needed for patch management and vulnerability scanning
-- serial_number, hardware tracking and asset management
-- cpu_count, ram, disk_space, capacity planning
-- location, physical or logical location
-- assigned_to or managed_by, ownership accountability
-- operational_status, must reflect reality
-- environment, dev/test/staging/production classification
+- name - must be populated (flag empty)
+- ip_address - critical for discovery and network mapping
+- os - operating system must be set
+- os_version - needed for patch management and vulnerability scanning
+- serial_number - hardware tracking and asset management
+- cpu_count, ram, disk_space - capacity planning
+- location - physical or logical location
+- assigned_to or managed_by - ownership accountability
+- operational_status - must reflect reality
+- environment - dev/test/staging/production classification
 
 **Application CIs (cmdb_ci_appl and children):**
-- name, version, identification
+- name, version - identification
 - the directory field, where the software lives
-- running_process, how to identify it
-- tcp_port, network footprint
+- running_process - how to identify it
+- tcp_port - network footprint
 
 **Service CIs (cmdb_ci_service and children):**
-- name, owned_by, managed_by, accountability
-- operational_status, business_criticality, importance rating
+- name, owned_by, managed_by - accountability
+- operational_status, business_criticality - importance rating
 
 ### Duplicate Detection
-- CIs with the same name AND sys_class_name, potential duplicates
-- CIs with the same serial_number, same hardware registered twice
-- CIs with the same ip_address within the same class, IP conflict or duplicate
-- CIs with the same mac_address, same NIC registered on multiple CIs
-- CIs with the same FQDN (fqdn field), DNS name collision
+- CIs with the same name AND sys_class_name - potential duplicates
+- CIs with the same serial_number - same hardware registered twice
+- CIs with the same ip_address within the same class: IP conflict or duplicate
+- CIs with the same mac_address - same NIC registered on multiple CIs
+- CIs with the same FQDN (fqdn field): DNS name collision
 
 ### Invalid Data Patterns
 - IP addresses that are obviously wrong: 0.0.0.0, 127.0.0.1 (for non-localhost CIs),
@@ -261,12 +264,12 @@ Use query_records and run_aggregate_query to assess discovery health:
 ### Reconciliation Health
 **Identification and Reconciliation Engine (IRE) rules:**
 - Query cmdb_identifier for reconciliation rules
-- Check for CI classes without identification rules, these CIs cannot be reconciled, leading to duplicates
+- Check for CI classes without identification rules: these CIs cannot be reconciled, leading to duplicates
 - Check for overly broad identification rules (matching on name alone creates false merges)
 - Check for overly narrow rules (matching on multiple fields that are often empty creates duplicates)
 
 ### Unreconciled CIs
-- CIs in cmdb_ci with duplicate_of populated, known duplicates awaiting merge
+- CIs in cmdb_ci with duplicate_of populated: known duplicates awaiting merge
 - CIs flagged by reconciliation as "possible duplicate" but not yet resolved
 - CIs from import sets that failed reconciliation and created duplicates
 
@@ -284,7 +287,8 @@ Use query_records and run_aggregate_query to assess discovery health:
 Assess whether the CMDB can support accurate impact analysis and service mapping:
 
 ### Business Service Coverage
-- Business services (cmdb_ci_service_business) with no "Depends on" relationships, these services have no mapped infrastructure, making impact analysis useless
+- Business services (cmdb_ci_service_business) with no "Depends on" relationships
+  - these services have no mapped infrastructure, making impact analysis useless
 - Business services with relationships only to other services (no infrastructure depth)
 - Business services with > 500 dependency relationships (too broad, noisy impact)
 
@@ -343,16 +347,16 @@ Compile ALL findings into this structure:
       Recommendation:  [specific fix, bulk update, re-discovery, class change, etc.]
 
     SEVERITY DEFINITIONS
-      CRITICAL, CMDB data actively causing wrong decisions (impact analysis, routing, licensing)
-      HIGH, Significant data gaps that undermine CMDB reliability
-      MEDIUM, Data quality issues that should be addressed proactively
-      LOW, Housekeeping items; address during regular CMDB maintenance
+      CRITICAL: CMDB data actively causing wrong decisions (impact analysis, routing, licensing)
+      HIGH: Significant data gaps that undermine CMDB reliability
+      MEDIUM: Data quality issues that should be addressed proactively
+      LOW: Housekeeping items; address during regular CMDB maintenance
 
     REMEDIATION ROADMAP
-    1. [Critical items, fix within 1 week]
-    2. [High items, fix within 2 weeks]
-    3. [Medium items, plan for next maintenance cycle]
-    4. [Low items, address opportunistically]
+    1. [Critical items: fix within 1 week]
+    2. [High items: fix within 2 weeks]
+    3. [Medium items: plan for next maintenance cycle]
+    4. [Low items: address opportunistically]
 
 ---
 

@@ -4,7 +4,7 @@
  *
  * A note on scope: ServiceNow does not expose a public inbound REST API for running
  * Now Assist skills (summarize / resolution suggestion / work-note drafting) or for
- * triggering Agentic workflows — those run through server-side script APIs
+ * triggering Agentic workflows: those run through server-side script APIs
  * (sn_one_extend.OneExtendUtil / AiAgentRuntimeUtil) that a customer must wrap in a
  * Scripted REST resource. So instead of calling fabricated endpoints, the tools here
  * read real ServiceNow tables:
@@ -162,7 +162,7 @@ export async function executeNowAssistToolCall(
   name: string,
   args: Record<string, any>
 ): Promise<any> {
-  // Only gate Now Assist tools — return null for unrelated tools so dispatch continues
+  // Only gate Now Assist tools: return null for unrelated tools so dispatch continues
   if (!NOW_ASSIST_TOOL_NAMES.has(name)) return null;
   requireNowAssist();
 

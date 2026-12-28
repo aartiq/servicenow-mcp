@@ -91,20 +91,20 @@ export function AuditLog() {
               {filtered.map((log, i) => (
                 <tr key={i}>
                   <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>
-                    {log.ts ? new Date(log.ts).toLocaleString() : '—'}
+                    {log.ts ? new Date(log.ts).toLocaleString() : '-'}
                   </td>
                   <td><span className="code">{log.event}</span></td>
-                  <td>{log.tool ? <span className="code">{log.tool}</span> : '—'}</td>
-                  <td>{log.instance || '—'}</td>
-                  <td>{log.user || '—'}</td>
+                  <td>{log.tool ? <span className="code">{log.tool}</span> : '-'}</td>
+                  <td>{log.instance || '-'}</td>
+                  <td>{log.user || '-'}</td>
                   <td>
                     {log.success !== undefined ? (
                       <span className={`badge ${log.success ? 'badge-green' : 'badge-red'}`}>
                         {log.success ? 'OK' : 'Error'}
                       </span>
-                    ) : '—'}
+                    ) : '-'}
                   </td>
-                  <td>{log.durationMs ? `${log.durationMs}ms` : '—'}</td>
+                  <td>{log.durationMs ? `${log.durationMs}ms` : '-'}</td>
                 </tr>
               ))}
             </tbody>

@@ -2,8 +2,8 @@
  * SLA / OLA management tools. Read tools: Tier 0. Create/update: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables:
- *   contract_sla — SLA/OLA definitions
- *   task_sla     — live SLA instances attached to tasks (percent, breach, stage)
+ *   contract_sla: SLA/OLA definitions
+ *   task_sla: live SLA instances attached to tasks (percent, breach, stage)
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
@@ -59,7 +59,7 @@ export function getSlaToolDefinitions() {
     },
     {
       name: 'get_task_sla',
-      description: 'Get live SLA instances (task_sla) for a task — percent complete, breach status, stage, planned end',
+      description: 'Get live SLA instances (task_sla) for a task: percent complete, breach status, stage, planned end',
       inputSchema: {
         type: 'object',
         properties: {

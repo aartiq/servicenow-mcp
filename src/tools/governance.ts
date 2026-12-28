@@ -1,5 +1,5 @@
 /**
- * Governance & multi-instance tools — bulk writes with rollback, and
+ * Governance & multi-instance tools: bulk writes with rollback, and
  * cross-instance comparison. Built on the existing client + safety layer.
  */
 import type { ServiceNowClient } from '../servicenow/client.js';

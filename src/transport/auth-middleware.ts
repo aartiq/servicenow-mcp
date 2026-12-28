@@ -69,7 +69,7 @@ function withinRateLimit(req: IncomingMessage): boolean {
 export function authMiddleware(req: AuthRequest, res: ServerResponse, next: () => void): void {
   const keys = configuredKeys();
 
-  // No API key configured — dev mode, skip auth (but still rate-limit lightly).
+  // No API key configured: dev mode, skip auth (but still rate-limit lightly).
   if (keys.length === 0) {
     req.authenticated = true;
     return next();

@@ -107,7 +107,7 @@ export class ServerManager {
     try {
       const env = { ...process.env, ...this.buildEnv(instance) };
 
-      // Server directory — contains package.json ("type":"module") and node_modules
+      // Server directory: contains package.json ("type":"module") and node_modules
       const serverDir = join(serverPath, '..');
 
       // Resolve Node.js binary for the server process.

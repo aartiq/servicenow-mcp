@@ -5,7 +5,7 @@
  * performs per-user identity), each inbound HTTP request can carry the user's
  * ServiceNow token and a resolved permission policy. This module threads that
  * per-request context to the ServiceNow client and the permission checks via
- * AsyncLocalStorage — without changing any tool signatures.
+ * AsyncLocalStorage: without changing any tool signatures.
  *
  * Fully opt-in: only active when DELEGATED_AUTH=true AND a context is present.
  * In stdio / normal single-user mode there is no context, so behaviour is

@@ -1,5 +1,5 @@
 /**
- * Performance Analytics & Dashboards tools — PA indicators, scorecards, KPIs, and dashboards.
+ * Performance Analytics & Dashboards tools: PA indicators, scorecards, KPIs, and dashboards.
  * All read-only tools: Tier 0.
  * Inspired by snow-flow's "Analysis" category: KPI management, Performance Analytics, dashboards.
  */
@@ -225,7 +225,7 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'get_pa_scorecard',
       description:
-        'Get current scorecard data for a PA indicator — returns current value, target, trend direction',
+        'Get current scorecard data for a PA indicator: returns current value, target, trend direction',
       inputSchema: {
         type: 'object',
         properties: {
@@ -425,7 +425,7 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'check_table_completeness',
       description:
-        'Analyze data quality and field completeness for a ServiceNow table — ' +
+        'Analyze data quality and field completeness for a ServiceNow table: ' +
         'returns percentage of non-empty values per field',
       inputSchema: {
         type: 'object',
@@ -462,7 +462,7 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'compare_record_counts',
       description:
-        'Compare record counts across multiple ServiceNow tables or time periods — useful for capacity planning',
+        'Compare record counts across multiple ServiceNow tables or time periods: useful for capacity planning',
       inputSchema: {
         type: 'object',
         properties: {

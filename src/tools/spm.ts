@@ -3,13 +3,13 @@
  *
  * These make the SPM layer first-class rather than requiring generic table access. Every table below
  * was verified on a live instance:
- *   pm_portfolio      — Portfolio
- *   pm_program        — Program (extends planned_task)
- *   pm_project        — Project (handled in agile.ts: create/list/update_project)
- *   pm_project_task   — Project Task (extends planned_task)
- *   dmn_demand        — Demand (extends task)
- *   sn_gf_goal        — Goal
- *   pm_m2m_portfolio_project — Portfolio to Project relationships
+ *   pm_portfolio: Portfolio
+ *   pm_program: Program (extends planned_task)
+ *   pm_project: Project (handled in agile.ts: create/list/update_project)
+ *   pm_project_task: Project Task (extends planned_task)
+ *   dmn_demand: Demand (extends task)
+ *   sn_gf_goal: Goal
+ *   pm_m2m_portfolio_project: Portfolio to Project relationships
  *
  * Reads are Tier 0. Writes (create_demand) require WRITE_ENABLED=true.
  */
@@ -58,7 +58,7 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'list_demands',
-      description: 'List SPM demands (dmn_demand) — the intake pipeline that feeds projects.',
+      description: 'List SPM demands (dmn_demand): the intake pipeline that feeds projects.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -83,7 +83,7 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'list_goals',
-      description: 'List SPM goals (sn_gf_goal) — the strategic goals portfolios and programs align to.',
+      description: 'List SPM goals (sn_gf_goal): the strategic goals portfolios and programs align to.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -121,7 +121,7 @@ export async function executeSpmToolCall(
     case 'get_portfolio': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const portfolio = await client.getRecord('pm_portfolio', args.sys_id);
-      // Linked projects via the m2m table (best-effort — absent on some releases).
+      // Linked projects via the m2m table (best-effort, absent on some releases).
       let projects: any[] = [];
       try {
         const m2m = await client.queryRecords({ table: 'pm_m2m_portfolio_project', query: `portfolio=${qv(args.sys_id)}`, limit: 200, fields: 'project' });

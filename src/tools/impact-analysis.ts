@@ -1,5 +1,5 @@
 /**
- * Impact analysis — static dependency search over ServiceNow metadata.
+ * Impact analysis: static dependency search over ServiceNow metadata.
  *
  * Answers "what depends on this, and what could break if I change it?" BEFORE a delete,
  * rename or refactor, by tracing references across the platform's config tables (business
@@ -7,7 +7,7 @@
  * widgets) and update sets.
  *
  * All tools are read-only (they only query metadata tables), so no write tier is required.
- * Every sub-query is guarded individually — a missing plugin/table degrades that one lane
+ * Every sub-query is guarded individually: a missing plugin/table degrades that one lane
  * to an { error } note instead of failing the whole call.
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
@@ -72,7 +72,7 @@ export function getImpactAnalysisToolDefinitions() {
   return [
     {
       name: 'list_table_config',
-      description: 'List every configuration artifact on a table — business rules, client scripts, UI policies, ACLs, UI actions, data policies, and dictionary fields — with per-type counts. Use it to see what depends on a table before changing or removing it. This is config/metadata impact, not CMDB CI impact. Each lane returns {count, records} or {error} if that table/plugin is unavailable.',
+      description: 'List every configuration artifact on a table: business rules, client scripts, UI policies, ACLs, UI actions, data policies, and dictionary fields, with per-type counts. Use it to see what depends on a table before changing or removing it. This is config/metadata impact, not CMDB CI impact. Each lane returns {count, records} or {error} if that table/plugin is unavailable.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -84,7 +84,7 @@ export function getImpactAnalysisToolDefinitions() {
     },
     {
       name: 'find_field_references',
-      description: 'Find where a table field is used — its dictionary entry plus any scripts (business rules, script includes, client scripts, UI actions, widgets) that mention the field name. Use it before renaming or removing a field. Script matches are substring (LIKE) hits, so expect false positives (comments, similarly-named symbols) and misses for dynamically-built references; treat results as candidates to review, not a definitive list.',
+      description: 'Find where a table field is used: its dictionary entry plus any scripts (business rules, script includes, client scripts, UI actions, widgets) that mention the field name. Use it before renaming or removing a field. Script matches are substring (LIKE) hits, so expect false positives (comments, similarly-named symbols) and misses for dynamically-built references; treat results as candidates to review, not a definitive list.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -97,7 +97,7 @@ export function getImpactAnalysisToolDefinitions() {
     },
     {
       name: 'find_script_references',
-      description: 'Find what references a Script Include or named artifact — scans script-bearing config tables for textual use of the name. Use it before renaming or deleting a Script Include, Script Action, etc. Matches are substring (LIKE) hits, so treat them as candidates to review (false positives from comments/similar names; misses for dynamic references).',
+      description: 'Find what references a Script Include or named artifact: scans script-bearing config tables for textual use of the name. Use it before renaming or deleting a Script Include, Script Action, etc. Matches are substring (LIKE) hits, so treat them as candidates to review (false positives from comments/similar names; misses for dynamic references).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -121,7 +121,7 @@ export function getImpactAnalysisToolDefinitions() {
     },
     {
       name: 'find_property_usage',
-      description: 'Find scripts that read a system property (sys_properties) by name, plus the property record itself. Use it before changing or removing a property. Matches are substring (LIKE) hits — candidates to review, not definitive.',
+      description: 'Find scripts that read a system property (sys_properties) by name, plus the property record itself. Use it before changing or removing a property. Matches are substring (LIKE) hits: candidates to review, not definitive.',
       inputSchema: {
         type: 'object',
         properties: {

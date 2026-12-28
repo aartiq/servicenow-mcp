@@ -1,5 +1,5 @@
 /**
- * Schema Cache — TTL-based in-memory cache for discovered table schemas.
+ * Schema Cache: TTL-based in-memory cache for discovered table schemas.
  * Used by the dynamic schema discovery tool to avoid re-querying on every call.
  */
 

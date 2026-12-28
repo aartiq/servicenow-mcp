@@ -1,5 +1,5 @@
 /**
- * A2A Agent Card generator — exposes NowAIKit capabilities as an A2A agent.
+ * A2A Agent Card generator: exposes NowAIKit capabilities as an A2A agent.
  * Maps MCP tool domains to A2A skills.
  */
 import type { AgentCard, AgentSkill } from './types.js';

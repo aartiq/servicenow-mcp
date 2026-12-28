@@ -1,12 +1,12 @@
 /**
- * Service Mapping / application-service tools — parity with ServiceNow's first-party
+ * Service Mapping / application-service tools: parity with ServiceNow's first-party
  * CMDB (Service Mapping) MCP server. Read: Tier 0. Create: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables:
- *   cmdb_ci_service_auto — discovered application services
- *   svc_ci_assoc         — CI ↔ application-service membership
- *   cmdb_rel_ci          — CI relationships
- *   cmdb_class_info      — CMDB class metadata (for class suggestion)
+ *   cmdb_ci_service_auto: discovered application services
+ *   svc_ci_assoc: CI ↔ application-service membership
+ *   cmdb_rel_ci: CI relationships
+ *   cmdb_class_info: CMDB class metadata (for class suggestion)
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

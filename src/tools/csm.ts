@@ -1,5 +1,5 @@
 /**
- * Customer Service Management (CSM) tools — cases, consumers, accounts, and contacts.
+ * Customer Service Management (CSM) tools: cases, consumers, accounts, and contacts.
  * Read tools: Tier 0. Write tools: Tier 1 (WRITE_ENABLED=true).
  */
 import type { ServiceNowClient } from '../servicenow/client.js';

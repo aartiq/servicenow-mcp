@@ -289,7 +289,7 @@ function registerIpcHandlers() {
 CRITICAL RULES:
 1. ALWAYS use tools to fetch real data. NEVER make up or guess data.
 2. After getting results, summarize clearly for the user.
-3. Do NOT add filters the user did not ask for. If they say "open incidents", query ALL open incidents — do NOT filter by assigned_to unless they explicitly say "my" or "assigned to me".
+3. Do NOT add filters the user did not ask for. If they say "open incidents", query ALL open incidents: do NOT filter by assigned_to unless they explicitly say "my" or "assigned to me".
 
 HOW TO QUERY DATA:
 - Use "query_records" tool with the correct table name:

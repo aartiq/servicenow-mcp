@@ -295,7 +295,7 @@ export function createServer(options: CreateServerOptions = {}): Server {
 
       // MCP progress notifications: if the client passed a progressToken and this
       // is a long-running tool, emit periodic heartbeats so the UI shows activity.
-      // Purely additive — when no token is sent the path below behaves as before.
+      // Purely additive: when no token is sent the path below behaves as before.
       const progressToken = ctx.mcpReq._meta?.progressToken;
       const trackProgress = progressToken !== undefined && longRunning;
       let heartbeat: ReturnType<typeof setInterval> | undefined;

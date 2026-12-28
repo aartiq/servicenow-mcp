@@ -32,7 +32,7 @@ interface FormState {
 }
 
 const PACKAGES = [
-  { value: 'full', label: 'Full — all 500+ tools' },
+  { value: 'full', label: 'Full: all 500+ tools' },
   { value: 'service_desk', label: 'Service Desk' },
   { value: 'change_coordinator', label: 'Change Coordinator' },
   { value: 'platform_developer', label: 'Platform Developer' },
@@ -43,7 +43,7 @@ const PACKAGES = [
 const STEPS: Step[] = ['welcome', 'url', 'auth', 'creds', 'test', 'role', 'clients', 'done'];
 
 const ENVIRONMENTS = [
-  { value: '', label: '— Select —' },
+  { value: '', label: '- Select: ' },
   { value: 'prod', label: 'Production' },
   { value: 'staging', label: 'Staging' },
   { value: 'uat', label: 'UAT' },
@@ -106,16 +106,16 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
           setTestMsg(result.error ?? 'Connection failed');
         }
       } else {
-        // Browser mode — attempt a basic fetch test
+        // Browser mode: attempt a basic fetch test
         try {
           const resp = await fetch(`${form.instanceUrl}/api/now/table/sys_properties?sysparm_limit=1`, {
             headers: form.username ? { 'Authorization': 'Basic ' + btoa(`${form.username}:${form.password}`) } : {},
           });
           if (resp.ok) { setTestStatus('ok'); setTestMsg('Connection successful'); }
-          else { setTestStatus('fail'); setTestMsg(`HTTP ${resp.status} — check credentials`); }
+          else { setTestStatus('fail'); setTestMsg(`HTTP ${resp.status}: check credentials`); }
         } catch {
           setTestStatus('fail');
-          setTestMsg('Could not reach instance — check URL and CORS settings');
+          setTestMsg('Could not reach instance: check URL and CORS settings');
         }
       }
     } catch (err) {
@@ -168,7 +168,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
   return (
     <div style={styles.container}>
       <div style={styles.card}>
-        {/* Close button — always visible when onClose is available */}
+        {/* Close button: always visible when onClose is available */}
         {onClose && step !== 'done' && (
           <button onClick={onClose} style={{ position:'absolute', top:12, right:12, background:'transparent', border:'none', color:'var(--dim)', fontSize:'1.2rem', cursor:'pointer', padding:'4px 8px', borderRadius:4, zIndex:10 }} title="Close">✕</button>
         )}
@@ -269,7 +269,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             ))}
             <br />
             <label style={styles.label}>Execution Context</label>
-            {([['service-account', 'Service account — shared credentials (default)'], ['per-user', 'Per-user — each user runs in their own ServiceNow context (enterprise)'], ['impersonation', 'Impersonation — service account + user ACL context']] as [AuthMode, string][]).map(([v, l]) => (
+            {([['service-account', 'Service account, shared credentials (default)'], ['per-user', 'Per-user, each user runs in their own ServiceNow context (enterprise)'], ['impersonation', 'Impersonation, service account + user ACL context']] as [AuthMode, string][]).map(([v, l]) => (
               <label key={v} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10, cursor: 'pointer' }}>
                 <input type="radio" style={{ marginTop: 3 }} checked={form.authMode === v} onChange={() => update('authMode', v)} />
                 <span style={{ fontSize: '0.875rem', color: 'var(--text2)' }}>{l}</span>

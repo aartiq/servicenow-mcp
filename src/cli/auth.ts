@@ -1,9 +1,9 @@
 /**
- * `nowaikit auth` subcommands — per-user OAuth / login management.
+ * `nowaikit auth` subcommands: per-user OAuth / login management.
  *
- * login  — opens browser to ServiceNow OAuth consent, stores token
- * logout — removes stored token
- * whoami — show which ServiceNow user is currently authenticated
+ * login: opens browser to ServiceNow OAuth consent, stores token
+ * logout: removes stored token
+ * whoami: show which ServiceNow user is currently authenticated
  */
 import { confirm, input, password, select } from '@inquirer/prompts';
 import chalk from 'chalk';
@@ -26,7 +26,7 @@ function openBrowser(url: string): void {
     if (process.platform === 'darwin') {
       spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
     } else if (process.platform === 'win32') {
-      // NOT `cmd /c start` — cmd treats the `&` in an OAuth URL as a command separator and breaks it.
+      // NOT `cmd /c start` - cmd treats the `&` in an OAuth URL as a command separator and breaks it.
       // rundll32 gets the full URL as a single argument, so query strings survive intact.
       spawn('rundll32', ['url.dll,FileProtocolHandler', url], { stdio: 'ignore', detached: true }).unref();
     } else {
@@ -144,7 +144,7 @@ export async function authLogin(opts: { instance?: string; browser?: boolean } =
     return;
   }
 
-  // Pick by the unique instance NAME, not the URL — several instances can share one instanceUrl
+  // Pick by the unique instance NAME, not the URL: several instances can share one instanceUrl
   // (e.g. a basic and an OAuth config for the same box), and keying on the URL would resolve to the
   // wrong one (the first match), silently using the wrong auth method.
   const instanceName = opts.instance
@@ -177,7 +177,7 @@ export async function authLogin(opts: { instance?: string; browser?: boolean } =
   console.log('');
 
   if (instance.authMethod === 'oauth' && instance.clientId) {
-    // OAuth Authorization Code flow — open browser.
+    // OAuth Authorization Code flow: open browser.
     // PKCE is added ONLY for public clients (no client secret configured), so existing
     // confidential-client setups keep the exact same request they use today.
     const usePkce = !instance.clientSecret;
@@ -194,7 +194,7 @@ export async function authLogin(opts: { instance?: string; browser?: boolean } =
       `&state=${state}` +
       (usePkce ? `&code_challenge=${codeChallenge}&code_challenge_method=S256` : '');
 
-    // Preferred: loopback capture (RFC 8252) — open the browser and grab the code automatically,
+    // Preferred: loopback capture (RFC 8252), open the browser and grab the code automatically,
     // no copy/paste. Falls back to manual paste if the local port can't bind or the flow times out.
     let code: string;
     try {
@@ -330,7 +330,7 @@ export async function authTest(opts: { instance?: string } = {}): Promise<void> 
     console.log(chalk.red('  ✗ No stored token.') + chalk.dim('  Run `nowaikit auth login`.'));
     return;
   }
-  const expiredNote = Date.now() > stored.expiresAt ? chalk.yellow(' (expired — will try to refresh)') : '';
+  const expiredNote = Date.now() > stored.expiresAt ? chalk.yellow(' (expired, will try to refresh)') : '';
   console.log(chalk.green(`  ✓ Stored token for ${chalk.bold(stored.snUser)}`) + expiredNote);
 
   // 2. obtain a valid token (refreshes OAuth if needed)
@@ -352,8 +352,8 @@ export async function authTest(opts: { instance?: string } = {}): Promise<void> 
     } else if (resp.status === 401) {
       console.log(chalk.red('  ✗ Live call returned 401 Unauthorized.'));
       console.log(chalk.dim(isBasic
-        ? '    Basic credentials rejected — likely an SSO/federated account (no local password) or the basic-auth restriction. Switch this connection to OAuth.'
-        : '    Token rejected — run `nowaikit auth login` to re-authenticate.'));
+        ? '    Basic credentials rejected: likely an SSO/federated account (no local password) or the basic-auth restriction. Switch this connection to OAuth.'
+        : '    Token rejected: run `nowaikit auth login` to re-authenticate.'));
     } else if (resp.status === 403) {
       console.log(chalk.red('  ✗ Live call returned 403 Forbidden.'));
       console.log(chalk.dim('    Authenticated but not authorized. For OAuth, uncheck "Enforce Token Restriction" on the OAuth app; otherwise check the user\'s roles/ACLs.'));
@@ -390,7 +390,7 @@ export async function authTest(opts: { instance?: string } = {}): Promise<void> 
 }
 
 /**
- * Per-user basic-auth login — the fallback that needs NO OAuth app on the instance. The user enters
+ * Per-user basic-auth login: the fallback that needs NO OAuth app on the instance. The user enters
  * their own ServiceNow username and password, so queries still run in their own permission context.
  * Works only where the instance permits basic REST auth and the user has a local password; on
  * SSO-only / MFA-enforced instances this is not available and the OAuth app (or Entra) is required.

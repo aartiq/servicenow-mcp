@@ -2,9 +2,9 @@
  * Surveys & Assessments (CSAT/experience). Read: Tier 0. Create/send: Tier 1.
  *
  * Tables:
- *   asmt_metric_type                    — survey/assessment definitions
- *   asmt_assessment_instance            — issued survey/assessment instances
- *   asmt_assessment_instance_question   — per-question responses/scores
+ *   asmt_metric_type: survey/assessment definitions
+ *   asmt_assessment_instance: issued survey/assessment instances
+ *   asmt_assessment_instance_question: per-question responses/scores
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

@@ -886,7 +886,7 @@ const server = http.createServer((req, res) => {
     return true;
   };
 
-  // Claude Code subscription (local claude CLI) — spawns claude with the NowAIKit MCP loaded.
+  // Claude Code subscription (local claude CLI): spawns claude with the NowAIKit MCP loaded.
   if (req.url === '/api/ai/claude-cli' && req.method === 'POST') {
     if (!proxySecurityCheck()) return;
     handleClaudeCli(req, res);

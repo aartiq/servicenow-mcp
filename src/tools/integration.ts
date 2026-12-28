@@ -1,5 +1,5 @@
 /**
- * Integration tools — REST Messages, Transform Maps, Import Sets, and Event Registry.
+ * Integration tools: REST Messages, Transform Maps, Import Sets, and Event Registry.
  * Read tools: Tier 0. Write tools: Tier 1 (WRITE_ENABLED=true).
  * Inspired by snow-flow's "Automation/Integration" category.
  */

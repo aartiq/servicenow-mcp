@@ -109,7 +109,7 @@ export function getCatalogToolDefinitions() {
           },
           approver_type: {
             type: 'string',
-            description: '"user" | "group" — whether the approver is a user or a group',
+            description: '"user" | "group" - whether the approver is a user or a group',
           },
           approver: {
             type: 'string',

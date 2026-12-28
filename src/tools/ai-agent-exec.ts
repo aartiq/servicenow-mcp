@@ -1,11 +1,11 @@
 /**
  * AI Agent (Now Assist AI Agents) execution observability. Read-only: Tier 0.
- * Strategic for an MCP product — surface how ServiceNow's own agents ran.
+ * Strategic for an MCP product: surface how ServiceNow's own agents ran.
  *
  * Tables (Now Assist AI Agents, sn_aia scope; availability depends on release/plugins):
- *   sn_aia_execution_plan       — agent execution plans/runs
- *   sn_aia_execution_task       — tasks/tool calls within a plan (execution_plan, order)
- *   sn_aia_usecase              — AI Agent Studio use cases
+ *   sn_aia_execution_plan: agent execution plans/runs
+ *   sn_aia_execution_task: tasks/tool calls within a plan (execution_plan, order)
+ *   sn_aia_usecase: AI Agent Studio use cases
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

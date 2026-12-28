@@ -1,12 +1,12 @@
 // =============================================================================
-// ServiceNow Platform Knowledge — Embedded Reference for Capabilities
+// ServiceNow Platform Knowledge: Embedded Reference for Capabilities
 // =============================================================================
 // Each export is a structured string constant that capabilities can import
 // and inject into their prompts to give the AI model deep platform context.
 // =============================================================================
 
 export const FLOW_DESIGNER_KNOWLEDGE = `
-## Flow Designer — Platform Reference
+## Flow Designer: Platform Reference
 
 ### Trigger Types
 - **Record Triggers**: Before Insert, After Insert, Before Update, After Update, Before Delete, After Delete
@@ -49,7 +49,7 @@ export const FLOW_DESIGNER_KNOWLEDGE = `
 `;
 
 export const PORTAL_WIDGET_KNOWLEDGE = `
-## Service Portal Widget — Platform Reference
+## Service Portal Widget: Platform Reference
 
 ### Lifecycle
 1. **Server Script** executes first (server-side, GlideRecord access, secure)
@@ -98,7 +98,7 @@ export const PORTAL_WIDGET_KNOWLEDGE = `
 `;
 
 export const UIB_COMPONENT_KNOWLEDGE = `
-## UI Builder (UIB) / Now Experience — Platform Reference
+## UI Builder (UIB) / Now Experience: Platform Reference
 
 ### Architecture
 - **Macroponent**: Top-level container component; composes child components
@@ -145,7 +145,7 @@ export const UIB_COMPONENT_KNOWLEDGE = `
 `;
 
 export const CMDB_KNOWLEDGE = `
-## CMDB (Configuration Management Database) — Platform Reference
+## CMDB (Configuration Management Database): Platform Reference
 
 ### Class Hierarchy (Inheritance)
 - \`cmdb\` (base) -> \`cmdb_ci\` (Configuration Item base)
@@ -160,14 +160,14 @@ export const CMDB_KNOWLEDGE = `
   - \`cmdb_ci_storage_device\`, \`cmdb_ci_network_adapter\`, \`cmdb_ci_disk\`
 
 ### Relationship Types (cmdb_rel_type)
-- **Depends on::Used by** — Service A depends on Server B
-- **Runs on::Runs** — Application runs on Server
-- **Housed in::Houses** — Server housed in Rack
-- **Connected to::Connected by** — Network adjacency
-- **Cluster of::Cluster is** — Cluster membership
-- **Provided by::Provides** — Cloud service provider relationship
-- **Members::Member of** — Group membership
-- **Hosted on::Hosts** — VM hosted on Hypervisor
+- **Depends on::Used by**: Service A depends on Server B
+- **Runs on::Runs**: Application runs on Server
+- **Housed in::Houses**: Server housed in Rack
+- **Connected to::Connected by**: Network adjacency
+- **Cluster of::Cluster is**: Cluster membership
+- **Provided by::Provides**: Cloud service provider relationship
+- **Members::Member of**: Group membership
+- **Hosted on::Hosts**: VM hosted on Hypervisor
 
 ### IRE (Identification & Reconciliation Engine)
 - **Identification Rules**: Match incoming CI data to existing CIs using identifier fields (e.g., serial_number + name)
@@ -194,9 +194,9 @@ export const CMDB_KNOWLEDGE = `
 `;
 
 export const GLIDE_QUERY_PATTERNS = `
-## Glide Query Patterns — Platform Reference
+## Glide Query Patterns: Platform Reference
 
-### GlideQuery (Modern — Preferred for new development, scoped apps)
+### GlideQuery (Modern, Preferred for new development, scoped apps)
 \`\`\`javascript
 // Basic select
 var results = new GlideQuery('incident')
@@ -244,7 +244,7 @@ new GlideQuery('cmdb_ci')
 new GlideQuery('table').disableWorkflow().where(...).update({...});
 \`\`\`
 
-### GlideRecord (Legacy — still dominant in global scope and existing code)
+### GlideRecord (Legacy, still dominant in global scope and existing code)
 \`\`\`javascript
 // Basic query
 var gr = new GlideRecord('incident');
@@ -274,7 +274,7 @@ if (gr.get('number', 'INC0010001')) {
 - **Use getDisplayValue()** for reference fields, choice fields (returns label not sys_id)
 - **Use getValue()** when you need the raw stored value (sys_id, integer, etc.)
 - **Always setLimit()** before query() to prevent unbounded result sets
-- **getRowCount() is expensive** — it queries all rows; use GlideAggregate COUNT instead
+- **getRowCount() is expensive**: it queries all rows; use GlideAggregate COUNT instead
 - **addEncodedQuery** for complex OR conditions, date math, CONTAINS, STARTSWITH
 - **toString() caution**: gr.field returns GlideElement, not string; use getValue() or toString()
 
@@ -317,7 +317,7 @@ MyScriptInclude.prototype = Object.extendsObject(AbstractAjaxProcessor, {
 `;
 
 export const COMMON_ANTI_PATTERNS = `
-## Common ServiceNow Anti-Patterns — Reference
+## Common ServiceNow Anti-Patterns: Reference
 
 ### Query Anti-Patterns
 - **GlideRecord in a loop (N+1 problem)**: Each iteration fires a separate SQL query.
@@ -375,7 +375,7 @@ export const API_REFERENCE = `
   removeOption(field, value), clearOptions(field), getOption(field, value)
 - **Messages**: showFieldMsg(field, msg, type), hideFieldMsg(field), hideAllFieldMsgs(),
   addInfoMessage(msg), addErrorMessage(msg), clearMessages()
-- **References**: getReference(field, callback) — async; returns GlideRecord of referenced record
+- **References**: getReference(field, callback), async; returns GlideRecord of referenced record
 - **Visual**: flash(field, color, count), setSectionDisplay(section, bool)
 - **State**: isNewRecord(), isDatabaseReady(), isLiveUpdating(), isMandatory(field), isReadOnly(field)
 - **Sections**: getSections(), setSectionDisplay(sectionName, display), isSectionVisible(sectionName)
@@ -400,7 +400,7 @@ export const API_REFERENCE = `
 - **Utility**: getEncodedQuery(), getRowCount(), getLink(noStack), getClassDisplayValue(),
   isValid(), isValidField(field), isNewRecord(), isActionAborted(), hasAttachments()
 
-### GlideSystem — gs (Server-Side System API)
+### GlideSystem: gs (Server-Side System API)
 - **User Context**: getUserID(), getUserName(), getUser().getFullName(), hasRole(role),
   hasRoleInGroup(role, groupSysId), isLoggedIn(), isInteractive(), getSession()
 - **Date/Time**: beginningOfToday(), endOfToday(), beginningOfYesterday(), endOfYesterday(),
@@ -436,16 +436,16 @@ export const API_REFERENCE = `
 - getKBCategoryArticles(kbSysId, categorySysId), getKBCount(kbSysId)
 
 ### spUtil (Portal Client-Side Utility)
-- update(widget) — send c.data to server and refresh
-- get(widgetSysId, options) — fetch widget model from server
+- update(widget): send c.data to server and refresh
+- get(widgetSysId, options): fetch widget model from server
 - addInfoMessage(msg), addErrorMessage(msg), addTrivialMessage(msg)
 - createChangeHandler(scope, dataObject, callback)
-- recordWatch(scope, table, filter, callback) — real-time record updates
-- format(templateString, dataObject) — string interpolation
+- recordWatch(scope, table, filter, callback): real-time record updates
+- format(templateString, dataObject): string interpolation
 `;
 
 export const CATALOG_KNOWLEDGE = `
-## Service Catalog — Platform Reference
+## Service Catalog: Platform Reference
 
 ### Catalog Structure
 - **Catalog** (sc_catalog): Top-level container; an instance can have multiple catalogs
@@ -462,7 +462,7 @@ export const CATALOG_KNOWLEDGE = `
 - **Date Types**: Date, Date/Time, Time
 - **Rich Content**: HTML, Label (read-only text), Macro, Macro with Label
 - **Layout**: Container Start, Container End, Container Split (visual grouping)
-- **Advanced**: Multi-Row Variable Set (MRVS — repeatable row groups), Requested For,
+- **Advanced**: Multi-Row Variable Set (MRVS, repeatable row groups), Requested For,
   Masked (password-type), Custom (UI Macro based)
 
 ### Variable Attributes (Semicolon-delimited on variable record)
@@ -512,7 +512,7 @@ export const CATALOG_KNOWLEDGE = `
 `;
 
 export const REST_API_KNOWLEDGE = `
-## REST API — Platform Reference
+## REST API: Platform Reference
 
 ### Scripted REST API Structure
 - **API Definition** (sys_ws_definition): Top-level API with base path, namespace, version

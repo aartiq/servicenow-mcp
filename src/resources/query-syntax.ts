@@ -1,5 +1,5 @@
 /**
- * ServiceNow Encoded Query Syntax Reference — static MCP resource.
+ * ServiceNow Encoded Query Syntax Reference: static MCP resource.
  * Prevents LLM hallucination on query syntax by providing authoritative reference.
  */
 
@@ -94,13 +94,13 @@ active=true^assignment_group.name=Service Desk
 \`\`\`
 
 ## Anti-Patterns (DO NOT USE)
-- **Never use** \`sys_id=*\` — sys_id is always a 32-char hex string
-- **Never use** \`LIKE\` on sys_id fields — use exact match (\`=\`)
-- **Never fabricate sys_ids** — always query to find real ones first
-- **Never use** \`javascript:eval()\` or arbitrary JS — only \`gs.*\` functions listed above
-- **Don't mix** \`^OR\` and \`^\` without understanding precedence — AND binds tighter than OR
-- **Don't use** display values in queries — use internal values (e.g., state=1 not state=New)
-- **Don't dot-walk** more than 3 levels deep — performance degrades significantly
+- **Never use** \`sys_id=*\` - sys_id is always a 32-char hex string
+- **Never use** \`LIKE\` on sys_id fields: use exact match (\`=\`)
+- **Never fabricate sys_ids**: always query to find real ones first
+- **Never use** \`javascript:eval()\` or arbitrary JS: only \`gs.*\` functions listed above
+- **Don't mix** \`^OR\` and \`^\` without understanding precedence: AND binds tighter than OR
+- **Don't use** display values in queries: use internal values (e.g., state=1 not state=New)
+- **Don't dot-walk** more than 3 levels deep: performance degrades significantly
 
 ## State Values Reference
 | Table | Field | Values |

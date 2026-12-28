@@ -1,5 +1,5 @@
 /**
- * NowAIKit SDK — Direct TypeScript integration.
+ * NowAIKit SDK: Direct TypeScript integration.
  *
  * Use this entry point to programmatically interact with ServiceNow
  * without the MCP layer. Ideal for scripts, pipelines, and custom apps.

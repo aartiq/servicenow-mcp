@@ -1,12 +1,12 @@
 /**
- * A2A Protocol routes — mount on the HTTP server.
+ * A2A Protocol routes: mount on the HTTP server.
  *
  * Endpoints:
- *   GET  /.well-known/agent.json    — Agent card (no auth)
- *   POST /a2a/tasks/send            — Send a task (synchronous)
- *   POST /a2a/tasks/sendSubscribe   — Send a task (SSE streaming)
- *   GET  /a2a/tasks/:taskId         — Get task status
- *   POST /a2a/tasks/:taskId/cancel  — Cancel a task
+ *   GET  /.well-known/agent.json: Agent card (no auth)
+ *   POST /a2a/tasks/send: Send a task (synchronous)
+ *   POST /a2a/tasks/sendSubscribe: Send a task (SSE streaming)
+ *   GET  /a2a/tasks/:taskId: Get task status
+ *   POST /a2a/tasks/:taskId/cancel: Cancel a task
  */
 import type { NowAIKitHttpServer } from '../transport/http-server.js';
 import { buildAgentCard } from './agent-card.js';
@@ -14,7 +14,7 @@ import { taskManager } from './task-manager.js';
 import type { SendTaskRequest } from './types.js';
 
 export function mountA2ARoutes(httpServer: NowAIKitHttpServer): void {
-  // Agent card — no auth required for discovery
+  // Agent card: no auth required for discovery
   httpServer.get('/.well-known/agent.json', async (_req, res) => {
     const card = buildAgentCard();
     res.writeHead(200, { 'Content-Type': 'application/json' });

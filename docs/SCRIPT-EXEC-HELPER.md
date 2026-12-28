@@ -12,7 +12,7 @@ the job record can't be created (e.g. a hardened instance), it fails with a clea
 ## Optional faster/synchronous helper
 
 If you want synchronous execution (no scheduler wait), or the scheduled-job path is blocked on your
-instance, install this optional helper and set `SCRIPT_EXEC_ENDPOINT` — NowAIKit will use it instead.
+instance, install this optional helper and set `SCRIPT_EXEC_ENDPOINT` - NowAIKit will use it instead.
 
 This helper is **opt-in and auditable on purpose**: it is an arbitrary-code-execution endpoint, so you
 should review it, scope it, and protect it. Do not install it on an instance where that is not
@@ -80,4 +80,4 @@ return its result. Without it, they fail cleanly with guidance to use the Table 
 - Prefer the Table API tools (`create_record` / `update_record` / `query_records`) for data changes;
   reserve the script helper for genuine scripting needs.
 - On hardened instances, creating the Scripted REST API or the eval may itself be blocked by data
-  policies / scripted ACLs — that is expected and you should not work around your own hardening.
+  policies / scripted ACLs: that is expected and you should not work around your own hardening.

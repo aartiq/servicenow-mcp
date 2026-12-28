@@ -1,5 +1,5 @@
 /**
- * Update Set management tools — full lifecycle for ServiceNow Update Sets.
+ * Update Set management tools: full lifecycle for ServiceNow Update Sets.
  *
  * Goes beyond the basic changeset tools in script.ts to provide:
  * - Create / switch / preview / complete / export

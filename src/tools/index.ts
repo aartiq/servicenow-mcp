@@ -1,5 +1,5 @@
 /**
- * Tool Router — aggregates all domain tool modules and implements the
+ * Tool Router: aggregates all domain tool modules and implements the
  * MCP_TOOL_PACKAGE role-based packaging system.
  *
  * Tool packages (set via MCP_TOOL_PACKAGE env var):
@@ -674,7 +674,7 @@ export function isLeanDiscovery(): boolean {
 
 // ─── MCP tool annotations (read/write/destructive hints) ─────────────────────
 // Lets clients (Claude, Cursor, …) auto-approve safe reads and prompt before
-// writes/deletes — makes NowAIKit's "read-only by default" promise machine-readable.
+// writes/deletes: makes NowAIKit's "read-only by default" promise machine-readable.
 // The name rules and the tier table live in tiers.ts; a tool definition may also carry its own
 // annotations, which win. isDestructiveTool() below is the single answer the confirmation prompt uses.
 function withAnnotations<T extends { name: string; annotations?: unknown }>(tool: T): T {
@@ -730,7 +730,7 @@ function selectTools() {
   // Core discovery mode: expose ONLY the small core set (record CRUD, schema,
   // natural-language search) and NOT the search_tools meta-tool. This is for hosts
   // that want a fast, deterministic toolset where the model calls a query/CRUD tool
-  // directly instead of first searching the catalog — no extra discovery round-trip.
+  // directly instead of first searching the catalog: no extra discovery round-trip.
   // The core tools work on any table, so they cover most read/write/troubleshoot work.
   if (discovery === 'core') {
     return ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name));

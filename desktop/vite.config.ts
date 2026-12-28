@@ -61,6 +61,6 @@ export default defineConfig({
   preview: {
     port: 4175,
     host: '127.0.0.1',
-    // Note: vite preview doesn't support proxy — use `npm run serve` for AI chat in browser
+    // Note: vite preview doesn't support proxy, use `npm run serve` for AI chat in browser
   },
 });

@@ -1,5 +1,5 @@
 /**
- * Workspace & UI Builder tools — next-gen configurable workspaces, UIB pages,
+ * Workspace & UI Builder tools: next-gen configurable workspaces, UIB pages,
  * components, data brokers, and UX framework configuration.
  *
  * NOTE: Does NOT duplicate existing portal.ts tools (list_portals, create_portal,

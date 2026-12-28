@@ -46,7 +46,7 @@ function parseFinding(line: string, category: string): ReportFinding | null {
 
   const severity = match[1].toLowerCase() as Severity;
   // Remove the severity tag and clean up the line
-  // "**[HIGH]:** title" and "[HIGH] — title" leave punctuation in front of the title.
+  // "**[HIGH]:** title" and "[HIGH]: title" leave punctuation in front of the title.
   const rest = line.replace(SEVERITY_PATTERN, '').replace(/^[\s\-*]+/, '').replace(/^[:\u2013\u2014][\s*]*/, '').trim();
 
   // "[HIGH] : action needed within 48 hours" explains the label. It is a legend, not a finding.
@@ -55,7 +55,7 @@ function parseFinding(line: string, category: string): ReportFinding | null {
   // A leading stable ID ("ACL-03 ...") is kept as the finding ID.
   const idMatch = FINDING_ID.exec(rest);
   const body = idMatch ? rest.slice(idMatch[0].length) : rest;
-  // Try to split on common delimiters: " — ", " - ", ": "
+  // Try to split on common delimiters: " - ", " - ", ": "
   const parts = body.split(/\s+[—\-]\s+/);
   const title = parts[0]?.trim() || body;
   const description = parts.slice(1).join(' - ').trim() || title;
@@ -274,7 +274,7 @@ export function parseMarkdown(
     } else if (inTable) {
       flushTable();
     } else if (tableLines.length > 0) {
-      // Single pipe line that wasn't followed by separator — not a table
+      // Single pipe line that wasn't followed by separator: not a table
       tableLines = [];
     }
 

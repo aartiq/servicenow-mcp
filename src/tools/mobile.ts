@@ -1,5 +1,5 @@
 /**
- * ServiceNow Mobile tools — mobile app configuration, layout management,
+ * ServiceNow Mobile tools: mobile app configuration, layout management,
  * push notifications, offline sync, and mobile analytics.
  *
  * ServiceNow tables: sys_sg_native_client (app configs), sys_sg_screen (applets),
@@ -81,7 +81,7 @@ export function getMobileToolDefinitions() {
     },
     {
       name: 'get_mobile_analytics',
-      description: 'Get mobile app usage analytics — sessions, active users, popular applets',
+      description: 'Get mobile app usage analytics: sessions, active users, popular applets',
       inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Analysis period in days (default 30)' } }, required: [] },
     },
   ];

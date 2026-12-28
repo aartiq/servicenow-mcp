@@ -63,7 +63,7 @@ export default function Logs(): React.ReactElement {
   const pageEntries = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   function fmtTime(ts?: string) {
-    if (!ts) return '—';
+    if (!ts) return '-';
     try {
       const d = new Date(ts);
       return d.toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' ' + d.toLocaleDateString(undefined, { month:'short', day:'numeric' });
@@ -73,7 +73,7 @@ export default function Logs(): React.ReactElement {
   function statusBadge(e: LogEntry) {
     if (e.success === true) return <span className="badge-green">ok</span>;
     if (e.success === false) return <span className="badge-red">error</span>;
-    return <span className="badge-dim">—</span>;
+    return <span className="badge-dim">-</span>;
   }
 
   function exportCsv() {
@@ -162,19 +162,19 @@ export default function Logs(): React.ReactElement {
               {pageEntries.map((e, i) => (
                 <tr key={page * pageSize + i} onClick={() => setSelected(selected === e ? null : e)} style={{ cursor:'pointer', background: selected === e ? 'var(--surface2)' : 'transparent', transition:'background .1s' }}>
                   <td style={{ ...td, color:'var(--text2)', fontFamily:'monospace', fontSize:'0.78rem', whiteSpace:'nowrap' }}>{fmtTime(e.ts)}</td>
-                  <td style={{ ...td, fontSize:'0.75rem', color:'var(--dim)' }}>{e.event ?? '—'}</td>
-                  <td style={{ ...td, fontFamily:'monospace', color:'var(--accent)', fontWeight:500 }}>{e.tool || e.resource || e.prompt || '—'}</td>
-                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.instance ?? '—'}</td>
-                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.user ?? '—'}</td>
-                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.provider ?? '—'}</td>
-                  <td style={{ ...td, fontFamily:'monospace', fontSize:'0.75rem', color:'var(--text2)', maxWidth:150, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.model ?? '—'}</td>
+                  <td style={{ ...td, fontSize:'0.75rem', color:'var(--dim)' }}>{e.event ?? '-'}</td>
+                  <td style={{ ...td, fontFamily:'monospace', color:'var(--accent)', fontWeight:500 }}>{e.tool || e.resource || e.prompt || '-'}</td>
+                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.instance ?? '-'}</td>
+                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.user ?? '-'}</td>
+                  <td style={{ ...td, fontSize:'0.8rem', color:'var(--text2)' }}>{e.provider ?? '-'}</td>
+                  <td style={{ ...td, fontFamily:'monospace', fontSize:'0.75rem', color:'var(--text2)', maxWidth:150, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.model ?? '-'}</td>
                   <td style={td}>{statusBadge(e)}</td>
                   <td style={{ ...td, fontFamily:'monospace', fontSize:'0.75rem', color:'var(--text2)', whiteSpace:'nowrap' }}>
                     {e.inputTokens != null || e.outputTokens != null
                       ? `${e.inputTokens ?? 0}→${e.outputTokens ?? 0}`
-                      : '—'}
+                      : '-'}
                   </td>
-                  <td style={{ ...td, color:'var(--text2)' }}>{e.durationMs != null ? `${e.durationMs}ms` : '—'}</td>
+                  <td style={{ ...td, color:'var(--text2)' }}>{e.durationMs != null ? `${e.durationMs}ms` : '-'}</td>
                   <td style={{ ...td, color:'var(--red)', fontSize:'0.75rem', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{e.error ?? ''}</td>
                 </tr>
               ))}
@@ -236,7 +236,7 @@ export default function Logs(): React.ReactElement {
 
               {/* Summary */}
               <span style={{ fontSize:'0.75rem', color:'var(--dim)' }}>
-                {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length}
+                {page * pageSize + 1}, {Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length}
               </span>
             </div>
           )}

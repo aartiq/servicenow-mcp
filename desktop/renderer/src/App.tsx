@@ -1,5 +1,5 @@
 /**
- * Root app — manages theme, settings, instance data, and page routing.
+ * Root app: manages theme, settings, instance data, and page routing.
  * Theme (dark/light + accent) persists to localStorage and is applied
  * on the <html> element via data-theme / data-accent attributes.
  */

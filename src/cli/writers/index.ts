@@ -1,5 +1,5 @@
 /**
- * Config writers — each writer knows how to inject nowaikit into a specific AI client.
+ * Config writers: each writer knows how to inject nowaikit into a specific AI client.
  */
 import { readFileSync, mkdirSync, existsSync } from 'fs';
 import { dirname, join } from 'path';
@@ -223,7 +223,7 @@ function printManualInstructions(_client: DetectedClient, instance: InstanceConf
   const env = buildEnvBlock(instance);
   const envLines = Object.entries(env).map(([k, v]) => `      ${k} = ${v}`).join('\n');
   const msg = [
-    'ChatGPT has no config file — add the server in its UI:',
+    'ChatGPT has no config file: add the server in its UI:',
     '  Settings → Connectors (Developer mode) → MCP servers → Add → STDIO',
     '  Name:    nowaikit',
     '  Command: node',

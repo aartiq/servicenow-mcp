@@ -3,8 +3,8 @@
  * Read: Tier 0. Create: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables:
- *   cmdb_ci_service   — business services
- *   service_offering  — service offerings (child of a business service)
+ *   cmdb_ci_service: business services
+ *   service_offering: service offerings (child of a business service)
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

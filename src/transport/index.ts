@@ -1,10 +1,10 @@
 /**
- * Transport factory — selects and configures the MCP transport based on TRANSPORT env var.
+ * Transport factory: selects and configures the MCP transport based on TRANSPORT env var.
  *
  * Supported transports:
- *   stdio (default) — Standard I/O (child process pipes)
- *   sse             — Server-Sent Events over HTTP (2024-11-05 transport, kept for older clients)
- *   http            — Streamable HTTP
+ *   stdio (default): Standard I/O (child process pipes)
+ *   sse: Server-Sent Events over HTTP (2024-11-05 transport, kept for older clients)
+ *   http: Streamable HTTP
  *
  * Every transport serves both protocol eras from one server factory:
  *   - 2025-era clients (initialize handshake: VS Code, Claude Desktop, Cursor, Copilot Studio, ChatGPT,
@@ -70,7 +70,7 @@ function withDelegatedAuth<T>(req: NodeReq, fn: () => Promise<T>): Promise<T> {
 }
 
 /**
- * SSE Transport — GET /sse opens an SSE stream, POST /messages sends client messages.
+ * SSE Transport: GET /sse opens an SSE stream, POST /messages sends client messages.
  * The SSE transport was removed from the v2 SDK; this uses its frozen v1 copy.
  */
 async function setupSseTransport(factory: ServerFactory, httpServer: NowAIKitHttpServer): Promise<void> {
@@ -104,7 +104,7 @@ async function setupSseTransport(factory: ServerFactory, httpServer: NowAIKitHtt
     }
 
     const transport = sessions.get(sessionId)!;
-    // Pass the already-parsed body (the HTTP server drained the stream) — same
+    // Pass the already-parsed body (the HTTP server drained the stream): same
     // reason as the streamable-HTTP path below.
     await withDelegatedAuth(req, () => transport.handlePostMessage(req, res, (req as { body?: unknown }).body));
   }, true);
@@ -132,7 +132,7 @@ export function hasLegacyProtocolClaim(body: unknown): boolean {
 }
 
 /**
- * Streamable HTTP Transport — POST/GET/DELETE /mcp for all MCP communication.
+ * Streamable HTTP Transport: POST/GET/DELETE /mcp for all MCP communication.
  *
  * 2025-era requests (initialize, or anything carrying an Mcp-Session-Id) go to a per-session
  * NodeStreamableHTTPServerTransport, so many clients can connect at once and server→client
@@ -186,7 +186,7 @@ async function setupStreamableHttpTransport(factory: ServerFactory, httpServer: 
   httpServer.post('/mcp', async (req, res) => {
     // The HTTP server already drains + parses the POST body into req.body, so the
     // stream is consumed by the time we get here. Pass that parsed body through to
-    // the MCP transport — otherwise it re-reads an empty stream and the
+    // the MCP transport: otherwise it re-reads an empty stream and the
     // request fails with a JSON-RPC parse error (-32700).
     const parsedBody = (req as { body?: unknown }).body;
     await withDelegatedAuth(req, async () => {
@@ -216,7 +216,7 @@ async function setupStreamableHttpTransport(factory: ServerFactory, httpServer: 
   await httpServer.start();
 }
 
-/** Shared health endpoint — no auth required. */
+/** Shared health endpoint: no auth required. */
 function addHealthRoute(httpServer: NowAIKitHttpServer): void {
   const health = async (_req: unknown, res: { writeHead: (s: number, h: Record<string, string>) => void; end: (b: string) => void }) => {
     const { getTools } = await import('../tools/index.js');

@@ -1,5 +1,5 @@
 /**
- * AI Agents tools — create and manage AI agents and agentic workflows.
+ * AI Agents tools: create and manage AI agents and agentic workflows.
  * Write tools require NOW_ASSIST_ENABLED + WRITE_ENABLED.
  */
 import type { ServiceNowClient } from '../servicenow/client.js';

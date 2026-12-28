@@ -1,6 +1,6 @@
 ---
 name: nowaikit-docs-release
-description: "Generate Release Notes. Generate release notes from update set contents, summarize all changes, categorize by type, highlight breaking changes. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Generate Release Notes. Generate release notes from update set contents: summarize all changes, categorize by type, highlight breaking changes. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Generate Release Notes
@@ -27,7 +27,7 @@ structured, categorized release notes with breaking change highlights.
 
 ## Release Notes Workflow
 
-### Step 1, Fetch Update Set Contents
+### Step 1: Fetch Update Set Contents
 
 Use list_update_sets to find the update set, then query_records on
 sys_update_xml filtered by update_set to retrieve every customer update:
@@ -37,7 +37,7 @@ sys_update_xml filtered by update_set to retrieve every customer update:
 - Payload summary (what fields changed)
 - Update set name and parent set (if batched)
 
-### Step 2, Categorize Changes
+### Step 2: Categorize Changes
 
 Sort each change into one of these categories:
 
@@ -57,7 +57,7 @@ Categorization heuristics:
 - sys_properties changes = Configuration
 - Use context clues from record names and descriptions
 
-### Step 3, Detail Each Change
+### Step 3: Detail Each Change
 
 For each change, document:
 
@@ -72,7 +72,7 @@ For each change, document:
 Use get_business_rule, get_script_include, get_client_script to fetch
 details when the update XML payload is insufficient.
 
-### Step 4, Highlight Breaking Changes
+### Step 4: Highlight Breaking Changes
 
 Flag changes that may break existing functionality:
 
@@ -99,11 +99,11 @@ Flag changes that may break existing functionality:
 - Notification recipient changes
 - Catalog variable changes affecting fulfillment
 
-### Step 5, Generate Formatted Release Notes
+### Step 5: Generate Formatted Release Notes
 
 ## Output Format
 
-    # Release Notes, v[version]
+    # Release Notes: v[version]
     Release Date: [date]
     Update Set: [name]
 

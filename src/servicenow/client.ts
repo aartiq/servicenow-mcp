@@ -41,7 +41,7 @@ export function basicAuthDiagnostic(): string {
     '  4. A corporate proxy may be stripping the Authorization header (the request then arrives as',
     '     "guest"). Test the same call from a different network / phone hotspot.',
     '  5. Confirm the account is active, not locked out, and not flagged password-reset-required.',
-    '  6. On Windows, test with curl.exe — PowerShell\'s "curl" is Invoke-WebRequest and will not send -u.',
+    '  6. On Windows, test with curl.exe: PowerShell\'s "curl" is Invoke-WebRequest and will not send -u.',
     '  7. If the instance uses SSO or restricts Basic auth, switch this connection to OAuth (recommended):',
     '     nowaikit setup -> OAuth, then nowaikit auth login.',
     '  Docs: https://www.servicenow.com/community/itsm-articles/review-basic-authentication-account-security/ta-p/3555125',
@@ -50,12 +50,12 @@ export function basicAuthDiagnostic(): string {
 
 /**
  * Actionable checklist appended to a 403. The request authenticated but was not
- * authorized — for OAuth this is almost always a missing scope/role on the token.
+ * authorized: for OAuth this is almost always a missing scope/role on the token.
  */
 export function forbiddenDiagnostic(authMethod: 'basic' | 'oauth'): string {
   const lines = [
     'Authenticated, but not authorized (HTTP 403). If ServiceNow returned a specific reason above',
-    '(e.g. a "Data Policy Exception" or an ACL detail), that IS the actual cause — read it first.',
+    '(e.g. a "Data Policy Exception" or an ACL detail), that IS the actual cause: read it first.',
     'Otherwise, common causes are:',
     '  1. A data policy or field-level ACL is rejecting a field in the request (e.g. a conditionally',
     '     mandatory or read-only field). This can fail some requests and succeed on others depending on',
@@ -293,7 +293,7 @@ export class ServiceNowClient {
   /**
    * True only for LOCAL per-user OAuth that owns a refresh token + client id (i.e. can renew its
    * own token). The multi-tenant gateway's per-user mode has no refresh token, so this is false
-   * there and the injected token is used as-is — the gateway path is unchanged.
+   * there and the injected token is used as-is: the gateway path is unchanged.
    */
   private hasPerUserRefresh(): boolean {
     return this.authMode === 'per-user' && !!this.perUserRefreshToken && !!this.oauthConfig?.clientId;
@@ -440,7 +440,7 @@ export class ServiceNowClient {
     if (options.bearerToken) {
       copy.authMode = 'per-user';
       copy.perUserBearerToken = options.bearerToken;
-      // A per-request injected token (the gateway path) is not ours to refresh — never carry over
+      // A per-request injected token (the gateway path) is not ours to refresh: never carry over
       // any refresh state from the base client. Keeps hasPerUserRefresh() false for the gateway.
       copy.perUserRefreshToken = undefined;
       copy.perUserTokenExpiry = undefined;
@@ -453,7 +453,7 @@ export class ServiceNowClient {
    * Authenticate with ServiceNow using OAuth or Basic Auth
    */
   private async authenticate(): Promise<void> {
-    // Per-user mode carries the user's own bearer token (delegated auth) —
+    // Per-user mode carries the user's own bearer token (delegated auth):
     // no service-account token acquisition needed.
     if (this.authMode === 'per-user' && this.perUserBearerToken) {
       // Local stored-session OAuth: proactively refresh a token that is expired or within 60s of it.
@@ -650,7 +650,7 @@ export class ServiceNowClient {
           let errorCode = 'API_ERROR';
           if (response.status === 401) {
             errorCode = 'AUTHENTICATION_FAILED';
-            // OAuth token likely expired or was revoked — refresh once and retry,
+            // OAuth token likely expired or was revoked: refresh once and retry,
             // so a stale token self-heals without any external launcher/relaunch.
             if (this.authMethod === 'oauth' && this.authMode !== 'per-user' && !reauthed) {
               reauthed = true;
@@ -661,7 +661,7 @@ export class ServiceNowClient {
             }
             // Local per-user OAuth that owns a refresh token: renew once and retry. The multi-tenant
             // gateway's injected-token per-user mode has NO refresh token, so hasPerUserRefresh() is
-            // false there and this is skipped — the live Copilot path is unchanged.
+            // false there and this is skipped: the live Copilot path is unchanged.
             if (this.hasPerUserRefresh() && !reauthed) {
               reauthed = true;
               try { await this.refreshPerUserToken(); } catch { /* fall through to the throw below */ }
@@ -1491,7 +1491,7 @@ export class ServiceNowClient {
       if (error instanceof ServiceNowError) {
         // ServiceNow returns 404 for BOTH a missing record AND an ACL-denied delete
         // (it hides the record's existence). Disambiguate: if the record is still
-        // readable, the delete was rejected by ACLs — an authorization failure, not
+        // readable, the delete was rejected by ACLs: an authorization failure, not
         // a missing record.
         if (error.code === 'NOT_FOUND') {
           let stillExists = false;
@@ -1579,7 +1579,7 @@ export class ServiceNowClient {
 
   /**
    * Full Stats/Aggregate API query (GET /api/now/stats/{table}). Returns per-group
-   * statistics — count plus averages/sums/mins/maxes of numeric or duration fields — in a
+   * statistics: count plus averages/sums/mins/maxes of numeric or duration fields, in a
    * SINGLE server-side query, so it never truncates the way a record list does. Duration
    * fields come back pre-formatted by ServiceNow (e.g. "21 14:03:10" = 21d 14h 3m 10s).
    */
@@ -1737,14 +1737,14 @@ export class ServiceNowClient {
       !expectedType.includes('pdf') ? true : head.startsWith('%PDF'); // PDFs must start with %PDF
     if (binary.length < 100 && expectsBinary) {
       throw new ServiceNowError(
-        `source_url returned only ${binary.length} bytes for "${fileName}" — this is almost certainly an error/redirect page, not the file. ` +
+        `source_url returned only ${binary.length} bytes for "${fileName}" - this is almost certainly an error/redirect page, not the file. ` +
           'The link is likely protected or expired (for SharePoint, use the pre-authorised @microsoft.graph.downloadUrl). Nothing was attached.',
         'ATTACHMENT_SOURCE_NOT_A_FILE'
       );
     }
     if (expectsBinary && looksLikeErrorPage) {
       throw new ServiceNowError(
-        `source_url returned ${responseType} but "${fileName}" was expected to be a binary file — this looks like an error page, not the document. Nothing was attached.`,
+        `source_url returned ${responseType} but "${fileName}" was expected to be a binary file: this looks like an error page, not the document. Nothing was attached.`,
         'ATTACHMENT_SOURCE_NOT_A_FILE'
       );
     }
@@ -1973,7 +1973,7 @@ export class ServiceNowClient {
     }
 
     // 2) Default (no install): run via a one-time, self-terminating scheduled job. ServiceNow has no
-    // REST endpoint to run background scripts, but the SCHEDULER is a separate path — and the job record
+    // REST endpoint to run background scripts, but the SCHEDULER is a separate path: and the job record
     // is created with the Table API, which works. The wrapper leaves the result in a temporary user
     // preference, then deactivates and deletes the job.
     return await this.executeViaScheduledJob(script);
@@ -2031,7 +2031,7 @@ export class ServiceNowClient {
     }
     throw new ServiceNowError(
       `Script was scheduled (sysauto_script "${jobName}"${jobSysId ? ' ' + jobSysId : ''}) but did not report a ` +
-      `result within 90s — the scheduler may be backed up or the script was blocked by instance hardening. ` +
+      `result within 90s: the scheduler may be backed up or the script was blocked by instance hardening. ` +
       `Check the job and its output on the instance.`,
       'SCRIPT_EXEC_TIMEOUT',
     );

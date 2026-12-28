@@ -1,5 +1,5 @@
 /**
- * Service Portal & UI Builder tools — manage portals, pages, widgets, and themes.
+ * Service Portal & UI Builder tools: manage portals, pages, widgets, and themes.
  * Read tools: Tier 0. Write/deploy tools: Tier 1 (WRITE_ENABLED=true).
  * Inspired by snow-flow's "Deployment" category tools.
  */

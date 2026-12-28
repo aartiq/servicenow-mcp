@@ -1,5 +1,5 @@
 /**
- * Orchestration tools — create, list, and execute multi-step playbooks.
+ * Orchestration tools: create, list, and execute multi-step playbooks.
  * Playbooks chain tool calls with conditional logic and error handling.
  * Requires NOW_ASSIST_ENABLED (Tier AI). Write tools also require WRITE_ENABLED.
  */
@@ -41,7 +41,7 @@ export function getOrchestrationToolDefinitions() {
               type: 'object',
               properties: {
                 tool_name: { type: 'string', description: 'Name of the tool to invoke' },
-                args_template: { type: 'object', description: 'Arguments template — can reference {{context.key}} or {{steps[N].result.key}}' },
+                args_template: { type: 'object', description: 'Arguments template: can reference {{context.key}} or {{steps[N].result.key}}' },
                 condition: { type: 'string', description: 'Optional JS-like condition expression. Step runs only when truthy.' },
                 on_error: { type: 'string', enum: ['stop', 'skip', 'continue'], description: 'Error handling: stop (default), skip this step, or continue to next' },
               },

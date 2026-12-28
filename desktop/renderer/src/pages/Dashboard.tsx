@@ -253,14 +253,14 @@ export default function Dashboard({ instances, serverOnline, appVersion, serverU
       <div style={{ display:'flex', gap:14, marginBottom:28, flexWrap:'wrap' }}>
         <StatCard
           label="Active Instance"
-          value={active?.name ?? '—'}
+          value={active?.name ?? '-'}
           sub={active?.url}
           subTitle={active?.url}
           accent
         />
         <StatCard
           label="Tools"
-          value={active ? (PACKAGE_COUNTS[active.toolPackage] ?? '—') : '—'}
+          value={active ? (PACKAGE_COUNTS[active.toolPackage] ?? '-') : '-'}
           sub={active ? active.toolPackage.replace(/_/g,' ') + ' package' : 'no instance'}
         />
         <StatCard

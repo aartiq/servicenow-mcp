@@ -1,6 +1,6 @@
 ---
 name: nowaikit-review-scripts
-description: "Bulk Script Scan. Scan ALL scripts on a table or in a scope for issues, covers business rules, script includes, client scripts, UI policies, UI actions, and more. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Bulk Script Scan. Scan ALL scripts on a table or in a scope for issues: covers business rules, script includes, client scripts, UI policies, UI actions, and more. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Bulk Script Scan
@@ -50,7 +50,7 @@ I scan ALL script-bearing artifacts in the specified scope:
 
 ### 1. Injection Vulnerabilities
 - the eval function or GlideEvaluator with user-controlled input
-- String concatenation in addQuery() or addEncodedQuery(), use parameterized queries
+- String concatenation in addQuery() or addEncodedQuery() - use parameterized queries
 - Java package calls that reach the operating system
 - GlideSecureEvaluator bypasses
 - Unvalidated input in GlideSysAttachment, GlideHTTPRequest, etc.
@@ -65,17 +65,17 @@ I scan ALL script-bearing artifacts in the specified scope:
 - Loading full GlideRecord when only sys_id is needed (get() vs addQuery+setLimit)
 
 ### 3. Deprecated APIs
-- the Packages object (direct Java calls), removed in newer versions
+- the Packages object (direct Java calls) - removed in newer versions
 - GlideRecord.getDisplayValue() without field name
-- current.variables.* direct access, use current.variables.getValue()
-- gs.print(), use gs.log() or gs.debug()
+- current.variables.* direct access: use current.variables.getValue()
+- gs.print() - use gs.log() or gs.debug()
 - GlideRecord.insert() returning void (check for boolean return)
 - XMLDocument / XMLDocument2 deprecated methods
 
 ### 4. Security Issues
 - Hardcoded credentials (passwords, API keys, tokens, Bearer strings)
 - Missing gs.hasRole() checks before privileged operations
-- setWorkflow(false), disables business rules, bypasses security
+- setWorkflow(false) - disables business rules, bypasses security
 - gs.setRedirect() with user-controlled URLs (open redirect)
 - Client scripts exposing server data via g_scratchpad without filtering
 - XSS in UI Actions, UI Pages, or Service Portal widgets

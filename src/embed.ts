@@ -1,8 +1,8 @@
 /**
- * Embed API — run the NowAIKit MCP core in-process (no HTTP transport).
+ * Embed API: run the NowAIKit MCP core in-process (no HTTP transport).
  *
  * Lets a trusted host (e.g. the NowAIKit Gateway running serverless) execute MCP
- * tool calls directly instead of proxying over HTTP — so the whole thing can be a
+ * tool calls directly instead of proxying over HTTP: so the whole thing can be a
  * single serverless unit with no standing core to host.
  *
  * Additive and dependency-free of any transport: it reuses the existing

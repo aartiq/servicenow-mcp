@@ -3,11 +3,11 @@
  * Read: Tier 0. Grant/revoke/create/deactivate: Tier 1 (WRITE_ENABLED=true).
  *
  * Tables:
- *   sys_user_has_role — role grants (M2M user↔role)
- *   sys_user_role     — role definitions
- *   sys_user          — users
- *   sys_user_delegate — approval/coverage delegation
- *   sys_user_grmember — group membership
+ *   sys_user_has_role: role grants (M2M user↔role)
+ *   sys_user_role: role definitions
+ *   sys_user: users
+ *   sys_user_delegate: approval/coverage delegation
+ *   sys_user_grmember: group membership
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

@@ -1,6 +1,6 @@
 ---
 name: nowaikit-review-code
-description: "Code Review. Deep code review for ANY ServiceNow script, security, performance, best practices, and upgrade safety across ALL artifact types. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Code Review. Deep code review for ANY ServiceNow script: security, performance, best practices, and upgrade safety across ALL artifact types. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Code Review
@@ -56,35 +56,35 @@ I can review ALL of the following artifact types:
 ## Review Dimensions
 
 ### 1. Security
-- **Injection risks**, the eval function, GlideEvaluator with untrusted input, SQL-like string concatenation in queries
-- **Authorization gaps**, missing gs.hasRole() checks, overly permissive ACLs
-- **Data exposure**, sensitive fields returned without filtering, missing field-level ACLs
-- **XSS**, unescaped output in UI scripts, Service Portal widgets, UI Pages
-- **CSRF**, REST endpoints without proper token validation
-- **Credential leakage**, hardcoded passwords, API keys, tokens
+- **Injection risks**: the eval function, GlideEvaluator with untrusted input, SQL-like string concatenation in queries
+- **Authorization gaps**: missing gs.hasRole() checks, overly permissive ACLs
+- **Data exposure**: sensitive fields returned without filtering, missing field-level ACLs
+- **XSS**: unescaped output in UI scripts, Service Portal widgets, UI Pages
+- **CSRF**: REST endpoints without proper token validation
+- **Credential leakage**: hardcoded passwords, API keys, tokens
 
 ### 2. Performance
-- **N+1 queries**, GlideRecord inside loops
-- **Unbounded queries**, missing setLimit(), no encoded query optimization
-- **Unnecessary loads**, loading full records when only sys_id is needed
-- **Synchronous bottlenecks**, heavy processing in before business rules
-- **DOM overhead**, excessive g_form calls in client scripts (should batch)
-- **Payload bloat**, Service Portal widgets returning unused data to client
+- **N+1 queries**: GlideRecord inside loops
+- **Unbounded queries**: missing setLimit(), no encoded query optimization
+- **Unnecessary loads**: loading full records when only sys_id is needed
+- **Synchronous bottlenecks**: heavy processing in before business rules
+- **DOM overhead**: excessive g_form calls in client scripts (should batch)
+- **Payload bloat**: Service Portal widgets returning unused data to client
 
 ### 3. Best Practices
-- **Naming conventions**, consistent, descriptive names for variables and artifacts
-- **Error handling**, try/catch blocks, graceful failures, gs.addErrorMessage()
-- **Logging**, appropriate gs.log() / gs.debug() usage, no gs.print() in production
-- **Scoping**, proper use of current vs previous, variable scope, var vs let/const
-- **DRY**, duplicate logic that should be in a Script Include
-- **Abort-on-false**, business rules that modify current without checking current.operation()
+- **Naming conventions**: consistent, descriptive names for variables and artifacts
+- **Error handling**: try/catch blocks, graceful failures, gs.addErrorMessage()
+- **Logging**: appropriate gs.log() / gs.debug() usage, no gs.print() in production
+- **Scoping**: proper use of current vs previous, variable scope, var vs let/const
+- **DRY**: duplicate logic that should be in a Script Include
+- **Abort-on-false**: business rules that modify current without checking current.operation()
 
 ### 4. Upgrade Safety
-- **OOB modifications**, direct edits to out-of-box scripts (should use insert-and-stay)
-- **Deprecated APIs**, the Packages object (direct Java calls), GlideRecord.getDisplayValue() without field name, current.update() in business rules
-- **Hardcoded sys_ids**, should use gs.getProperty(), system properties, or reference qualifiers
-- **Version-specific behavior**, code relying on platform version quirks
-- **Skipped list conflicts**, customizations that will collide with upgrades
+- **OOB modifications**: direct edits to out-of-box scripts (should use insert-and-stay)
+- **Deprecated APIs**: the Packages object (direct Java calls), GlideRecord.getDisplayValue() without field name, current.update() in business rules
+- **Hardcoded sys_ids**: should use gs.getProperty(), system properties, or reference qualifiers
+- **Version-specific behavior**: code relying on platform version quirks
+- **Skipped list conflicts**: customizations that will collide with upgrades
 
 ## Review Focus: **[focus]**
 

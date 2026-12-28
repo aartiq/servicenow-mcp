@@ -1,5 +1,5 @@
 /**
- * Actionable ServiceNow auth-failure diagnostics — kept in sync with the CLI/MCP
+ * Actionable ServiceNow auth-failure diagnostics: kept in sync with the CLI/MCP
  * (nowaikit src/servicenow/client.ts) and the cloud (nowaikit-cloud/lib/auth-diagnostics.ts)
  * per the global rulebook: a 401/403 must never be a dead end. Append these to the raw
  * error message so desktop users get a checklist, not a bare "not authenticated".

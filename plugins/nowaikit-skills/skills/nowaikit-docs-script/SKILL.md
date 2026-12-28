@@ -1,6 +1,6 @@
 ---
 name: nowaikit-docs-script
-description: "Document Script. Generate detailed documentation for a specific script, JSDoc, explanation, usage examples, dependencies. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Document Script. Generate detailed documentation for a specific script: JSDoc, explanation, usage examples, dependencies. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Document Script
@@ -25,7 +25,7 @@ dependency analysis, and security considerations.
 
 ## Documentation Workflow
 
-### Step 1, Retrieve the Script
+### Step 1: Retrieve the Script
 
 Determine the script type and fetch it:
 
@@ -39,17 +39,17 @@ Determine the script type and fetch it:
 
 Also gather metadata: table, type, active/inactive, conditions, order, scope.
 
-### Step 2, Generate Overview
+### Step 2: Generate Overview
 
 Produce a plain-language explanation of what the script does:
 
-- **Purpose**, one sentence describing the script's role
-- **Context**, when and where it executes (before insert, onChange, scheduled, etc.)
-- **Trigger**, what causes it to run (record operation, user action, schedule)
-- **Behavior**, step-by-step description of the logic flow
-- **Business value**, why this script exists, what business need it serves
+- **Purpose**: one sentence describing the script's role
+- **Context**: when and where it executes (before insert, onChange, scheduled, etc.)
+- **Trigger**: what causes it to run (record operation, user action, schedule)
+- **Behavior**: step-by-step description of the logic flow
+- **Business value**: why this script exists, what business need it serves
 
-### Step 3, Generate JSDoc Comments
+### Step 3: Generate JSDoc Comments
 
 For every function/method in the script, generate complete JSDoc:
 
@@ -77,7 +77,7 @@ For Script Includes (classes), also document:
 - Property documentation with @property
 - Method documentation with full signatures
 
-### Step 4, Input/Output Documentation
+### Step 4: Input/Output Documentation
 
 **Inputs:**
 - Function parameters with types, descriptions, and valid values
@@ -92,7 +92,7 @@ For Script Includes (classes), also document:
 - Events generated
 - Variables set on current or g_scratchpad
 
-### Step 5, Dependency Analysis
+### Step 5: Dependency Analysis
 
 Use query_records to identify all dependencies:
 
@@ -115,7 +115,7 @@ Use query_records to identify all dependencies:
 - Roles checked in the script (gs.hasRole())
 - ACLs that govern the tables accessed
 
-### Step 6, Usage Examples
+### Step 6: Usage Examples
 
 Generate practical usage examples:
 
@@ -145,40 +145,40 @@ Generate practical usage examples:
 - Show the user interaction that triggers it
 - Show the UI behavior changes
 
-### Step 7, Side Effects
+### Step 7: Side Effects
 
 Document all side effects:
 
-- **Records created**, table, key fields, conditions
-- **Records updated**, table, fields modified, conditions
-- **Records deleted**, table, conditions
-- **Events fired**, event name, parameters, registered handlers
-- **Notifications triggered**, which email notifications
-- **Workflow/flow actions**, workflows or flows started/modified
-- **External calls**, REST/SOAP calls to external systems
-- **Cache effects**, cache invalidation or population
+- **Records created**: table, key fields, conditions
+- **Records updated**: table, fields modified, conditions
+- **Records deleted**: table, conditions
+- **Events fired**: event name, parameters, registered handlers
+- **Notifications triggered**: which email notifications
+- **Workflow/flow actions**: workflows or flows started/modified
+- **External calls**: REST/SOAP calls to external systems
+- **Cache effects**: cache invalidation or population
 
-### Step 8, Performance Considerations
-
-Analyze and document:
-
-- **Query count**, number of GlideRecord queries per execution
-- **Loop analysis**, queries inside loops (N+1 problem)
-- **Payload size**, for client-callable scripts, size of data returned
-- **Execution frequency**, how often this script runs (every record save, etc.)
-- **Caching opportunities**, data that could be cached to reduce queries
-- **Async potential**, logic that could be moved to async business rules
-
-### Step 9, Security Considerations
+### Step 8: Performance Considerations
 
 Analyze and document:
 
-- **Access control**, does the script respect ACLs or bypass them?
-- **Role verification**, are role checks present where needed?
-- **Input validation**, is user input validated before use?
-- **Injection risks**, string concatenation in queries, eval usage
-- **Data exposure**, sensitive fields returned to client?
-- **Privilege escalation**, does the script elevate privileges?
+- **Query count**: number of GlideRecord queries per execution
+- **Loop analysis**: queries inside loops (N+1 problem)
+- **Payload size**: for client-callable scripts, size of data returned
+- **Execution frequency**: how often this script runs (every record save, etc.)
+- **Caching opportunities**: data that could be cached to reduce queries
+- **Async potential**: logic that could be moved to async business rules
+
+### Step 9: Security Considerations
+
+Analyze and document:
+
+- **Access control**: does the script respect ACLs or bypass them?
+- **Role verification**: are role checks present where needed?
+- **Input validation**: is user input validated before use?
+- **Injection risks**: string concatenation in queries, eval usage
+- **Data exposure**: sensitive fields returned to client?
+- **Privilege escalation**: does the script elevate privileges?
 
 ## Output Format
 

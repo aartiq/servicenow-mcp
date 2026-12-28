@@ -1,5 +1,5 @@
 /**
- * Fluent / GlideQuery-style tools — modern query interface for ServiceNow.
+ * Fluent / GlideQuery-style tools: modern query interface for ServiceNow.
  *
  * Provides:
  *   - fluent_query: GlideQuery-style chained query builder (select, where, aggregate)

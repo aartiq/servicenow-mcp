@@ -1,6 +1,6 @@
 ---
 name: nowaikit-docs-runbook
-description: "Generate Runbook. Generate operational runbook for a service, application, or CI, incident response steps, health checks, escalation paths. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Generate Runbook. Generate operational runbook for a service, application, or CI: incident response steps, health checks, escalation paths. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Generate Runbook
@@ -32,7 +32,7 @@ Use search_cmdb_ci, get_cmdb_ci, and query_records to document:
 - Business criticality and tier (Tier 1/2/3)
 - Owner, support group, managed by
 - Environment (production, staging, dev)
-- Architecture description, what the service does, how it works
+- Architecture description: what the service does, how it works
 - Technology stack and platform dependencies
 - SLA commitments (uptime, response time)
 

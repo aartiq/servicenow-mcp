@@ -1,5 +1,5 @@
 /**
- * IT Asset Management (ITAM) tools — hardware/software asset lifecycle.
+ * IT Asset Management (ITAM) tools: hardware/software asset lifecycle.
  *
  * Tier 0 (Read):  list_assets, get_asset, list_software_licenses, get_license_compliance,
  *                  list_asset_contracts
@@ -100,11 +100,11 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'get_license_compliance',
-      description: 'Get license compliance summary — purchased vs. installed vs. in use counts',
+      description: 'Get license compliance summary: purchased vs. installed vs. in use counts',
       inputSchema: {
         type: 'object',
         properties: {
-          license_sys_id: { type: 'string', description: 'Software license sys_id (optional — omit for all)' },
+          license_sys_id: { type: 'string', description: 'Software license sys_id (optional, omit for all)' },
         },
         required: [],
       },
@@ -295,8 +295,8 @@ export async function executeItamToolCall(
         const available = Number(r.license_available) || 0;
         const usagePct = total > 0 ? Math.round((inUse / total) * 100) : 0;
         let recommendation = 'optimal';
-        if (usagePct < threshold) recommendation = 'underutilized — consider reducing licenses';
-        if (inUse > total) recommendation = 'over-allocated — purchase additional licenses';
+        if (usagePct < threshold) recommendation = 'underutilized: consider reducing licenses';
+        if (inUse > total) recommendation = 'over-allocated: purchase additional licenses';
         return {
           license: r.display_name,
           product: r.product,

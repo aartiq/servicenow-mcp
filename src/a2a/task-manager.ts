@@ -1,5 +1,5 @@
 /**
- * A2A Task Manager — handles the lifecycle of A2A tasks.
+ * A2A Task Manager: handles the lifecycle of A2A tasks.
  * Maps incoming A2A messages to NowAIKit tool invocations.
  */
 import { randomUUID } from 'crypto';
@@ -11,7 +11,7 @@ import { logger } from '../utils/logging.js';
 class TaskManager {
   private tasks = new Map<string, Task>();
 
-  /** Send a task synchronously — execute and return the result. */
+  /** Send a task synchronously: execute and return the result. */
   async sendTask(request: SendTaskRequest): Promise<SendTaskResponse> {
     const taskId = request.id || randomUUID();
     const sessionId = request.sessionId || randomUUID();
@@ -33,7 +33,7 @@ class TaskManager {
       const { toolName, toolArgs } = this.parseMessage(request.message);
 
       if (!toolName) {
-        // No specific tool found — return a helpful response
+        // No specific tool found: return a helpful response
         task.status = {
           state: 'completed',
           message: { role: 'agent', parts: [{ type: 'text', text: this.getHelpText() }] },
@@ -135,7 +135,7 @@ class TaskManager {
   }
 
   private extractArgsFromText(text: string, _toolName: string): Record<string, any> {
-    // Simple extraction — look for key=value patterns
+    // Simple extraction: look for key=value patterns
     const args: Record<string, any> = {};
     const kvPattern = /(\w+)\s*[=:]\s*["']?([^"',\s]+)["']?/g;
     let match;

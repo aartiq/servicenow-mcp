@@ -1,6 +1,6 @@
 ---
 name: nowaikit-build-uib
-description: "Build UI Builder Component. Guided UI Builder component creation, macroponents, data sources, responsive layouts, Next Experience. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Build UI Builder Component. Guided UI Builder component creation: macroponents, data sources, responsive layouts, Next Experience. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Build UI Builder Component
@@ -20,7 +20,7 @@ query_records, list_uib_pages, get_uib_page, create_uib_page, create_uib_compone
 
 ## Instructions
 
-## UI Builder Architecture, Platform Knowledge
+## UI Builder Architecture: Platform Knowledge
 
 ### Core Concepts
 - **UI Builder (UIB):** the declarative page builder for Next Experience (workspace, configurable workspace, app frame). Replaces Service Portal for new development.
@@ -66,7 +66,7 @@ query_records, list_uib_pages, get_uib_page, create_uib_page, create_uib_compone
 - Use **layout variants** to define different compositions for different screen sizes.
 
 ### Theming
-- UIB supports **theme inheritance**, components inherit theme variables from the UX Application.
+- UIB supports **theme inheritance**: components inherit theme variables from the UX Application.
 - Use the NEDS CSS custom properties (the now-color and now-font-size families) for consistent theming.
 - Custom CSS should reference theme variables, not hardcoded values.
 - Dark mode support is built-in when using NEDS variables.
@@ -87,8 +87,8 @@ query_records, list_uib_pages, get_uib_page, create_uib_page, create_uib_compone
 - Custom events: define with clear naming convention [SCOPE]_[COMPONENT]#[ACTION].
 
 ### Performance Considerations
-- Minimize data resource calls, use GraphQL for efficient field selection.
-- Avoid unnecessary re-renders, use shouldComponentUpdate logic in action handlers.
+- Minimize data resource calls: use GraphQL for efficient field selection.
+- Avoid unnecessary re-renders: use shouldComponentUpdate logic in action handlers.
 - Lazy-load macroponents that are not immediately visible.
 - Use data resource caching (TTL) for infrequently changing data.
 - Keep component tree depth shallow for faster rendering.
@@ -106,7 +106,7 @@ Build a UI Builder component for the following requirement:
 
 Follow these steps exactly:
 
-### Step 1, Understand the Requirement
+### Step 1: Understand the Requirement
 Parse the requirement and determine:
 - **Component type:** [component_type]. Validate this is appropriate:
   - **Page:** a full routable view (list page, record page, dashboard). Use when building a complete screen.
@@ -117,13 +117,13 @@ Parse the requirement and determine:
 - **User interaction:** what actions the user performs (select, filter, create, edit, navigate, approve).
 - **Responsive requirements:** how the component behaves on desktop vs tablet vs mobile.
 
-### Step 2, Check Existing UIB Components for Reuse
+### Step 2: Check Existing UIB Components for Reuse
 Use **list_uib_pages** and **list_uib_components** to find existing components with similar functionality:
-- Check NEDS components first, many common patterns (tables, forms, cards, modals) already exist.
+- Check NEDS components first: many common patterns (tables, forms, cards, modals) already exist.
 - Check custom macroponents in the instance for domain-specific components.
 - If a suitable component exists, recommend composing with it rather than building from scratch.
 
-### Step 3, Design Component Architecture
+### Step 3: Design Component Architecture
 Plan the full component structure before building:
 
     COMPONENT: [Name] ([component_type])
@@ -152,7 +152,7 @@ Plan the full component structure before building:
         - Tablet: [adaptations]
         - Mobile: [adaptations]
 
-### Step 4, Define Data Sources
+### Step 4: Define Data Sources
 For each data resource the component needs:
 
 **REST Data Resource:**
@@ -175,7 +175,7 @@ For each data resource the component needs:
 
 Use **create_uib_data_broker** for each data resource. Bind outputs to component properties using @data.resourceName.output.fieldName.
 
-### Step 5, Build Responsive Layout
+### Step 5: Build Responsive Layout
 Design the layout for all breakpoints:
 
 **Desktop (>= 1200px):**
@@ -193,7 +193,7 @@ Design the layout for all breakpoints:
 
 Use NEDS layout components (now-container, now-row, now-col) with breakpoint-aware properties. Set different values per breakpoint for properties like columns, gap, visibility.
 
-### Step 6, Implement Client-Side Logic
+### Step 6: Implement Client-Side Logic
 Write component actions using Seismic core patterns:
 
 **Action Handlers:**
@@ -221,11 +221,11 @@ Write component actions using Seismic core patterns:
 - Map page-level events (parameter changes, navigation) to action handlers.
 
 **State Management:**
-- Keep state minimal, derive computed values in actions, not state.
+- Keep state minimal: derive computed values in actions, not state.
 - Use updateState for batched state updates (single re-render).
 - Avoid storing data resource output in state unless transformation is needed.
 
-### Step 7, Accessibility Review
+### Step 7: Accessibility Review
 Verify the component meets WCAG 2.1 AA:
 - **ARIA roles:** containers have appropriate landmark roles (main, navigation, region, complementary).
 - **ARIA labels:** all interactive elements have aria-label or aria-labelledby.
@@ -235,7 +235,7 @@ Verify the component meets WCAG 2.1 AA:
 - **Color contrast:** text meets 4.5:1 contrast ratio against background (NEDS handles this when using theme variables).
 - **Heading hierarchy:** use proper heading levels (h1 → h2 → h3) without skipping.
 
-### Step 8, Create the Component
+### Step 8: Create the Component
 Use the appropriate tool to create the [component_type]:
 
 - Use **create_uib_component** with:

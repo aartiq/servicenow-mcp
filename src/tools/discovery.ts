@@ -1,9 +1,9 @@
 /**
- * Dynamic Schema Discovery tool — reads table schema at runtime and generates
+ * Dynamic Schema Discovery tool: reads table schema at runtime and generates
  * ad-hoc CRUD tools for any ServiceNow table.
  *
  * Tools:
- *   discover_table — Discover a table's schema and register dynamic CRUD tools
+ *   discover_table: Discover a table's schema and register dynamic CRUD tools
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
@@ -78,7 +78,7 @@ export async function executeDiscoveryToolCall(
       if (probe.count === 0 && probe.records.length === 0) {
         throw new ServiceNowError(`Table "${table}" not found or has no schema`, 'NOT_FOUND');
       }
-      // Table exists but no sys_dictionary entries — build minimal schema from record keys
+      // Table exists but no sys_dictionary entries: build minimal schema from record keys
       const record = probe.records[0] || {};
       const columns: ColumnSchema[] = Object.keys(record).map(key => ({
         element: key,

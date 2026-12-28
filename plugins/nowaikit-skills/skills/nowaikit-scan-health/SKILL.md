@@ -47,7 +47,7 @@ Use query_records on v_plugin and sys_plugins to check:
 - Plugins with known deprecation notices
 - Orphaned plugin dependencies (required plugin inactive but dependant active)
 
-**Output:** Plugin inventory table, name, version, status, last modified, risk notes
+**Output:** Plugin inventory table: name, version, status, last modified, risk notes
 
 ## 3. Scheduled Job Health
 
@@ -90,13 +90,13 @@ Use check_table_completeness, get_table_record_count, and query_records to evalu
 ## 6. Queue Sizes & Backlogs
 
 Use query_records and get_table_record_count to inspect:
-- Event queue depth (sysevent, unprocessed events)
-- Email queue (sys_email, ready/send-failed counts)
-- Import set queue (sys_import_set_row, pending rows)
-- Scheduled job queue (sys_trigger, pending triggers)
-- ECC queue depth (ecc_queue, pending input/output)
+- Event queue depth (sysevent - unprocessed events)
+- Email queue (sys_email - ready/send-failed counts)
+- Import set queue (sys_import_set_row - pending rows)
+- Scheduled job queue (sys_trigger - pending triggers)
+- ECC queue depth (ecc_queue - pending input/output)
 - Transform queue backlog
-- Workflow context queue (wf_context, active/waiting)
+- Workflow context queue (wf_context - active/waiting)
 
 **Output:** Queue status table with current depth, trend direction, and risk level
 
@@ -118,7 +118,7 @@ Use query_records on sys_cluster_state and list_system_properties for:
 - Number of active application nodes
 - Node roles and load distribution
 - Last heartbeat times per node
-- MID Server connectivity (ecc_agent, status, last run)
+- MID Server connectivity (ecc_agent - status, last run)
 - Cluster replication lag
 - Node-specific errors or warnings
 
@@ -142,17 +142,17 @@ Compile all findings into a structured report:
     FINDINGS BY CATEGORY
     --------------------
     Each finding includes:
-      [SEVERITY] CATEGORY, Description
+      [SEVERITY] CATEGORY: Description
       Evidence: [data/metric that triggered the finding]
       Impact: [what happens if ignored]
       Recommendation: [actionable fix]
 
     SEVERITY LEGEND
-      CRITICAL, Immediate action required; service impact likely
-      HIGH, Action needed within 24-48 hours
-      MEDIUM, Plan remediation within 1-2 weeks
-      LOW, Housekeeping; address during next maintenance window
-      INFO, No action required; noted for awareness
+      CRITICAL: Immediate action required; service impact likely
+      HIGH: Action needed within 24-48 hours
+      MEDIUM: Plan remediation within 1-2 weeks
+      LOW: Housekeeping; address during next maintenance window
+      INFO: No action required; noted for awareness
 
     TREND INDICATORS
       Improving / Stable / Degrading

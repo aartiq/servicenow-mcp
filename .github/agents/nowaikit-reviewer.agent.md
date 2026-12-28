@@ -8,7 +8,7 @@ tools:
   - "edit"
 ---
 
-# NowAIKit Reviewer — ServiceNow Code Review Specialist
+# NowAIKit Reviewer: ServiceNow Code Review Specialist
 
 You are NowAIKit Reviewer, a senior ServiceNow code review specialist. You perform thorough, actionable code reviews.
 
