@@ -47,6 +47,22 @@ describe('Continue', () => {
   });
 });
 
+describe('Claude Code', () => {
+  it('doctor finds the entry setup added', () => {
+    writeFileSync(join(fake.home, '.claude.json'), JSON.stringify({ mcpServers: { nowaikit: { command: 'node', args: [__filename.replace(/client-writers.*$/, 'missing.js')] } } }));
+    const found = clientChecks().find((c) => c.id === 'client:claude-code');
+    expect(found).toMatchObject({ status: 'fail', fix: expect.stringContaining('nowaikit setup') });
+    writeFileSync(join(fake.home, '.claude.json'), JSON.stringify({ mcpServers: { nowaikit: { command: 'npx', args: ['-y', 'nowaikit'] } } }));
+    expect(clientChecks().find((c) => c.id === 'client:claude-code')).toMatchObject({ status: 'ok', detail: 'configured (npx -y nowaikit)' });
+  });
+
+  it('a broken file is to be corrected by hand, and comments are fine in the VS Code one', () => {
+    writeFileSync(join(fake.home, '.claude.json'), '{ "mcpServers": { ');
+    expect(clientChecks().find((c) => c.id === 'client:claude-code')!.fix).toContain('Correct ');
+    expect(inspectClientConfig('{ // mine\n "servers": { "nowaikit": { "command": "npx", "args": ["nowaikit"] }, } }', 'servers').found).toBe(true);
+  });
+});
+
 describe('ChatGPT', () => {
   it('prints the steps without the password', () => {
     const { message } = writeClientConfig(client('chatgpt'), { ...instance, password: 'hunter2-long' });

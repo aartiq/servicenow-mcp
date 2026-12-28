@@ -21,6 +21,7 @@ import { execFileSync, execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { writeFileSync, existsSync } from 'fs';
 import path from 'path';
+import { homedir } from 'os';
 import { addInstance, loadConfig } from './config-store.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
@@ -231,6 +232,9 @@ async function testConnection(
     return { ok: false, message: msg };
   }
 }
+
+/** Paths in the home folder, written the short way. */
+const shortPath = (text: string): string => text.split(homedir()).join('~');
 
 /** The instance address and a short name from what was typed: a name, a host, or a URL copied from the browser. */
 export function parseInstanceInput(typed: string): { url: string; name: string } {
@@ -1348,10 +1352,10 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     if (!client) continue;
     const result = writeClientConfig(client, instance);
     if (result.success) {
-      console.log(`  ${success('✓')} ${white(client.name)}: ${dim(result.message)}`);
+      console.log(`  ${success('✓')} ${white(client.name)}: ${dim(shortPath(result.message))}`);
       if (client.note) console.log(`    ${dim('→')} ${subtle(client.note)}`);
     } else {
-      console.log(`  ${err('✗')} ${white(client.name)}: ${err(result.message)}`);
+      console.log(`  ${err('✗')} ${white(client.name)}: ${err(shortPath(result.message))}`);
     }
   }
 
@@ -1396,8 +1400,8 @@ async function runAutoConfiguration(
         for (const client of unconfigured) {
           const result = writeClientConfig(client, instance);
           console.log(result.success
-            ? `  ${success('✓')} ${white(client.name)}: ${dim(result.message)}`
-            : `  ${err('✗')} ${white(client.name)}: ${err(result.message)}`
+            ? `  ${success('✓')} ${white(client.name)}: ${dim(shortPath(result.message))}`
+            : `  ${err('✗')} ${white(client.name)}: ${err(shortPath(result.message))}`
           );
         }
       }

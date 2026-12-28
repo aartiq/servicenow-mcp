@@ -9,6 +9,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { VERSION } from '../utils/version.js';
 import { detectClients } from './detect-clients.js';
+import { plainJson } from './writers/index.js';
 import { configureProxy, extraCaStatus, proxyStatus, readProxyEnv, type ProxyStatus } from '../utils/proxy.js';
 import { runWithToolCall } from '../utils/call-context.js';
 import { isAtfEnabled, isCmdbWriteEnabled, isScriptingEnabled, isWriteEnabled } from '../utils/permissions.js';
@@ -206,7 +207,8 @@ function continueBlock(raw: string): { mcpServers: Record<string, unknown> } {
 export function inspectClientConfig(raw: string, configKey: string): { found: boolean; problem?: string; launch?: string; fullToolList?: boolean } {
   let json: any;
   try {
-    json = configKey === 'yaml' ? continueBlock(raw) : JSON.parse(raw);
+    // VS Code allows comments in its file; the other clients do not.
+    json = configKey === 'yaml' ? continueBlock(raw) : JSON.parse(configKey === 'servers' ? plainJson(raw) : raw);
   } catch {
     return { found: false, problem: 'The config file is not valid JSON, so the client ignores every server in it.' };
   }
@@ -240,9 +242,9 @@ export function clientChecks(): CheckResult[] {
       id: `client:${c.id}`,
       title: c.name,
       status: r.problem ? 'fail' : heavy ? 'warn' : 'ok',
-      detail: r.problem ? r.problem : `configured (${r.launch})${heavy ? '; lists all ~550 tools (about 80K tokens each conversation)' : ''}`,
+      detail: r.problem ? r.problem : `configured (${r.launch})${heavy ? '; lists every tool at the start of each conversation, which uses a lot of tokens' : ''}`,
       fix: r.problem
-        ? 'Run `nowaikit setup` to rewrite this client\'s config.'
+        ? r.found ? 'Run `nowaikit setup` to write this client\'s entry again.' : `Correct ${c.configPath} (a missing comma or bracket is the usual cause), then restart the client.`
         : heavy
         ? 'Add "MCP_TOOL_DISCOVERY": "lean" to its env (or re-run `nowaikit setup`). Every tool stays reachable through search_tools.'
         : undefined,

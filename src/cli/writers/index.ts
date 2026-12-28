@@ -64,7 +64,7 @@ function serverPath(): string {
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** Remove comments and trailing commas (both allowed by VS Code and others) without touching strings. */
-function plainJson(text: string): string {
+export function plainJson(text: string): string {
   return text
     .replace(/"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ' '))
     .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, (m) => (m[0] === '"' ? m : ''));
