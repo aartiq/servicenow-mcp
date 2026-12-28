@@ -12,6 +12,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { countBy, more } from '../utils/counts.js';
 
 export function getDevopsToolDefinitions() {
   return [
@@ -99,7 +100,7 @@ export function getDevopsToolDefinitions() {
     },
     {
       name: 'get_devops_insights',
-      description: 'Show deployment count, success and failure rate, and deployments per day from DevOps deploy steps (sn_devops_task_execution). It reads up to 1000 executions, and lead time is not calculated. For one pipeline\'s runs use get_devops_pipeline, and for single deployments list_deployments. Needs the DevOps plugin. Read-only.',
+      description: 'Show deployment count, success and failure rate, and deployments per day from DevOps deploy steps (sn_devops_task_execution). Counts every execution in the period. Lead time is not calculated. For one pipeline\'s runs use get_devops_pipeline, and for single deployments list_deployments. Needs the DevOps plugin. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -141,7 +142,7 @@ export async function executeDevopsToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,name,active,type,description,sys_updated_on',
       });
-      return { count: resp.count, pipelines: resp.records };
+      return { count: resp.count, ...more(resp), pipelines: resp.records };
     }
 
     case 'get_devops_pipeline': {
@@ -162,7 +163,7 @@ export async function executeDevopsToolCall(
         orderBy: '-sys_created_on',
         fields: DEPLOY_FIELDS,
       }));
-      return { count: resp.count, deployments: resp.records };
+      return { count: resp.count, ...more(resp), deployments: resp.records };
     }
 
     case 'get_deployment': {
@@ -250,15 +251,10 @@ export async function executeDevopsToolCall(
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       let query = `${DEPLOY_EXECUTIONS}^sys_created_on>=${since}`;
       if (args.pipeline_sys_id) query += `^orchestration_task.step.pipeline=${qv(args.pipeline_sys_id)}`;
-      const resp = await withDevOpsPlugin(() => client.queryRecords({
-        table: 'sn_devops_task_execution',
-        query,
-        limit: 1000,
-        fields: 'result,sys_created_on',
-      }));
-      const total = resp.count;
-      const success = resp.records.filter((r: any) => r.result === 'successful').length;
-      const failed = resp.records.filter((r: any) => r.result === 'failed').length;
+      const byResult = await withDevOpsPlugin(() => countBy(client, 'sn_devops_task_execution', 'result', query));
+      const total = byResult.reduce((n, g) => n + g.count, 0);
+      const success = byResult.filter((g) => g.value === 'successful').reduce((n, g) => n + g.count, 0);
+      const failed = byResult.filter((g) => g.value === 'failed').reduce((n, g) => n + g.count, 0);
       return {
         period_days: days,
         total_deployments: total,

@@ -19,6 +19,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { and, qv, sid } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
+import { countRecords, more, inQueries } from '../utils/counts.js';
 
 const val = (v: any): string => String((v && typeof v === 'object' && 'value' in v ? v.value : v) ?? '');
 const disp = (v: any): string => String((v && typeof v === 'object' ? v.display_value ?? v.value : v) ?? '');
@@ -172,26 +173,28 @@ async function getRemote(client: ServiceNowClient, id: unknown): Promise<any> {
 const OPEN = 'statusISEMPTY';
 
 async function openProblems(client: ServiceNowClient, id: string): Promise<number> {
-  const rows = await client.runStats('sys_update_preview_problem', { query: and(`remote_update_set=${id}`, OPEN) });
-  return Number(rows[0]?.stats?.count ?? 0);
+  return countRecords(client, 'sys_update_preview_problem', and(`remote_update_set=${id}`, OPEN));
 }
 
 async function readPreview(client: ServiceNowClient, id: string, includeResolved = false, limit = 50) {
   const rec = await getRemote(client, id);
+  let changesNote: string | undefined;
   const [open, problems, types] = await Promise.all([
     openProblems(client, id),
     client.queryRecords({
       table: 'sys_update_preview_problem', query: and(`remote_update_set=${id}`, !includeResolved && OPEN, 'ORDERBYtype'),
       fields: 'sys_id,type,status,description,available_actions,missing_item,missing_item_table,remote_update', limit: Math.min(Math.max(Number(limit) || 50, 1), 500), displayValue: 'all',
     }),
-    client.runStats('sys_update_xml', { query: `remote_update_set=${id}`, groupBy: 'type' }).catch(() => []),
+    client.runStats('sys_update_xml', { query: `remote_update_set=${id}`, groupBy: 'type' })
+      .catch((err: unknown) => { changesNote = `The changes in this update set could not be counted: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`; return []; }),
   ]);
   const changes = types.map((r: any) => ({ type: String(r.groupby_fields?.[0]?.value ?? '') || '(other)', count: Number(r.stats?.count ?? 0) })).sort((a: any, b: any) => b.count - a.count);
   const state = low(rec.state);
   const total = changes.reduce((n: number, c: any) => n + c.count, 0);
   return {
     update_set: { sys_id: id, name: val(rec.name), state, application: disp(rec.application_name), description: val(rec.description) || undefined, url: client.recordUrl('sys_remote_update_set', id) },
-    changes_total: total,
+    changes_total: changesNote ? null : total,
+    ...(changesNote ? { changes_note: changesNote } : {}),
     changes_by_type: changes.slice(0, 20),
     open_problems: open,
     problems: problems.records.map((p: any) => {
@@ -208,6 +211,7 @@ async function readPreview(client: ServiceNowClient, id: string, includeResolved
     next_step: state === 'committed' ? 'Already committed. Nothing to do.'
       : state !== 'previewed' ? 'Run preview_retrieved_update_set.'
         : open ? `Go through the ${open} open problem${open === 1 ? '' : 's'} with the user. ServiceNow only takes the decision from a person: open the url of each problem and click "Accept remote update" or "Skip remote update". Then call get_update_set_preview again.`
+          : changesNote ? `${changesNote}. Check the update set in ServiceNow before committing it.`
           : !total ? 'This update set has no changes in it, so there is nothing to commit.'
             : 'No open problems. Ask the user for a clear yes, then commit_retrieved_update_set.',
   };
@@ -225,16 +229,19 @@ export async function executePromoteToolCall(client: ServiceNowClient, name: str
       });
       const ids = resp.records.map((r: any) => val(r.sys_id));
       const counts = new Map<string, number>();
+      let countsNote: string | undefined;
       if (ids.length) {
-        const rows = await client.runStats('sys_update_preview_problem', { query: `remote_update_setIN${ids.join(',')}^${OPEN}`, groupBy: 'remote_update_set' }).catch(() => []);
+        const rows = await Promise.all(inQueries('remote_update_set', ids, OPEN).map((query) => client.runStats('sys_update_preview_problem', { query, groupBy: 'remote_update_set' })))
+          .then((parts) => parts.flat())
+          .catch((err: unknown) => { countsNote = `Open problems could not be counted: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`; return []; });
         for (const r of rows) counts.set(String(r.groupby_fields?.[0]?.value ?? ''), Number(r.stats?.count ?? 0));
       }
       return {
-        count: resp.records.length,
+        count: resp.records.length, ...more(resp), ...(countsNote ? { note: countsNote } : {}),
         update_sets: resp.records.map((r: any) => ({
           remote_update_set_id: val(r.sys_id), name: val(r.name), state: low(r.state), application: disp(r.application_name),
           source: disp(r.update_source) || 'imported from a file', part_of_batch: disp(r.parent) || undefined,
-          open_problems: counts.get(val(r.sys_id)) ?? 0, retrieved: val(r.sys_created_on), committed: val(r.commit_date) || undefined,
+          open_problems: countsNote ? null : counts.get(val(r.sys_id)) ?? 0, retrieved: val(r.sys_created_on), committed: val(r.commit_date) || undefined,
           url: client.recordUrl('sys_remote_update_set', val(r.sys_id)),
         })),
       };

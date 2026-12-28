@@ -29,6 +29,7 @@ import {
   normalizeRecordPolicies, recordFieldFromDictionary, translateCatalogScripts,
   type DictionaryEntry, type FormField, type FormPolicy,
 } from '../apps/form-model.js';
+import { queryAll, queryIn } from '../utils/counts.js';
 
 const SYS_ID = /^[0-9a-f]{32}$/i;
 const TABLE = /^[a-z0-9_]{1,80}$/i;
@@ -314,9 +315,9 @@ async function loadCatalogItem(client: ServiceNowClient, sysId: string): Promise
     const choiceQs = rows.filter((r) => ['1', '3', '4', '5'].includes(val(r, 'type'))).map((r) => val(r, 'sys_id'));
     let choices: Record<string, any[]> = {};
     if (choiceQs.length) {
-      const ch = await client.queryRecords({
-        table: 'question_choice', query: `questionIN${choiceQs.join(',')}^ORDERBYorder`, fields: 'question,value,text,order,inactive', limit: 2000,
-      });
+      const ch = await queryAll(client, {
+        table: 'question_choice', query: `questionIN${choiceQs.join(',')}^ORDERBYorder`, fields: 'question,value,text,order,inactive',
+      }, 10_000);
       choices = groupQuestionChoices(ch.records as any[]);
     }
     const bySet: Record<string, any[]> = {};
@@ -347,7 +348,7 @@ async function recordPolicies(client: ServiceNowClient, tables: string[]): Promi
   const dpIds = (dp.records as any[]).map((r) => val(r, 'sys_id')).filter((id) => SYS_ID.test(id));
   const [actions, rules] = await Promise.all([
     uiIds.length
-      ? client.queryRecords({ table: 'sys_ui_policy_action', query: `ui_policyIN${uiIds.join(',')}`, fields: 'ui_policy,field,visible,mandatory,disabled,cleared', limit: 2000 })
+      ? queryIn(client, { table: 'sys_ui_policy_action', fields: 'ui_policy,field,visible,mandatory,disabled,cleared' }, 'ui_policy', uiIds, 10_000)
       : Promise.resolve({ records: [] as any[] }),
     dpIds.length
       ? client.queryRecords({ table: 'sys_data_policy_rule', query: `sys_data_policyIN${dpIds.join(',')}`, fields: 'sys_data_policy,field,mandatory,disabled', limit: 1000 })
@@ -700,7 +701,7 @@ export async function executeAppsToolCall(client: ServiceNowClient, name: string
         more: rows.length > limit,
         // The list itself goes to the screen; the model still gets one short line per approval so it can talk about them.
         summary: approvals.length
-          ? `${approvals.length} approval(s) waiting: ` +
+          ? `${rows.length > limit ? 'More than ' : ''}${approvals.length} approval(s) waiting: ` +
             approvals.map((a) => (a.short_description ? `${a.number || a.type} (${String(a.short_description).slice(0, 80)})` : a.number || a.type)).join('; ') +
             `${rows.length > limit ? '; more not shown' : ''}. In hosts without MCP Apps, use approve_request / reject_request with the sys_id.`
           : 'No approvals are waiting for the current user.',

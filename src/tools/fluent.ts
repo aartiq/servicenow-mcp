@@ -20,6 +20,7 @@ import { requireWrite, requireFluent, requireScripting } from '../utils/permissi
 import { batchHasWrites } from '../servicenow/batch.js';
 import { registerPrecheck } from './gate.js';
 import { getDelegatedAuth } from '../utils/request-context.js';
+import { more } from '../utils/counts.js';
 
 const execFileAsync = promisify(execFileCb);
 
@@ -710,7 +711,7 @@ export async function executeFluentToolCall(
       return {
         type: 'select',
         table,
-        count: result.count,
+        count: result.count, ...more(result),
         records: result.records,
         query: query || null,
         fields: args.select || 'all',

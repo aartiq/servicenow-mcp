@@ -5,6 +5,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getUserToolDefinitions() {
   return [
@@ -119,7 +120,7 @@ export async function executeUserToolCall(
   switch (name) {
     case 'list_users': {
       const resp = await client.queryRecords({ table: 'sys_user', query: args.query || 'active=true', limit: args.limit || 20, fields: 'sys_id,user_name,email,first_name,last_name,title,department,active' });
-      return { count: resp.count, users: resp.records };
+      return { count: resp.count, ...more(resp), users: resp.records };
     }
     case 'create_user': {
       requireWrite();
@@ -136,7 +137,7 @@ export async function executeUserToolCall(
     }
     case 'list_groups': {
       const resp = await client.queryRecords({ table: 'sys_user_group', query: args.query || 'active=true', limit: args.limit || 20, fields: 'sys_id,name,description,manager,active' });
-      return { count: resp.count, groups: resp.records };
+      return { count: resp.count, ...more(resp), groups: resp.records };
     }
     case 'create_group': {
       requireWrite();

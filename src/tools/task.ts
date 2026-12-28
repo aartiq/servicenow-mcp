@@ -6,6 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getTaskToolDefinitions() {
   return [
@@ -84,7 +85,7 @@ export async function executeTaskToolCall(
       // The instance resolves gs.getUserID() to the account the request runs as, on every auth mode.
       const query = 'active=true^state!=3^assigned_to=javascript:gs.getUserID()';
       const resp = await client.queryRecords({ table: 'task', query, limit: args.limit || 10, orderBy: '-sys_updated_on' });
-      return { count: resp.count, tasks: resp.records };
+      return { count: resp.count, ...more(resp), tasks: resp.records };
     }
     case 'complete_task': {
       requireWrite();

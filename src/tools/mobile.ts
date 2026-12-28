@@ -10,6 +10,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more, queryAll, queryIn, totalBehind } from '../utils/counts.js';
 
 export function getMobileToolDefinitions() {
   return [
@@ -126,7 +127,7 @@ async function resolveGroupMembers(client: ServiceNowClient, refs: string[]): Pr
     if (!g || (fv(g, 'sys_id') !== ref && fv(g, 'name') !== ref)) throw new ServiceNowError(`Group not found: ${ref}`, 'NOT_FOUND');
     const gid = fv(g, 'sys_id');
     groups.push(gid);
-    const m = await client.queryRecords({ table: 'sys_user_grmember', query: `group=${gid}^user.active=true`, fields: 'user,group', limit: 1000 });
+    const m = await queryAll(client, { table: 'sys_user_grmember', query: `group=${gid}^user.active=true`, fields: 'user,group' }, 10_000);
     for (const r of m.records as any[]) if (fv(r, 'group') === gid && fv(r, 'user')) members.push(fv(r, 'user'));
   }
   return { groups, members };
@@ -224,9 +225,9 @@ export async function sendPushNotification(client: ServiceNowClient, args: Recor
     const variants = ((await client.queryRecords({ table: 'sys_push_application', query: `parent_app=${appId}`, fields: 'sys_id,parent_app', limit: 50 })).records as any[])
       .filter((r) => fv(r, 'parent_app') === appId).map((r) => fv(r, 'sys_id'));
     const apps = [appId, ...variants];
-    const devices = await client.queryRecords({
-      table: 'cmn_notif_device', query: `type=Push^active=true^push_appIN${apps.join(',')}^userIN${recipients.join(',')}`, fields: 'user,push_app', limit: 1000,
-    });
+    const devices = await queryIn(client, {
+      table: 'cmn_notif_device', query: `type=Push^active=true^push_appIN${apps.join(',')}`, fields: 'user,push_app',
+    }, 'user', recipients, 50_000);
     withDevice = new Set((devices.records as any[]).filter((d) => recipients.includes(fv(d, 'user')) && apps.includes(fv(d, 'push_app'))).map((d) => fv(d, 'user'))).size;
   }
   if (args.setup_only) {
@@ -272,7 +273,7 @@ export async function executeMobileToolCall(
     case 'list_mobile_app_configs': {
       // Mobile app configs live in sys_sg_native_client (no active flag, so the active filter is a no-op).
       const resp = await client.queryRecords({ table: 'sys_sg_native_client', limit: args.limit || 25, orderBy: 'order', fields: 'sys_id,name,type,offline_enabled,required_roles,access_control_type,order,sys_scope,sys_updated_on' });
-      return { count: resp.count, configs: resp.records };
+      return { count: resp.count, ...more(resp), configs: resp.records };
     }
     case 'get_mobile_app_config': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -301,7 +302,7 @@ export async function executeMobileToolCall(
       // tied to an app config directly (they're reached through launchers and navigation), so app_config is not applied.
       const resp = await client.queryRecords({ table: 'sys_sg_screen', limit: args.limit || 25, fields: 'sys_id,name,description,icon,sys_class_name,available_offline,roles_override,sys_scope,sys_updated_on' });
       return {
-        count: resp.count,
+        count: resp.count, ...more(resp),
         applets: resp.records,
         ...(args.app_config ? { note: 'Mobile screens are not linked to an app config directly, so the app_config filter was not applied.' } : {}),
       };
@@ -326,7 +327,7 @@ export async function executeMobileToolCall(
     case 'list_mobile_layouts': {
       // Mobile record layouts are cards (sys_sg_view_config): a table plus a card template.
       const resp = await client.queryRecords({ table: 'sys_sg_view_config', limit: args.limit || 25, fields: 'sys_id,name,table,template,description,active,sys_updated_on' });
-      return { count: resp.count, layouts: resp.records };
+      return { count: resp.count, ...more(resp), layouts: resp.records };
     }
     case 'create_mobile_layout': {
       requireWrite();
@@ -382,9 +383,9 @@ export async function executeMobileToolCall(
         total_requests: totalRequests,
         active_users: users.length,
         top_users: users.slice(0, 10),
-        active_apps: configs.count,
+        active_apps: await totalBehind(client, 'sys_sg_native_client', '', configs, 100),
         apps: configs.records,
-        note: 'Usage counts mobile API transactions (/api/now/sg/) in syslog_transaction, which only holds recent history (transaction log rotation).',
+        note: 'Usage counts mobile API transactions (/api/now/sg/) in syslog_transaction, which only holds recent history (transaction log rotation). total_sessions repeats total_requests, because ServiceNow keeps no table of mobile sessions.',
       };
     }
     default:

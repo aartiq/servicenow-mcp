@@ -9,6 +9,7 @@ import { notSupported } from '../utils/not-supported.js';
 import { readSteps } from './atf-author.js';
 import { qv, sid } from '../utils/query.js';
 import { requireAtf } from '../utils/permissions.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 export function getAtfToolDefinitions() {
   return [
@@ -132,8 +133,8 @@ export async function executeAtfToolCall(
       // Ask for one extra row so a full page can say there's more instead of looking complete.
       const resp = await client.queryRecords({ table: 'sys_atf_test_suite', query: query || undefined, limit: limit + 1, fields: 'sys_id,name,active,description,sys_updated_on' });
       const suites = resp.records.slice(0, limit);
-      const more = resp.records.length > limit;
-      return { count: suites.length, suites, ...(more ? { more: true, note: `Showing the first ${limit}. Raise limit or narrow with query to see the rest.` } : {}) };
+      const moreSuites = resp.records.length > limit;
+      return { count: suites.length, has_more: moreSuites, suites, ...(moreSuites ? { more: true, note: `Showing the first ${limit}. Raise limit or narrow with query to see the rest.` } : {}) };
     }
     case 'get_atf_suite': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -174,7 +175,7 @@ export async function executeAtfToolCall(
         query = query ? `${query}^sys_idIN${ids.join(',')}` : `sys_idIN${ids.join(',')}`;
       }
       const resp = await client.queryRecords({ table: 'sys_atf_test', query: query || undefined, limit: args.limit || 20 });
-      return { count: resp.count, tests: resp.records };
+      return { count: resp.count, ...more(resp), tests: resp.records };
     }
     case 'get_atf_test': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -214,7 +215,7 @@ export async function executeAtfToolCall(
         orderBy: '-sys_created_on',
         fields: 'sys_id,test,test_name,status,output,parent,first_failing_step,start_time,end_time,run_time,sys_updated_on',
       });
-      return { count: resp.count, results: resp.records };
+      return { count: resp.count, ...more(resp), results: resp.records };
     }
     case 'get_atf_failure_insight': {
       if (!args.result_sys_id) throw new ServiceNowError('result_sys_id is required', 'INVALID_REQUEST');
@@ -226,10 +227,11 @@ export async function executeAtfToolCall(
         limit: 200,
         fields: 'sys_id,type,sys_atf_test_result,previous_test_result,sys_atf_step,application_file,update_name,update_set,sys_created_on',
       });
+      const total = await totalBehind(client, 'sys_atf_what_changed', `sys_atf_test_result.parent=${qv(args.result_sys_id)}^ORsys_atf_test_result=${qv(args.result_sys_id)}`, resp, 200);
       return {
         result_sys_id: args.result_sys_id,
         failure_insight: resp.records,
-        summary: `Found ${resp.count} metadata change(s) between last passing and failing run`,
+        summary: `Found ${total} metadata change(s) between last passing and failing run${total !== resp.count ? `, ${resp.count} of them listed` : ''}`,
         note: 'Failure Insight (sys_atf_what_changed) lists the application files and update sets that changed between the last passing run and the failing run',
       };
     }

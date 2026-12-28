@@ -8,6 +8,7 @@ import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { assertTableWrite } from '../utils/write-gate.js';
 import { instanceManager } from '../servicenow/instances.js';
+import { tryCount } from '../utils/counts.js';
 
 export function getGovernanceToolDefinitions() {
   return [
@@ -120,15 +121,12 @@ export async function executeGovernanceToolCall(
       const out: Record<string, any> = { instance_a, instance_b };
 
       if (table) {
-        const countOf = async (c: ServiceNowClient) => {
-          const res = await c.queryRecords({ table, query, fields: 'sys_id', limit: 1 });
-          // queryRecords caps; use a stats call via aggregate for accuracy
-          const stats = await (c as any).runAggregateQuery?.(table, '', 'COUNT', query).catch(() => null);
-          const n = stats?.stats?.count ?? stats?.count;
-          return n != null ? Number(n) : res.count;
-        };
-        const [ca, cb] = await Promise.all([countOf(a), countOf(b)]);
-        out.record_count = { table, query: query || null, [instance_a]: ca, [instance_b]: cb, delta: cb - ca, match: ca === cb };
+        const [ra, rb] = await Promise.all([tryCount(a, table, query), tryCount(b, table, query)]);
+        const [ca, cb] = [ra.count, rb.count];
+        // A side that refuses the read has no count, so there is nothing to compare.
+        const known = ca !== null && cb !== null;
+        const errors = { ...(ra.error ? { [instance_a]: ra.error } : {}), ...(rb.error ? { [instance_b]: rb.error } : {}) };
+        out.record_count = { table, query: query || null, [instance_a]: ca, [instance_b]: cb, delta: known ? cb - ca : null, match: known ? ca === cb : null, ...(known ? {} : { errors }) };
       }
 
       if (property) {

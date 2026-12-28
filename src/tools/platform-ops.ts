@@ -13,6 +13,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
 import { getInstanceScanSummary, resolveScanResult, startInstanceScan, stripHtml, type ScanType } from '../servicenow/instance-scan.js';
+import { more } from '../utils/counts.js';
 
 export function getPlatformOpsToolDefinitions() {
   return [
@@ -174,7 +175,7 @@ export async function executePlatformOpsToolCall(
         created: f.sys_created_on,
       }));
       // `records` keeps the key this tool has always returned.
-      return { count: resp.count, records: findings };
+      return { count: resp.count, ...more(resp), records: findings };
     }
     case 'get_instance_scan_summary': {
       return await getInstanceScanSummary(client, {

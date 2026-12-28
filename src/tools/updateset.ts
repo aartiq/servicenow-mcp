@@ -17,6 +17,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
 import { bindUpdateSet, isDefaultUpdateSet, releaseUpdateSet, updateSetGuardOn } from '../utils/update-set-guard.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 // The caller's current update set is a per-USER preference (sys_user_preference name=sys_update_set),
 // NOT the per-scope `is_default` flag. Writing is_default flips a shared, instance-wide default for an
@@ -186,7 +187,7 @@ export async function executeUpdateSetToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,name,state,description,release,sys_updated_on,sys_updated_by',
       });
-      return { count: resp.count, update_sets: resp.records };
+      return { count: resp.count, ...more(resp), update_sets: resp.records };
     }
 
     case 'create_update_set': {
@@ -230,9 +231,11 @@ export async function executeUpdateSetToolCall(
         fields: 'sys_id,name,type,action,payload,sys_updated_on',
       });
       const updateSet = await client.getRecord('sys_update_set', args.sys_id);
+      const total = await totalBehind(client, 'sys_update_xml', `update_set=${qv(args.sys_id)}`, resp, args.limit || 100);
       return {
         update_set: updateSet,
-        change_count: resp.count,
+        change_count: total,
+        ...(total !== resp.count ? { changes_returned: resp.count } : {}),
         changes: resp.records.map((r: any) => ({
           sys_id: r.sys_id,
           name: r.name,
@@ -253,10 +256,12 @@ export async function executeUpdateSetToolCall(
         limit: 500,
         fields: 'sys_id,name,type,action,payload',
       });
+      const total = await totalBehind(client, 'sys_update_xml', `update_set=${qv(args.sys_id)}`, xmlRecords, 500);
       return {
         update_set_name: (updateSet as any).name,
         sys_id: args.sys_id,
-        change_count: xmlRecords.count,
+        change_count: total,
+        ...(total !== xmlRecords.count ? { changes_returned: xmlRecords.count, partial: true } : {}),
         note: 'Use the ServiceNow Update Set XML Export UI (/sys_update_set.do) to download the actual XML file for import into another instance.',
         changes_summary: xmlRecords.records.map((r: any) => ({ name: r.name, type: r.type, action: r.action })),
       };

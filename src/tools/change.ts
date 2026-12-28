@@ -7,6 +7,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { CHANGE_STATES, mapChoice } from './vr-helpers.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getChangeToolDefinitions() {
   return [
@@ -172,7 +173,7 @@ export async function executeChangeToolCall(
         query = query ? `${query}^state=${qv(st)}` : `state=${qv(st)}`;
       }
       const resp = await client.queryRecords({ table: 'change_request', query: query || undefined, limit: args.limit || 10 });
-      return { count: resp.count, records: resp.records };
+      return { count: resp.count, ...more(resp), records: resp.records };
     }
     case 'submit_change_for_approval': {
       requireWrite();

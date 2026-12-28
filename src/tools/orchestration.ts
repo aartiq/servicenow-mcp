@@ -7,6 +7,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireNowAssist, requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 interface PlaybookStep {
   tool_name: string;
@@ -358,7 +359,7 @@ export async function executeOrchestrationToolCall(
         try { def = JSON.parse(r.value); } catch { /* not a NowAIKit playbook definition */ }
         return { sys_id: r.sys_id, property: r.name, name: def.name ?? r.name, description: def.description ?? r.description, steps: def.steps ?? [], sys_updated_on: r.sys_updated_on };
       });
-      return { count: resp.count, playbooks };
+      return { count: resp.count, ...more(resp), playbooks };
     }
 
     default:

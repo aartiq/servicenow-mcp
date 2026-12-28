@@ -7,6 +7,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { countRecords, more, softAll, totalBehind, tryCount } from '../utils/counts.js';
 
 // PA stores aggregate and direction as integer choices.
 const PA_AGGREGATES: Record<string, string> = {
@@ -79,12 +80,12 @@ function dashboardTableError(err: unknown): unknown {
 const refVal = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
 const refDisp = (v: any) => (v && typeof v === 'object' && 'display_value' in v ? v.display_value : v);
 
-async function softQuery(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; count: number; note?: string }> {
+async function softQuery(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; count: number | null; has_more?: boolean; note?: string }> {
   try {
     const r = await client.queryRecords(params);
-    return { records: r.records, count: r.count };
+    return { records: r.records, count: r.count, ...more(r), has_more: r.has_more };
   } catch (err) {
-    return { records: [], count: 0, note: `${params.table}: ${errText(err)}` };
+    return { records: [], count: null, note: `${params.table}: ${errText(err)}` };
   }
 }
 
@@ -106,9 +107,11 @@ export async function platformDashboardLayout(client: ServiceNowClient, id: stri
     softQuery(client, { table: 'par_dashboard_visibility', query: `dashboard=${qv(id)}`, fields: 'sys_id,experience', limit: 50, displayValue: 'all' }),
   ]);
   const notes = [tabs, widgets, perms, vis].map((x) => x.note).filter(Boolean);
+  const widgetCount = widgets.count === null ? null : await totalBehind(client, 'par_dashboard_widget', `canvas.dashboard=${qv(id)}`, widgets, 200);
   return {
     tabs: tabs.records,
-    widget_count: widgets.count,
+    widget_count: widgetCount,
+    ...(widgetCount !== null && widgetCount !== widgets.records.length ? { widgets_returned: widgets.records.length } : {}),
     widgets: widgets.records.map((w: any) => ({
       sys_id: refVal(w.sys_id),
       name: refDisp(w.name) || null,
@@ -132,7 +135,7 @@ export async function platformDashboardLayout(client: ServiceNowClient, id: stri
 
 /** Core UI to Platform Analytics migration progress. */
 export async function dashboardMigrationStatus(client: ServiceNowClient, limit: number): Promise<Record<string, any>> {
-  const [legacyTotal, legacyActive, platformTotal, platformMigrated, readiness, bridge, widgetBridge, pending] = await Promise.all([
+  const [legacyTotal, legacyActive, platformTotal, platformMigrated, readiness, bridge, widgetBridge, pending, bridgeTotal] = await Promise.all([
     softCount(client, 'pa_dashboards'),
     softCount(client, 'pa_dashboards', 'active=true'),
     softCount(client, 'par_dashboard'),
@@ -145,11 +148,12 @@ export async function dashboardMigrationStatus(client: ServiceNowClient, limit: 
         return [{ note: errText(err) }];
       }
     })(),
-    softQuery(client, { table: 'par_coreui_migration_bridge_dashboard', query: 'is_last=true^ORDERBYDESCsys_updated_on', fields: 'sys_id,pa_dashboard,par_dashboard,migration_type,compatibility_mode,active,sys_updated_on', limit, displayValue: 'all' }),
+    softAll(client, { table: 'par_coreui_migration_bridge_dashboard', query: 'is_last=true^ORDERBYDESCsys_updated_on', fields: 'sys_id,pa_dashboard,par_dashboard,migration_type,compatibility_mode,active,sys_updated_on', displayValue: 'all' }, 10_000),
     softCount(client, 'par_coreui_migration_bridge_widget'),
-    softQuery(client, { table: 'pa_dashboards', query: 'active=true^ORDERBYname', fields: 'sys_id,name,ready_to_migrate,owner,sys_updated_on', limit: 1000, displayValue: 'all' }),
+    softAll(client, { table: 'pa_dashboards', query: 'active=true^ORDERBYname', fields: 'sys_id,name,ready_to_migrate,owner,sys_updated_on', displayValue: 'all' }, 10_000),
+    softCount(client, 'par_coreui_migration_bridge_dashboard', 'is_last=true'),
   ]);
-  const platformNames = await softQuery(client, { table: 'par_dashboard', fields: 'name', limit: 2000 });
+  const platformNames = await softAll(client, { table: 'par_dashboard', fields: 'name' }, 10_000);
   // The Migration Center renames the legacy original "<name> - Old" and may name the copy "<name> - Migrated".
   const base = (n: unknown) => String(refDisp(n) ?? '').replace(/\s+-\s+(old|migrated)$/i, '').trim().toLowerCase();
   const platformBases = new Set(platformNames.records.map((r: any) => base(r.name)));
@@ -164,13 +168,13 @@ export async function dashboardMigrationStatus(client: ServiceNowClient, limit: 
       legacy_active: legacyActive,
       platform_dashboards: platformTotal,
       platform_dashboards_named_migrated: platformMigrated,
-      migration_center_dashboard_logs: bridge.count,
+      migration_center_dashboard_logs: bridgeTotal,
       migration_center_widget_logs: widgetBridge,
       active_legacy_with_platform_version: migratedLegacy.length,
       active_legacy_without_platform_version: notMigrated.length,
     },
     legacy_by_readiness: readiness,
-    migrations: bridge.records.map((b: any) => ({
+    migrations: bridge.records.slice(0, limit).map((b: any) => ({
       legacy: refDisp(b.pa_dashboard) || null,
       platform: refDisp(b.par_dashboard) || null,
       migration_type: refDisp(b.migration_type) || null,
@@ -425,7 +429,7 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'check_table_completeness',
       description:
-        'Measure how often chosen fields are filled in, as a percentage per field, on a sample of one table. The values 0 and false count as empty, so numeric and true/false fields can look worse than they are. For server and network adapter CIs use cmdb_health_dashboard, and for the total number of records get_table_record_count. Read-only.',
+        'Measure how often chosen fields are filled in, as a percentage per field, on a sample of one table. 0 and false count as filled in. The answer gives the sample size and how many records match. For server and network adapter CIs use cmdb_health_dashboard, and for the total number of records get_table_record_count. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -461,7 +465,7 @@ export function getPerformanceToolDefinitions() {
     {
       name: 'compare_record_counts',
       description:
-        'Check which of several tables you can read and whether each has any record matching a query. It reads one row per table, so record_count is 0 or 1, not a total. For real totals call get_table_record_count per table, and for counts by group run_aggregate_query. A table that fails is reported with its error. Read-only.',
+        'Count the records in several tables at once, with an optional query applied to each. Counts are exact, made by ServiceNow. For one table use get_table_record_count, and for counts by group run_aggregate_query. A table that cannot be counted is reported with its error, not as 0. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -586,6 +590,7 @@ export async function executePerformanceToolCall(
         });
         out.records.push(...legacy.records.map((r: any) => ({ ...r, source: 'legacy' })));
         out.legacy_count = legacy.count;
+        out.has_more = legacy.has_more ?? false;
         out.count += legacy.count;
       }
       if (source !== 'legacy') {
@@ -598,6 +603,7 @@ export async function executePerformanceToolCall(
           });
           out.records.push(...platform.records.map((r: any) => ({ ...r, source: 'platform' })));
           out.platform_count = platform.count;
+          out.has_more = Boolean(out.has_more) || (platform.has_more ?? false);
           out.count += platform.count;
         } catch (err) {
           if (source === 'platform') throw dashboardTableError(err);
@@ -673,8 +679,12 @@ export async function executePerformanceToolCall(
         query: `job=${qv(args.sys_id)}`,
         limit: 200,
         fields: 'sys_id,indicator,active,collect',
-      }).catch(() => ({ count: 0, records: [] }));
-      return { ...job, indicators: indicators.records, indicator_count: indicators.count };
+      }).catch((err: unknown) => ({ count: null, records: [] as any[], error: errText(err) }));
+      if (indicators.count === null) {
+        return { ...job, indicators: [], indicator_count: null, indicators_note: `The indicators of this job could not be read (pa_job_indicators): ${(indicators as { error: string }).error}` };
+      }
+      const total = await totalBehind(client, 'pa_job_indicators', `job=${qv(args.sys_id)}`, indicators, 200);
+      return { ...job, indicators: indicators.records, indicator_count: total, ...(total !== indicators.count ? { indicators_returned: indicators.count } : {}) };
     }
     // ── Data Quality ─────────────────────────────────────────────────────────
     case 'check_table_completeness': {
@@ -690,12 +700,15 @@ export async function executePerformanceToolCall(
       });
 
       const totalRecords = resp.count;
+      const matching = totalRecords < sampleSize
+        ? { count: totalRecords as number | null }
+        : await tryCount(client, args.table, args.query);
       const completeness: Record<string, any> = {};
 
       for (const field of fieldList) {
         const nonEmpty = resp.records.filter((r: any) => {
           const val = r[field];
-          return val !== null && val !== undefined && val !== '' && val !== '0' && val !== false;
+          return val !== null && val !== undefined && val !== ''; // 0 and false are values
         }).length;
         completeness[field] = {
           non_empty: nonEmpty,
@@ -707,25 +720,25 @@ export async function executePerformanceToolCall(
       return {
         table: args.table,
         sample_size: totalRecords,
+        matching_records: matching.count,
         query: args.query || 'all records',
         field_completeness: completeness,
         note: totalRecords < sampleSize
           ? `Only ${totalRecords} records found (less than requested sample of ${sampleSize})`
-          : undefined,
+          : matching.count === null
+            ? `Percentages are for a sample of ${totalRecords} records. ${(matching as { error?: string }).error ?? ''}`.trim()
+            : matching.count > totalRecords
+              ? `Percentages are for a sample of ${totalRecords} of ${matching.count} matching records.`
+              : undefined,
       };
     }
     case 'get_table_record_count': {
       if (!args.table) throw new ServiceNowError('table is required', 'INVALID_REQUEST');
-      // Use aggregate query for accurate count
-      try {
-        const resp = await client.runAggregateQuery(args.table, '', 'COUNT', args.query);
-        const count = resp?.stats?.count ?? resp?.count ?? 'unknown';
-        return { table: args.table, query: args.query || 'all records', record_count: count };
-      } catch {
-        // Fallback: query with limit=1 to at least confirm table exists
-        const resp = await client.queryRecords({ table: args.table, query: args.query, limit: 1 });
-        return { table: args.table, query: args.query || 'all records', record_count: resp.count, note: 'Count may be approximate (aggregate API unavailable)' };
-      }
+      // The stats API counts on the server. When it refuses, the refusal is the answer: a page of
+      // rows says nothing about the total.
+      const resp = await client.runAggregateQuery(args.table, '', 'COUNT', args.query);
+      const count = resp?.stats?.count ?? resp?.count ?? 'unknown';
+      return { table: args.table, query: args.query || 'all records', record_count: count };
     }
     case 'create_dashboard': {
       requireWrite();
@@ -780,8 +793,7 @@ export async function executePerformanceToolCall(
       const results: Record<string, any> = {};
       for (const table of args.tables) {
         try {
-          const resp = await client.queryRecords({ table, query: args.query, limit: 1 });
-          results[table] = { accessible: true, record_count: resp.count };
+          results[table] = { accessible: true, record_count: await countRecords(client, table, args.query) };
         } catch (err) {
           results[table] = { accessible: false, error: err instanceof Error ? err.message : 'Unknown error' };
         }

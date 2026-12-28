@@ -9,6 +9,7 @@ import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { buildPaIndicatorPayload } from './performance.js';
 import { contextFor } from './gate.js';
+import { more } from '../utils/counts.js';
 
 export function getReportingToolDefinitions() {
   return [
@@ -319,7 +320,7 @@ export async function executeReportingToolCall(
       if (args.search) query = `nameLIKE${qv(args.search)}`;
       if (args.category) query = query ? `${query}^categoryLIKE${qv(args.category)}` : `categoryLIKE${qv(args.category)}`;
       const resp = await client.queryRecords({ table: 'sys_report', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,title,table,type,category,sys_updated_on,user' });
-      return { count: resp.count, reports: resp.records };
+      return { count: resp.count, ...more(resp), reports: resp.records };
     }
     case 'get_report': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -376,18 +377,18 @@ export async function executeReportingToolCall(
     case 'export_report_data': {
       if (!args.table) throw new ServiceNowError('table is required', 'INVALID_REQUEST');
       const resp = await client.queryRecords({ table: args.table, query: args.query, fields: args.fields, limit: Math.min(args.limit || 100, 1000) });
-      return { table: args.table, count: resp.count, records: resp.records, exported_at: new Date().toISOString() };
+      return { table: args.table, count: resp.count, ...more(resp), records: resp.records, exported_at: new Date().toISOString() };
     }
     case 'get_sys_log': {
       const table = args.app_scope ? 'syslog_app_scope' : 'syslog';
       const resp = await client.queryRecords({ table, query: args.query || undefined, limit: args.limit || 20, orderBy: '-sys_created_on' });
-      return { source: table, count: resp.count, entries: resp.records };
+      return { source: table, count: resp.count, ...more(resp), entries: resp.records };
     }
     case 'list_scheduled_jobs': {
       let query = args.active !== false ? 'active=true' : '';
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({ table: 'sysauto', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,run_type,run_time,next_action,active,last_run_time' });
-      return { count: resp.count, jobs: resp.records };
+      return { count: resp.count, ...more(resp), jobs: resp.records };
     }
     case 'get_scheduled_job': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -500,7 +501,7 @@ export async function executeReportingToolCall(
         run_time_ms: r.response_time,
       }));
       return {
-        count: resp.count,
+        count: resp.count, ...more(resp),
         history,
         ...(jobName ? { job_name: jobName } : {}),
         ...(args.status ? { note: 'ServiceNow does not record a success/failure status per scheduled job run, so the status filter was not applied. Check get_sys_log for errors logged by the job.' } : {}),

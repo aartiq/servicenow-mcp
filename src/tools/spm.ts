@@ -17,6 +17,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 // planned_task / task descendants share these fields.
 const TASK_FIELDS = 'sys_id,number,short_description,state,priority,percent_complete,start_date,end_date,assigned_to';
@@ -37,7 +38,7 @@ export function getSpmToolDefinitions() {
     },
     {
       name: 'get_portfolio',
-      description: 'Get one portfolio (pm_portfolio) and the projects linked to it, up to 200. If the link table cannot be read, the project list is empty rather than an error. To find the sys_id use list_portfolios, and to search projects list_projects. Read-only.',
+      description: 'Get one portfolio (pm_portfolio) and the projects linked to it, up to 200, with the full count. If the links cannot be read, the count is empty and a note says why. To find the sys_id use list_portfolios, and to search projects list_projects. Read-only.',
       inputSchema: {
         type: 'object',
         properties: { sys_id: { type: 'string', description: 'Portfolio 32-character sys_id' } },
@@ -116,26 +117,32 @@ export async function executeSpmToolCall(
   switch (name) {
     case 'list_portfolios': {
       const resp = await client.queryRecords({ table: 'pm_portfolio', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || undefined });
-      return { count: resp.count, portfolios: resp.records };
+      return { count: resp.count, ...more(resp), portfolios: resp.records };
     }
     case 'get_portfolio': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const portfolio = await client.getRecord('pm_portfolio', args.sys_id);
       // Linked projects via the m2m table (best-effort, absent on some releases).
       let projects: any[] = [];
+      let linked: number | string | null = null;
+      let note: string | undefined;
       try {
         const m2m = await client.queryRecords({ table: 'pm_m2m_portfolio_project', query: `portfolio=${qv(args.sys_id)}`, limit: 200, fields: 'project' });
         projects = m2m.records || [];
-      } catch { /* m2m table not present */ }
-      return { portfolio, linked_project_count: projects.length, linked_projects: projects };
+        linked = await totalBehind(client, 'pm_m2m_portfolio_project', `portfolio=${qv(args.sys_id)}`, m2m, 200);
+      } catch (err) {
+        const why = (err instanceof Error ? err.message : String(err)).split('\n')[0];
+        note = `Linked projects could not be read (pm_m2m_portfolio_project): ${why}`;
+      }
+      return { portfolio, linked_project_count: linked, linked_projects: projects, ...(note ? { note } : {}) };
     }
     case 'list_programs': {
       const resp = await client.queryRecords({ table: 'pm_program', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || TASK_FIELDS });
-      return { count: resp.count, programs: resp.records };
+      return { count: resp.count, ...more(resp), programs: resp.records };
     }
     case 'list_demands': {
       const resp = await client.queryRecords({ table: 'dmn_demand', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || TASK_FIELDS });
-      return { count: resp.count, demands: resp.records };
+      return { count: resp.count, ...more(resp), demands: resp.records };
     }
     case 'create_demand': {
       requireWrite();
@@ -147,14 +154,14 @@ export async function executeSpmToolCall(
     }
     case 'list_goals': {
       const resp = await client.queryRecords({ table: 'sn_gf_goal', query: args.query || undefined, limit: args.limit || 20, fields: args.fields || undefined });
-      return { count: resp.count, goals: resp.records };
+      return { count: resp.count, ...more(resp), goals: resp.records };
     }
     case 'list_project_tasks': {
       const parts: string[] = [];
       if (args.project_sys_id) parts.push(`project=${qv(args.project_sys_id)}`);
       if (args.query) parts.push(args.query);
       const resp = await client.queryRecords({ table: 'pm_project_task', query: parts.join('^') || undefined, limit: args.limit || 50, fields: TASK_FIELDS });
-      return { count: resp.count, project_tasks: resp.records };
+      return { count: resp.count, ...more(resp), project_tasks: resp.records };
     }
     default:
       return null;

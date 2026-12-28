@@ -11,6 +11,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { countBy, more, totalBehind } from '../utils/counts.js';
 
 export function getSysPropertiesToolDefinitions() {
   return [
@@ -223,7 +224,7 @@ export async function executeSysPropertiesToolCall(
         limit: args.limit || 50,
         fields: 'sys_id,name,value,description,type,category,sys_updated_on',
       });
-      return { count: resp.count, properties: resp.records };
+      return { count: resp.count, ...more(resp), properties: resp.records };
     }
 
     case 'delete_system_property': {
@@ -245,7 +246,7 @@ export async function executeSysPropertiesToolCall(
         limit: args.limit || 20,
         fields: 'sys_id,name,value,description,type,category',
       });
-      return { count: resp.count, results: resp.records };
+      return { count: resp.count, ...more(resp), results: resp.records };
     }
 
     case 'bulk_get_properties': {
@@ -301,7 +302,11 @@ export async function executeSysPropertiesToolCall(
       for (const rec of resp.records) {
         exported[String(rec.name)] = String(rec.value ?? '');
       }
-      return { count: resp.count, properties: exported };
+      const total = await totalBehind(client, 'sys_properties', query, resp, 500);
+      return {
+        count: resp.count, ...more(resp), properties: exported,
+        ...(total !== resp.count ? { total_matching: total, note: `Only the first ${resp.count} matching properties were exported. Narrow with category or query to export the rest.` } : {}),
+      };
     }
 
     case 'import_properties': {
@@ -342,11 +347,10 @@ export async function executeSysPropertiesToolCall(
     }
 
     case 'list_property_categories': {
-      const resp = await client.queryRecords({ table: 'sys_properties', limit: 2000, fields: 'category' });
       const counts: Record<string, number> = {};
-      for (const rec of resp.records) {
-        const cat = String(rec.category || '(uncategorised)');
-        counts[cat] = (counts[cat] || 0) + 1;
+      for (const g of await countBy(client, 'sys_properties', 'category')) {
+        const cat = g.value || '(uncategorised)';
+        counts[cat] = (counts[cat] || 0) + g.count;
       }
       const categories = Object.entries(counts)
         .sort((a, b) => b[1] - a[1])
@@ -362,7 +366,7 @@ export async function executeSysPropertiesToolCall(
         limit: args.limit || 20,
         fields: 'sys_created_on,sys_created_by,oldvalue,newvalue,reason',
       });
-      return { name: args.name, count: resp.count, history: resp.records };
+      return { name: args.name, count: resp.count, ...more(resp), history: resp.records };
     }
 
     default:

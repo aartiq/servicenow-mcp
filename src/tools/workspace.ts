@@ -15,6 +15,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getWorkspaceToolDefinitions() {
   return [
@@ -157,7 +158,7 @@ export async function executeWorkspaceToolCall(
       // A UI Builder page is a route (sys_ux_app_route) pointing at a screen collection (sys_ux_screen_type).
       const appConfig = args.app ? await resolveAppConfig(client, args.app) : undefined;
       const resp = await client.queryRecords({ table: 'sys_ux_app_route', query: appConfig ? `app_config=${appConfig}` : undefined, limit: args.limit || 25, fields: 'sys_id,name,route_type,app_config,screen_type,parent_macroponent,sys_updated_on' });
-      return { count: resp.count, pages: resp.records.map((r: any) => ({ ...r, path: r.route_type, title: r.name })) };
+      return { count: resp.count, ...more(resp), pages: resp.records.map((r: any) => ({ ...r, path: r.route_type, title: r.name })) };
     }
     case 'get_uib_page': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -236,7 +237,7 @@ export async function executeWorkspaceToolCall(
     }
     case 'list_uib_components': {
       const resp = await client.queryRecords({ table: 'sys_ux_macroponent', query: args.scope ? `sys_scope=${qv(args.scope)}` : undefined, limit: args.limit || 50, fields: 'sys_id,name,label,category,sys_scope,sys_updated_on' });
-      return { count: resp.count, components: resp.records };
+      return { count: resp.count, ...more(resp), components: resp.records };
     }
     case 'create_uib_component': {
       requireScripting();
@@ -256,7 +257,7 @@ export async function executeWorkspaceToolCall(
     case 'list_uib_data_brokers': {
       const resp = await client.queryRecords({ table: 'sys_ux_data_broker_transform', limit: args.limit || 25, fields: 'sys_id,name,description,props,mutates_server_data,sys_scope,sys_updated_on' });
       return {
-        count: resp.count,
+        count: resp.count, ...more(resp),
         data_brokers: resp.records,
         ...(args.page_sys_id ? { note: 'Data brokers are attached to pages inside the page macroponent definition, so the page filter was not applied.' } : {}),
       };
@@ -290,7 +291,7 @@ export async function executeWorkspaceToolCall(
     case 'list_workspaces': {
       // Configurable (Next Experience) and Agent Workspaces share one config record per workspace: sys_aw_master_config.
       const resp = await client.queryRecords({ table: 'sys_aw_master_config', query: args.active !== false ? 'active=true' : undefined, limit: args.limit || 25, fields: 'sys_id,name,description,active,workspace_url,primary_color,sys_scope,sys_updated_on' });
-      return { count: resp.count, workspaces: resp.records };
+      return { count: resp.count, ...more(resp), workspaces: resp.records };
     }
     case 'get_workspace': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');

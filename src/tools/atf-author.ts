@@ -15,6 +15,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { and, qv, sid } from '../utils/query.js';
 import { requireAtf, requireScripting } from '../utils/permissions.js';
+import { queryIn } from '../utils/counts.js';
 
 const val = (v: any): string => String((v && typeof v === 'object' && 'value' in v ? v.value : v) ?? '');
 const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -83,10 +84,10 @@ async function loadStepTypes(client: ServiceNowClient): Promise<StepType[]> {
 
 async function loadVariables(client: ServiceNowClient, types: StepType[]): Promise<void> {
   if (!types.length) return;
-  const ids = types.map((t) => t.sys_id).join(',');
+  const ids = types.map((t) => t.sys_id);
   const [ins, outs] = await Promise.all([
-    client.queryRecords({ table: 'atf_input_variable', query: `modelIN${ids}^active=true^ORDERBYorder`, fields: 'sys_id,model,element,column_label,internal_type,mandatory,default_value,reference,order', limit: 2000 }),
-    client.queryRecords({ table: 'atf_output_variable', query: `modelIN${ids}^active=true`, fields: 'model,element', limit: 2000 }),
+    queryIn(client, { table: 'atf_input_variable', query: 'active=true^ORDERBYorder', fields: 'sys_id,model,element,column_label,internal_type,mandatory,default_value,reference,order' }, 'model', ids, 20_000),
+    queryIn(client, { table: 'atf_output_variable', query: 'active=true', fields: 'model,element' }, 'model', ids, 20_000),
   ]);
   const by = new Map(types.map((t) => [t.sys_id, t]));
   for (const r of ins.records as any[]) {
@@ -186,8 +187,8 @@ export async function readSteps(client: ServiceNowClient, testId: string): Promi
   if (!steps.records.length) return [];
   const ids = steps.records.map((s: any) => val(s.sys_id));
   const [values, mapped] = await Promise.all([
-    client.queryRecords({ table: 'sys_variable_value', query: `document=sys_atf_step^document_keyIN${ids.join(',')}^ORDERBYorder`, fields: 'document_key,variable.element,value', limit: 3000 }),
-    client.queryRecords({ table: 'sys_element_mapping', query: `idIN${ids.join(',')}^tableSTARTSWITHvar__m_atf_input_variable_`, fields: 'id,field,value', limit: 3000 }),
+    queryIn(client, { table: 'sys_variable_value', query: 'document=sys_atf_step^ORDERBYorder', fields: 'document_key,variable.element,value' }, 'document_key', ids, 20_000),
+    queryIn(client, { table: 'sys_element_mapping', query: 'tableSTARTSWITHvar__m_atf_input_variable_', fields: 'id,field,value' }, 'id', ids, 20_000),
   ]);
   const all = [...(values.records as any[]).map((v) => [v.document_key, v['variable.element'], v.value]), ...(mapped.records as any[]).map((v) => [v.id, v.field, v.value])];
   const index = new Map(ids.map((id: string, i: number) => [id, i + 1]));

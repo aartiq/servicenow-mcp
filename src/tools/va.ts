@@ -14,6 +14,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 export function getVaToolDefinitions() {
   return [
@@ -153,7 +154,7 @@ export async function executeVaToolCall(
         limit: args.limit || 50,
         fields: 'sys_id,name,active,category,description,fulfillment_type,sys_updated_on',
       });
-      return { count: resp.count, topics: resp.records };
+      return { count: resp.count, ...more(resp), topics: resp.records };
     }
 
     case 'get_va_conversation': {
@@ -170,7 +171,8 @@ export async function executeVaToolCall(
         message: m.payload,
         speaker: m.is_bot_message === 'true' ? 'bot' : m.is_agent === 'true' ? 'agent' : 'user',
       }));
-      return { conversation_id: args.conversation_id, message_count: resp.count, messages };
+      const total = await totalBehind(client, 'sys_cs_message', `conversation=${qv(args.conversation_id)}^ORsession=${qv(args.conversation_id)}`, resp, args.limit || 50);
+      return { conversation_id: args.conversation_id, message_count: total, ...(total !== resp.count ? { messages_returned: resp.count } : {}), messages };
     }
 
     case 'list_va_conversations': {
@@ -183,7 +185,7 @@ export async function executeVaToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,topic,user,state,sys_created_on,sys_updated_on',
       });
-      return { count: resp.count, conversations: resp.records };
+      return { count: resp.count, ...more(resp), conversations: resp.records };
     }
 
     case 'list_va_categories': {
@@ -192,7 +194,7 @@ export async function executeVaToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,name,description,visible,sys_updated_on',
       });
-      return { count: resp.count, categories: resp.records };
+      return { count: resp.count, ...more(resp), categories: resp.records };
     }
 
     default:
