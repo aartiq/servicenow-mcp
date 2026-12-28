@@ -5,7 +5,7 @@ const titles = (md: string) => parseMarkdown(md, { title: 't', capability: 'scan
 
 describe('what counts as a finding', () => {
   it('leaves out the severity legend, however it is written', () => {
-    expect(titles('## Severity legend\n- **[CRITICAL]:** Immediate action required; service impact likely.\n- [HIGH] — Action needed within 24-48 hours.\n- [MEDIUM] Plan remediation within 1-2 weeks.\n- [LOW]: Monitoring recommended; no immediate action required.\n- [INFO] No action required; noted for awareness.')).toEqual([]);
+    expect(titles('## Severity legend\n- **[CRITICAL]:** Immediate action required; service impact likely.\n- [HIGH] — Action needed within 24-48 hours.\n- [MEDIUM] Plan remediation within 1-2 weeks.\n- [LOW]: Monitoring recommended; no immediate action required.\n- [INFO] No action required; noted for awareness.\n- [LOW] Housekeeping; address during next maintenance window')).toEqual([]);
   });
   it('keeps findings that start with a name, a table, a quote or bold text', () => {
     expect(titles('- [HIGH] **Expired certificate** - mail\n- [LOW] `sys_script` rule left on\n- [LOW] "Order" flow failed\n- [INFO] 12 jobs disabled\n- [HIGH] ACL-03 Open table')).toHaveLength(5);

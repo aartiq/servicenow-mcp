@@ -27,7 +27,7 @@ export function derivedFindingId(capability: string, title: string): string {
 }
 
 const SEVERITY_PATTERN = /\[(CRITICAL|HIGH|MEDIUM|LOW|INFO)\]/i;
-const LEGEND = /^[*_\s]*(?:immediate action (?:required|needed)|action (?:required|needed) within|no (?:immediate )?action (?:required|needed)|plan remediation within|monitoring recommended)\b/i;
+const LEGEND = /^[*_\s]*(?:immediate action (?:required|needed)|action (?:required|needed) within|no (?:immediate )?action (?:required|needed)|plan remediation within|monitoring recommended|housekeeping[;,:] address)\b/i;
 const SECTION_PATTERN = /^#{1,3}\s+(?:\d+\.\s*)?(.+)$/;
 // Anchored, no ambiguous overlap: the pipe is only a group separator, never inside the
 // repeated class, so there is no polynomial backtracking on adversarial input.

@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-28
+
 ### Added
 - **Move an update set between instances.** Retrieve it, preview it with every problem explained, commit it, and
   back it out when needed. A commit is refused while a problem is open. See `docs/UPDATE_SETS.md`.
