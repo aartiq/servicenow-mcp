@@ -170,7 +170,7 @@ export function getHrsdToolDefinitions() {
           employee_sys_id: { type: 'string', description: 'New starter\'s user 32-character sys_id' },
           start_date: { type: 'string', description: 'Start date, e.g. 2027-02-01' },
           department: { type: 'string', description: 'Department sys_id, sent unchanged' },
-          manager: { type: 'string', description: 'User sys_id. The case is assigned to this person' },
+          manager: { type: 'string', description: 'Manager\'s user sys_id, written to the case description. The case is not assigned to them' },
           location: { type: 'string', description: 'Location sys_id, sent unchanged' },
           job_title: { type: 'string', description: 'Job title, written to the case description' },
           hr_service: { type: 'string', description: 'HR service sys_id or exact name (default: the first active service whose name contains "onboard")' },
@@ -188,7 +188,7 @@ export function getHrsdToolDefinitions() {
           last_day: { type: 'string', description: 'Last working day, e.g. 2027-03-31' },
           reason: { type: 'string', description: 'Reason for leaving, e.g. resignation, retirement' },
           hr_service: { type: 'string', description: 'HR service sys_id or exact name (default: the first active service whose name contains "offboard")' },
-          manager: { type: 'string', description: 'User sys_id. The case is assigned to this person' },
+          manager: { type: 'string', description: 'Manager\'s user sys_id, written to the case description. The case is not assigned to them' },
         },
         required: ['employee_sys_id', 'last_day'],
       },
@@ -245,6 +245,30 @@ async function resolveHrService(client: ServiceNowClient, value: string | undefi
     );
   }
   return String((found.records[0] as any).sys_id);
+}
+
+/** Case description lines. */
+const describe = (lines: Array<string | false | undefined>): { description?: string } => {
+  const text = lines.filter(Boolean).join('\n');
+  return text ? { description: text } : {};
+};
+
+/** The name of a user, or the value as given when it cannot be read. */
+async function personName(client: ServiceNowClient, user: unknown): Promise<string> {
+  const id = String(user);
+  if (!/^[0-9a-f]{32}$/i.test(id)) return id;
+  const rec: any = await client.getRecord('sys_user', id, 'name').catch(() => undefined);
+  return rec?.name ? `${rec.name} (${id})` : id;
+}
+
+/** What a joiner or leaver case did and did not set up. */
+function caseOutcome(result: any): { created: string[]; not_created: string[]; summary: string } {
+  const number = result?.number || result?.sys_id || '';
+  return {
+    created: [`HR case ${number}`.trim()],
+    not_created: ['HR tasks: none were added by this call. Add them with create_hr_task.', 'Case assignment: left to the assignment rules of the HR service.'],
+    summary: `Created HR case ${number}. No tasks were added and nobody was assigned by this call.`,
+  };
 }
 
 export async function executeHrsdToolCall(
@@ -356,11 +380,10 @@ export async function executeHrsdToolCall(
         hr_service: onboardingService,
         subject_person: args.employee_sys_id,
         ...(args.department ? { department: args.department } : {}),
-        ...(args.manager ? { assigned_to: args.manager } : {}),
         ...(args.location ? { location: args.location } : {}),
-        ...(args.job_title ? { description: `Job title: ${args.job_title}` } : {}),
+        ...describe([args.job_title && `Job title: ${args.job_title}`, args.manager && `Manager: ${await personName(client, args.manager)}`]),
       });
-      return { action: 'created', type: 'onboarding', ...result };
+      return { action: 'created', type: 'onboarding', ...result, ...caseOutcome(result) };
     }
     case 'create_offboarding_case': {
       requireWrite();
@@ -370,10 +393,9 @@ export async function executeHrsdToolCall(
         short_description: `Employee Offboarding - ${args.last_day}`,
         hr_service: offboardingService,
         subject_person: args.employee_sys_id,
-        ...(args.reason ? { description: `Offboarding reason: ${args.reason}` } : {}),
-        ...(args.manager ? { assigned_to: args.manager } : {}),
+        ...describe([args.reason && `Offboarding reason: ${args.reason}`, args.manager && `Manager: ${await personName(client, args.manager)}`]),
       });
-      return { action: 'created', type: 'offboarding', ...result };
+      return { action: 'created', type: 'offboarding', ...result, ...caseOutcome(result) };
     }
     case 'get_hr_lifecycle_events': {
       if (!args.employee_sys_id) throw new ServiceNowError('employee_sys_id is required', 'INVALID_REQUEST');

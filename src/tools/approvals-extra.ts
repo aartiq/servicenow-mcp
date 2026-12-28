@@ -13,6 +13,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 const QUOTE_TABLES = ['sn_quote_mgmt_core_quote', 'sn_sales_quote', 'quote'];
 
@@ -47,11 +48,11 @@ export function getApprovalsExtraToolDefinitions() {
     },
     {
       name: 'get_approval_history',
-      description: 'List the approvals on one task record, such as a change or request, with approver, state, order, comments and dates. It matches the task link only, so approvals on non-task records are not found. For approvals still to come use preview_approval_routing, and for your own get_my_approvals. Read-only.',
+      description: 'List the approvals on one record (sysapproval_approver), with approver, state, order, comments and dates. It finds approvals on tasks, such as a change or request, and on records that are not tasks. For approvals still to come use preview_approval_routing, and for your own get_my_approvals. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          record: { type: 'string', description: 'sys_id of the change, request or other task under approval' },
+          record: { type: 'string', description: 'sys_id of the record under approval, e.g. a change or request' },
           limit: { type: 'number', description: 'Max approvals to return (default 100)' },
         },
         required: ['record'],
@@ -138,23 +139,29 @@ export async function executeApprovalsExtraToolCall(
     }
     case 'list_quotes': {
       const tables = args.table ? [args.table] : QUOTE_TABLES;
+      const refused: string[] = [];
       const parts: string[] = [];
       if (args.state) parts.push(`state=${qv(args.state)}`);
       if (args.account) parts.push(`account=${qv(args.account)}`);
       for (const t of tables) {
         try {
           const r = await client.queryRecords({ table: t, query: parts.join('^'), limit: args.limit ?? 25 });
-          if (r.count > 0 || t === tables[tables.length - 1]) return { table: t, ...r };
-        } catch { /* try next */ }
+          if (r.count > 0 || (t === tables[tables.length - 1] && !refused.length)) return { table: t, ...r };
+        } catch (err) {
+          // A missing table is normal here. Any other refusal has to be reported.
+          const why = (err instanceof Error ? err.message : String(err)).split('\n')[0]!;
+          if (!/invalid table/i.test(why)) refused.push(`${t}: ${why}`);
+        }
       }
-      return { count: 0, records: [], note: 'No CPQ/Sales quote table found on this instance.' };
+      return { count: 0, records: [], note: refused.length ? `Quotes could not be read: ${refused.join('; ')}` : 'No CPQ/Sales quote table found on this instance.' };
     }
     case 'get_approval_history': {
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
       return await client.queryRecords({
         table: 'sysapproval_approver',
-        query: `sysapproval=${qv(args.record)}^ORDERBYorder`,
-        fields: 'approver,approver.name,state,order,comments,sys_created_on,sys_updated_on,group',
+        // Approvals on a record that is not a task point to it with document_id.
+        query: `sysapproval=${qv(args.record)}^ORdocument_id=${qv(args.record)}^ORDERBYorder`,
+        fields: 'approver,approver.name,state,order,comments,sys_created_on,sys_updated_on,group,source_table',
         limit: args.limit ?? 100,
       });
     }
@@ -162,23 +169,29 @@ export async function executeApprovalsExtraToolCall(
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
       const existing = await client.queryRecords({
         table: 'sysapproval_approver',
-        query: `sysapproval=${qv(args.record)}^ORDERBYorder`,
+        query: `sysapproval=${qv(args.record)}^ORdocument_id=${qv(args.record)}^ORDERBYorder`,
         fields: 'approver,approver.name,state,order,group,group.name',
         limit: 100,
       });
       let rules: any = { records: [], count: 0 };
+      let rulesNote: string | undefined;
       if (args.table) {
         rules = await client.queryRecords({
           table: 'sysrule_assignment',
           query: `table=${qv(args.table)}`,
           fields: 'name,order,active',
           limit: 20,
-        }).catch(() => ({ records: [], count: 0 }));
+        }).catch((err: unknown) => {
+          rulesNote = `Assignment rules could not be read (sysrule_assignment): ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`;
+          return { records: [], count: 0 };
+        });
       }
       return {
         record: args.record,
         planned_approvers: (existing as any).records,
+        ...more(existing),
         matching_assignment_rules: (rules as any).records,
+        ...(rulesNote ? { assignment_rules_note: rulesNote } : {}),
         note: 'Shows current sysapproval_approver rows (the actual planned path) plus any assignment rules for the table. A full pre-submission dry-run requires the record to be evaluated by the workflow engine.',
       };
     }
@@ -206,10 +219,15 @@ export async function executeApprovalsExtraToolCall(
       if (!args.record) throw new ServiceNowError('record is required', 'INVALID_REQUEST');
       const pending = await client.queryRecords({ table: 'sysapproval_approver', query: `sysapproval=${qv(args.record)}^stateINrequested,not requested`, fields: 'sys_id', limit: 100 });
       let cancelled = 0;
+      const failed: string[] = [];
       for (const r of pending.records as any[]) {
-        await client.updateRecord('sysapproval_approver', r.sys_id, { state: 'cancelled' }).then(() => cancelled++).catch(() => {});
+        await client.updateRecord('sysapproval_approver', r.sys_id, { state: 'cancelled' }).then(() => cancelled++)
+          .catch((err: unknown) => { failed.push(`${r.sys_id}: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`); });
       }
-      return { record: args.record, cancelled, summary: `Recalled ${cancelled} pending approval request(s)` };
+      return {
+        record: args.record, cancelled, ...(failed.length ? { failed } : {}), ...more(pending),
+        summary: `Recalled ${cancelled} of ${pending.records.length} pending approval request(s)${pending.has_more ? '. More are pending: run it again' : ''}`,
+      };
     }
     case 'submit_for_approval': {
       requireWrite();

@@ -9,6 +9,7 @@ import { notSupported } from '../utils/not-supported.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
+import { countRecords, totalBehind } from '../utils/counts.js';
 
 export function getSecurityToolDefinitions() {
   return [
@@ -171,12 +172,12 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'get_threat_intelligence',
-      description: 'Search threat intelligence observables (sn_ti_observable), such as IP addresses, domains and file hashes, by part of their value. Threat actors and campaigns are not searched. For the status of a CVE or named threat use get_threat_status, and for vulnerable items list_vulnerabilities. Needs the Threat Intelligence application. Read-only.',
+      description: 'Search threat intelligence observables (sn_ti_observable), such as IP addresses, domains and file hashes, by part of their value, and threat actors and campaigns by name, alias or description. For the status of a CVE or named threat use get_threat_status, and for vulnerable items list_vulnerabilities. Needs the Threat Intelligence application. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Part of the observable value, e.g. 203.0.113.5 or example.com' },
-          type: { type: 'string', description: 'Exact observable type, by value or name as set up on the instance (default all types)' },
+          query: { type: 'string', description: 'Part of the observable value, e.g. 203.0.113.5, or an actor or campaign name' },
+          type: { type: 'string', description: 'Exact observable type, by value or name as set up on the instance. When set, only observables are searched' },
           limit: { type: 'number', description: 'Max observables to return (default 25)' },
         },
         required: ['query'],
@@ -302,6 +303,19 @@ async function withPlugin<T>(plugin: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Threat actors or campaigns whose name, alias or description holds the text. A refusal is reported in `note`. */
+async function namedThreats(client: ServiceNowClient, table: string, text: unknown, limit: number): Promise<{ records: any[] | null; note?: string }> {
+  try {
+    const resp = await client.queryRecords({ table, query: `nameLIKE${qv(text)}^ORaliasesLIKE${qv(text)}^ORdescriptionLIKE${qv(text)}`, fields: 'sys_id,name,aliases,description,sys_updated_on', limit });
+    // ServiceNow ignores a condition on a column a release does not have, so check the text here too.
+    const needle = String(text).toLowerCase();
+    return { records: resp.records.filter((r: any) => [r.name, r.aliases, r.description].some((v) => String(v ?? '').toLowerCase().includes(needle))) };
+  } catch (err) {
+    const why = (err instanceof Error ? err.message : String(err)).split('\n')[0]!;
+    return { records: null, note: /invalid table/i.test(why) ? `${table} is not on this instance.` : `${table} could not be read: ${why}` };
+  }
+}
+
 export async function executeSecurityToolCall(
   client: ServiceNowClient,
   name: string,
@@ -420,9 +434,14 @@ export async function executeSecurityToolCall(
         if (!rec) throw new ServiceNowError(`Vulnerability not found: ${ref.value}`, 'NOT_FOUND');
         if (ref.kind === 'vul') {
           const id = String(rec.sys_id?.value ?? rec.sys_id);
+          const notes: string[] = [];
+          const unread = (what: string, table: string) => (err: unknown): { count: number; records: any[]; has_more?: boolean } => {
+            notes.push(`${what} could not be read (${table}): ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`);
+            return { count: 0, records: [] };
+          };
           const [items, changes] = await Promise.all([
-            client.queryRecords({ table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'sn_vul_vulnerable_item,sn_vul_vulnerable_item.number,sn_vul_vulnerable_item.state,sn_vul_vulnerable_item.risk_rating,sn_vul_vulnerable_item.cmdb_ci,sn_vul_vulnerable_item.vulnerability', limit: 500, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
-            client.queryRecords({ table: 'sn_vul_m2m_vg_change_request', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'change_request,change_request.number,change_request.state,change_request.type', limit: 50, displayValue: 'all' }).catch(() => ({ count: 0, records: [] as any[] })),
+            client.queryRecords({ table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'sn_vul_vulnerable_item,sn_vul_vulnerable_item.number,sn_vul_vulnerable_item.state,sn_vul_vulnerable_item.risk_rating,sn_vul_vulnerable_item.cmdb_ci,sn_vul_vulnerable_item.vulnerability', limit: 500, displayValue: 'all' }).catch(unread('Vulnerable items', 'sn_vul_m2m_vul_group_item')),
+            client.queryRecords({ table: 'sn_vul_m2m_vg_change_request', query: `sn_vul_vulnerability=${qv(id)}`, fields: 'change_request,change_request.number,change_request.state,change_request.type', limit: 50, displayValue: 'all' }).catch(unread('Change requests', 'sn_vul_m2m_vg_change_request')),
           ]);
           const dv = (v: any) => (v && typeof v === 'object' ? v.display_value ?? v.value : v);
           const vv = (v: any) => (v && typeof v === 'object' ? v.value : v);
@@ -438,6 +457,8 @@ export async function executeSecurityToolCall(
               number: dv(c['change_request.number']), state: dv(c['change_request.state']), type: dv(c['change_request.type']),
               record_url: vv(c.change_request) ? client.recordUrl('change_request', String(vv(c.change_request))) : undefined,
             })),
+            ...(items.has_more ? { vulnerable_items_has_more: true } : {}),
+            ...(notes.length ? { notes } : {}),
           };
         }
         return { ...rec, record_type: 'vulnerable_item' };
@@ -583,7 +604,15 @@ export async function executeSecurityToolCall(
       const q = t
         ? `valueCONTAINS${qv(args.query)}^type.value=${qv(t)}^ORtype.name=${qv(t)}`
         : `valueCONTAINS${qv(args.query)}`;
-      return await client.queryRecords({ table: 'sn_ti_observable', query: q, limit: args.limit ?? 25 });
+      const limit = args.limit ?? 25;
+      const observables = await client.queryRecords({ table: 'sn_ti_observable', query: q, limit });
+      if (t) return observables; // a type is a kind of observable, so actors and campaigns do not apply
+      const [actors, campaigns] = await Promise.all([
+        namedThreats(client, 'sn_ti_stix2_threat_actor', args.query, limit),
+        namedThreats(client, 'sn_ti_stix2_campaign', args.query, limit),
+      ]);
+      const notes = [actors.note, campaigns.note].filter(Boolean);
+      return { ...observables, threat_actors: actors.records, campaigns: campaigns.records, ...(notes.length ? { notes } : {}) };
     }
     case 'list_security_playbooks': {
       // Security response playbooks are Playbooks (Process Automation Designer) definitions in
@@ -609,7 +638,8 @@ export async function executeSecurityToolCall(
         query: `input_record=${qv(args.incident_sys_id)}`,
         limit: 10,
         fields: 'sys_id,process_definition,state,sys_created_on',
-      }).catch(() => ({ count: 0, records: [] as any[] }));
+      }).catch(() => null);
+      const runs = contexts && await totalBehind(client, 'sys_pd_context', `input_record=${qv(args.incident_sys_id)}`, contexts, 10);
       return notSupported(
         'run_security_playbook',
         'ServiceNow has no API for starting a security playbook on demand. A playbook runs when its trigger conditions match the incident (Process Automation Designer)',
@@ -620,8 +650,8 @@ export async function executeSecurityToolCall(
         {
           playbook_sys_id: args.playbook_sys_id,
           incident_sys_id: args.incident_sys_id,
-          existing_playbook_runs: contexts.records,
-          note: contexts.count ? `${contexts.count} playbook run(s) already exist on this incident.` : 'No playbook has run on this incident yet.',
+          existing_playbook_runs: contexts?.records ?? [],
+          note: runs === null ? 'The playbook runs of this incident (sys_pd_context) could not be read, so it is not known whether one has run.' : runs ? `${runs} playbook run(s) already exist on this incident.` : 'No playbook has run on this incident yet.',
         },
       );
     }
@@ -629,8 +659,7 @@ export async function executeSecurityToolCall(
       const days = args.days || 30;
       const count = async (table: string, query: string): Promise<number | string> => {
         try {
-          const rows = await client.runStats(table, { query });
-          return Number(rows[0]?.stats?.count ?? 0);
+          return await countRecords(client, table, query);
         } catch (err) {
           return /invalid table/i.test(String((err as Error)?.message)) ? 'not available' : 'no access';
         }

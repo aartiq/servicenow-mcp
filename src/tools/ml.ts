@@ -12,26 +12,30 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { notSupported } from '../utils/not-supported.js';
 import { fld, qv } from '../utils/query.js';
+import { countBy, countRecords, more, queryAll, totalBehind } from '../utils/counts.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
+
+/** Most records read for an average or a deviation. Beyond this the answer says it is a sample. */
+const MAX_SAMPLE = 10_000;
 
 export function getMlToolDefinitions() {
   return [
     {
       name: 'ml_predict_change_risk',
-      description: 'With change_sys_id, return the risk, impact and conflict status already stored on that change. Without it, read up to 100 past changes of the same type and category and give a rough risk from the share marked high. No trained model is used, and no matching history also gives low. Use change_readiness for a check before approval. Read-only.',
+      description: 'Give a rough risk for a change from the share of similar past changes (same type and category) that were rated High. With change_sys_id it uses that change and also returns its stored risk, impact and conflict status. No trained model is used, and without rated history the answer is unknown. Use change_readiness for a check before approval. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           change_sys_id: { type: 'string', description: 'Change sys_id. When set, type and category are ignored' },
           type: { type: 'string', description: 'normal (default), standard or emergency' },
-          category: { type: 'string', description: 'Change category value. If left out, only changes with no category are read' },
+          category: { type: 'string', description: 'Change category value (default any category)' },
         },
         required: [],
       },
     },
     {
       name: 'ml_detect_anomalies',
-      description: 'Run anomaly detection on operational metrics (alert volume, incident trends, etc.)',
+      description: 'Find records whose value in one numeric field is far from the average (by standard deviations) over a period. Blank values are left out. It reads up to the newest 10,000 records and says when that is only a sample. A statistical check, no trained model. Use visualize_trend for volume over time. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -45,7 +49,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_forecast_incidents',
-      description: 'Estimate incident volume for the next N days from the average daily rate of the last 60 days, with a range of plus or minus 30 percent. It is simple arithmetic, not a trained model, and ignores trend and season. It counts at most 1000 incidents, so busy instances are underestimated: use visualize_trend for real daily counts. Read-only.',
+      description: 'Estimate incident volume for the next N days from the average daily rate of the last 60 days, with a range of plus or minus 30 percent. It is simple arithmetic, not a trained model, and ignores trend and season. Use visualize_trend for the daily counts. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -117,7 +121,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_virtual_agent_nlu',
-      description: 'Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate. It reads at most 500 conversations, and does not measure NLU accuracy or fallbacks. For the conversations use list_va_conversations. Read-only.',
+      description: 'Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate and the count per state. It does not measure NLU accuracy or fallbacks. For the conversations use list_va_conversations. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -129,7 +133,7 @@ export function getMlToolDefinitions() {
     },
     {
       name: 'ml_process_optimization',
-      description: 'Identify process bottlenecks using analysis of task durations and reassignment patterns',
+      description: 'Average resolution time and reassignments of the resolved records (state 6 or 7) of a task table over a period, with a bottleneck level based on reassignments. Averages use up to the newest 10,000 records and say when that is only a sample. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -180,23 +184,34 @@ export async function executeMlToolCall(
 ): Promise<any> {
   switch (name) {
     case 'ml_predict_change_risk': {
+      const plain = (v: any): string => String((v && typeof v === 'object' ? v.value : v) ?? '');
+      let own: Record<string, any> = {};
+      let type = String(args.type || 'normal');
+      let category = String(args.category || '');
       if (args.change_sys_id) {
         const change = await client.getRecord('change_request', args.change_sys_id);
-        return { change: args.change_sys_id, risk: change.risk || 'unknown', risk_value: change.risk_value, impact: change.impact, conflict_status: change.conflict_status };
+        own = { change: args.change_sys_id, risk: change.risk || 'unknown', risk_value: change.risk_value, impact: change.impact, conflict_status: change.conflict_status };
+        type = plain(change.type) || type;
+        category = plain(change.category);
       }
-      const resp = await client.queryRecords({
-        table: 'change_request',
-        query: `type=${args.type || 'normal'}^category=${args.category || ''}^stateNOT INcancelled`,
-        limit: 100,
-        fields: 'risk,state',
-      });
-      const total = resp.count;
-      const highRisk = resp.records.filter((r: any) => r.risk === 'high' || r.risk === '1').length;
+      // change_request.risk: 2 High, 3 Moderate, 4 Low (1 is Very High where it is still used). State 4 is Canceled.
+      const query = [`type=${qv(type)}`, category && `category=${qv(category)}`, 'state!=4', args.change_sys_id && `sys_id!=${qv(args.change_sys_id)}`].filter(Boolean).join('^');
+      const byRisk = await countBy(client, 'change_request', 'risk', query);
+      const withRisk = (...values: string[]) => byRisk.filter((r) => values.includes(r.value.toLowerCase())).reduce((n, r) => n + r.count, 0);
+      const total = byRisk.reduce((n, r) => n + r.count, 0);
+      const rated = total - withRisk('');
+      const highRisk = withRisk('1', '2', 'high');
+      const share = rated ? highRisk / rated : null;
       return {
+        ...own,
         prediction_method: 'historical_analysis',
+        compared_with: { type, category: category || 'any' },
         total_similar_changes: total,
-        high_risk_rate: total > 0 ? `${Math.round((highRisk / total) * 100)}%` : 'N/A',
-        predicted_risk: highRisk / total > 0.3 ? 'high' : highRisk / total > 0.1 ? 'moderate' : 'low',
+        similar_changes_with_risk: rated,
+        high_risk_changes: highRisk,
+        high_risk_rate: share === null ? 'N/A' : `${Math.round(share * 100)}%`,
+        predicted_risk: share === null ? 'unknown' : share > 0.3 ? 'high' : share > 0.1 ? 'moderate' : 'low',
+        ...(share === null ? { note: 'No similar change with a risk value was found, so no risk can be predicted.' } : {}),
       };
     }
 
@@ -204,14 +219,27 @@ export async function executeMlToolCall(
       if (!args.table || !args.field) throw new ServiceNowError('table and field are required', 'INVALID_REQUEST');
       const days = args.days || 30;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      const resp = await client.queryRecords({ table: args.table, query: `sys_created_on>=${since}`, limit: 1000, fields: `${fld(args.field, 'field')},sys_created_on` });
-      const values = resp.records.map((r: any) => parseFloat(r[args.field]) || 0);
-      const mean = values.reduce((a: number, b: number) => a + b, 0) / (values.length || 1);
-      const variance = values.reduce((sum: number, v: number) => sum + Math.pow(v - mean, 2), 0) / (values.length || 1);
-      const stdDev = Math.sqrt(variance);
+      const query = `sys_created_on>=${since}`;
+      // Newest first, so a sample is the most recent part of the period.
+      const { records, truncated } = await queryAll(client, { table: args.table, query: `${query}^ORDERBYDESCsys_created_on`, fields: `sys_id,${fld(args.field, 'field')},sys_created_on` }, MAX_SAMPLE);
+      const total = truncated ? await totalBehind(client, args.table, query, { count: records.length, has_more: true }, MAX_SAMPLE) : records.length;
+      // A blank or text value is not a zero: leave it out.
+      const measured = records.map((r: any) => ({ r, v: parseFloat(r[args.field]) })).filter((m) => Number.isFinite(m.v));
+      const n = measured.length;
+      const mean = n ? measured.reduce((a, m) => a + m.v, 0) / n : 0;
+      const stdDev = n ? Math.sqrt(measured.reduce((sum, m) => sum + Math.pow(m.v - mean, 2), 0) / n) : 0;
       const threshold = args.threshold || 2;
-      const anomalies = resp.records.filter((r: any) => Math.abs((parseFloat(r[args.field]) || 0) - mean) > threshold * stdDev);
-      return { period_days: days, total_records: resp.count, mean: Math.round(mean * 100) / 100, std_dev: Math.round(stdDev * 100) / 100, threshold_sigma: threshold, anomaly_count: anomalies.length, anomalies: anomalies.slice(0, 20) };
+      const anomalies = measured.filter((m) => Math.abs(m.v - mean) > threshold * stdDev).map((m) => m.r);
+      const notes = [
+        truncated && `Based on a sample: the newest ${records.length} records of the period.`,
+        !n && `No record of the period has a number in ${args.field}, so there is nothing to compare.`,
+      ].filter(Boolean);
+      return {
+        period_days: days, total_records: total, records_checked: records.length, records_with_value: n,
+        mean: n ? Math.round(mean * 100) / 100 : null, std_dev: n ? Math.round(stdDev * 100) / 100 : null, threshold_sigma: threshold,
+        anomaly_count: anomalies.length, anomalies: anomalies.slice(0, 20),
+        ...(notes.length ? { note: notes.join(' ') } : {}),
+      };
     }
 
     case 'ml_forecast_incidents': {
@@ -221,9 +249,9 @@ export async function executeMlToolCall(
       let query = `sys_created_on>=${since}`;
       if (args.category) query += `^category=${qv(args.category)}`;
       if (args.priority) query += `^priority=${qv(args.priority)}`;
-      const resp = await client.queryRecords({ table: 'incident', query, limit: 5000, fields: 'sys_created_on' });
-      const dailyRate = resp.count / lookback;
-      return { historical_period_days: lookback, total_incidents: resp.count, avg_daily_rate: Math.round(dailyRate * 10) / 10, forecast_days: daysAhead, forecast_total: Math.round(dailyRate * daysAhead), forecast_range: { low: Math.round(dailyRate * daysAhead * 0.7), high: Math.round(dailyRate * daysAhead * 1.3) } };
+      const total = await countRecords(client, 'incident', query);
+      const dailyRate = total / lookback;
+      return { historical_period_days: lookback, total_incidents: total, avg_daily_rate: Math.round(dailyRate * 10) / 10, forecast_days: daysAhead, forecast_total: Math.round(dailyRate * daysAhead), forecast_range: { low: Math.round(dailyRate * daysAhead * 0.7), high: Math.round(dailyRate * daysAhead * 1.3) } };
     }
 
     case 'ml_train_incident_classifier':
@@ -347,21 +375,33 @@ export async function executeMlToolCall(
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       let query = `sys_created_on>=${since}`;
       if (args.topic_sys_id) query += `^topic=${qv(args.topic_sys_id)}`;
-      const conversations = await client.queryRecords({ table: 'sys_cs_conversation', query, limit: 500, fields: 'state,topic,sys_created_on' });
-      const total = conversations.count;
-      const completed = conversations.records.filter((r: any) => r.state === 'completed' || r.state === 'resolved').length;
-      return { period_days: days, total_conversations: total, completed, completion_rate: total > 0 ? `${Math.round((completed / total) * 100)}%` : 'N/A' };
+      const byState = await countBy(client, 'sys_cs_conversation', 'state', query);
+      const total = byState.reduce((n, r) => n + r.count, 0);
+      const completed = byState.filter((r) => /complete|resolved/i.test(`${r.value} ${r.label}`) && !/incomplete/i.test(`${r.value} ${r.label}`)).reduce((n, r) => n + r.count, 0);
+      return {
+        period_days: days, total_conversations: total, completed, completion_rate: total > 0 ? `${Math.round((completed / total) * 100)}%` : 'N/A',
+        by_state: Object.fromEntries(byState.map((r) => [r.label || r.value || '(empty)', r.count])),
+      };
     }
 
     case 'ml_process_optimization': {
       if (!args.table) throw new ServiceNowError('table is required', 'INVALID_REQUEST');
       const days = args.days || 90;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      const resp = await client.queryRecords({ table: args.table, query: `sys_created_on>=${since}^stateIN6,7`, limit: 1000, fields: 'reassignment_count,sys_created_on,resolved_at,assignment_group,priority' });
-      const durations = resp.records.map((r: any) => { const c = new Date(r.sys_created_on).getTime(); const re = new Date(r.resolved_at).getTime(); return (re - c) / 3600000; }).filter((d: number) => d > 0);
-      const avgDuration = durations.length > 0 ? durations.reduce((a: number, b: number) => a + b, 0) / durations.length : 0;
-      const avgReassign = resp.records.reduce((sum: number, r: any) => sum + (parseInt(r.reassignment_count) || 0), 0) / (resp.count || 1);
-      return { table: args.table, period_days: days, resolved_records: resp.count, avg_resolution_hours: Math.round(avgDuration * 10) / 10, avg_reassignments: Math.round(avgReassign * 10) / 10, bottleneck_indicator: avgReassign > 2 ? 'HIGH' : avgReassign > 1 ? 'MODERATE' : 'LOW' };
+      const query = `sys_created_on>=${since}^stateIN6,7`;
+      const { records, truncated } = await queryAll(client, { table: args.table, query: `${query}^ORDERBYDESCsys_created_on`, fields: 'sys_id,reassignment_count,sys_created_on,resolved_at,assignment_group,priority' }, MAX_SAMPLE);
+      const total = truncated ? await totalBehind(client, args.table, query, { count: records.length, has_more: true }, MAX_SAMPLE) : records.length;
+      const durations = records.map((r: any) => (new Date(r.resolved_at).getTime() - new Date(r.sys_created_on).getTime()) / 3600000).filter((d: number) => d > 0);
+      const reassigned = records.map((r: any) => parseInt(r.reassignment_count)).filter((x: number) => Number.isFinite(x));
+      const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+      const round = (x: number | null) => (x === null ? null : Math.round(x * 10) / 10);
+      const avgReassign = avg(reassigned);
+      return {
+        table: args.table, period_days: days, resolved_records: total, records_checked: records.length,
+        avg_resolution_hours: round(avg(durations)), avg_reassignments: round(avgReassign),
+        bottleneck_indicator: avgReassign === null ? 'UNKNOWN' : avgReassign > 2 ? 'HIGH' : avgReassign > 1 ? 'MODERATE' : 'LOW',
+        ...(truncated ? { note: `The averages are based on a sample: the newest ${records.length} resolved records of the period.` } : {}),
+      };
     }
 
     case 'ml_similar_incidents': {
@@ -393,7 +433,8 @@ export async function executeMlToolCall(
       // Build LIKE query for each keyword (up to 5 keywords to avoid query overload)
       const topKeywords = keywords.slice(0, 5);
       const likeConditions = topKeywords.map((kw: string) => `short_descriptionLIKE${qv(kw)}`).join('^OR');
-      const query = `stateIN6,7^(${likeConditions})`;
+      // Each ^OR joins the condition right before it, so this reads: resolved AND (any keyword).
+      const query = `stateIN6,7^${likeConditions}`;
 
       const resp = await client.queryRecords({
         table: 'incident',
@@ -415,8 +456,10 @@ export async function executeMlToolCall(
       return {
         source_description: description,
         keywords_used: topKeywords,
-        total_candidates: resp.count,
+        total_candidates: await totalBehind(client, 'incident', query, resp, 200),
+        candidates_ranked: resp.count,
         similar_incidents: ranked,
+        ...(resp.has_more ? { note: `Only ${resp.count} candidates were ranked, so a closer match may exist.` } : {}),
       };
     }
 
@@ -436,7 +479,7 @@ export async function executeMlToolCall(
       // Query last 500 resolved records with categories
       const resp = await client.queryRecords({
         table,
-        query: 'stateIN6,7^categoryISNOTEMPTY',
+        query: 'stateIN6,7^categoryISNOTEMPTY^ORDERBYDESCsys_created_on',
         limit: 500,
         fields: 'short_description,category,subcategory',
       });
@@ -481,7 +524,7 @@ export async function executeMlToolCall(
         table,
         input: shortDesc,
         keywords_extracted: inputKeywords.slice(0, 10),
-        total_resolved_analysed: resp.count,
+        total_resolved_analysed: resp.count, ...more(resp),
         suggested_category: topCategory ? topCategory.category : 'unknown',
         confidence: topCategory ? (topCategory.score > 10 ? 'high' : topCategory.score > 3 ? 'medium' : 'low') : 'none',
         top_categories: scored.slice(0, 5),

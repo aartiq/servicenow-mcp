@@ -57,8 +57,8 @@ export function getCsmToolDefinitions() {
       inputSchema: {
         type: 'object',
         properties: {
-          account: { type: 'string', description: 'Exact account name. A sys_id does not match here: use query with account=<sys_id>' },
-          contact: { type: 'string', description: 'Exact contact name. A sys_id does not match here: use query with contact=<sys_id>' },
+          account: { type: 'string', description: 'Account sys_id or exact name' },
+          contact: { type: 'string', description: 'Contact sys_id or exact name' },
           state: { type: 'string', description: 'State value as stored, normally a number, not the label' },
           priority: { type: 'number', description: 'Priority, 1 (highest) to 4' },
           limit: { type: 'number', description: 'Max cases to return (default 25)' },
@@ -184,8 +184,10 @@ export async function executeCsmToolCall(
     }
     case 'list_csm_cases': {
       const parts: string[] = [];
-      if (args.account) parts.push(`account.name=${qv(args.account)}`);
-      if (args.contact) parts.push(`contact.name=${qv(args.contact)}`);
+      // A reference is matched by sys_id, a name through the referenced record.
+      const ref = (field: string, value: unknown) => (/^[0-9a-f]{32}$/i.test(String(value).trim()) ? `${field}=${qv(String(value).trim())}` : `${field}.name=${qv(value)}`);
+      if (args.account) parts.push(ref('account', args.account));
+      if (args.contact) parts.push(ref('contact', args.contact));
       if (args.state) parts.push(`state=${qv(args.state)}`);
       if (args.priority) parts.push(`priority=${qv(args.priority)}`);
       if (args.query) parts.push(args.query);

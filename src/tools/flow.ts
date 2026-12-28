@@ -7,6 +7,22 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting, isScriptingEnabled } from '../utils/permissions.js';
 
+/** sys_flow_context.state values by the words people use for them. */
+const RUN_STATES: Record<string, string> = {
+  running: 'IN_PROGRESS', in_progress: 'IN_PROGRESS', active: 'IN_PROGRESS', executing: 'IN_PROGRESS',
+  complete: 'COMPLETE', completed: 'COMPLETE', success: 'COMPLETE', successful: 'COMPLETE', done: 'COMPLETE', finished: 'COMPLETE',
+  error: 'ERROR', errors: 'ERROR', failed: 'ERROR', failure: 'ERROR',
+  cancelled: 'CANCELLED', canceled: 'CANCELLED',
+  waiting: 'WAITING', queued: 'QUEUED', pending: 'QUEUED', paused: 'PAUSED',
+};
+
+/** One or more run states, as friendly words or as ServiceNow stores them (e.g. PRESUMED_INTERRUPTED). */
+function runStateQuery(status: unknown): string {
+  const states = [...new Set(String(status).split(',').map((s) => s.trim()).filter(Boolean)
+    .map((s) => RUN_STATES[s.toLowerCase().replace(/[\s-]+/g, '_')] ?? s.toUpperCase().replace(/[\s-]+/g, '_')))];
+  return states.length === 1 ? `state=${qv(states[0]!)}` : `stateIN${states.map((s) => qv(s)).join(',')}`;
+}
+
 export function getFlowToolDefinitions() {
   return [
     {
@@ -60,12 +76,12 @@ export function getFlowToolDefinitions() {
     },
     {
       name: 'list_flow_executions',
-      description: 'List the run records (sys_flow_context) of one flow, with all fields. No sort order is applied. Use get_flow_execution for one run, get_flow_error_log for failed runs, and list_flows to find the flow. To filter by outcome or date, use query_records on sys_flow_context, where the outcome is in the state field, e.g. state=ERROR. Read-only.',
+      description: 'List the run records (sys_flow_context) of one flow, with all fields. No sort order is applied. Filter by outcome with status. Use get_flow_execution for one run, get_flow_error_log for recent failed runs, and list_flows to find the flow. To filter by date, use query_records on sys_flow_context. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
           flow_sys_id: { type: 'string', description: 'Flow 32-character sys_id, from list_flows' },
-          status: { type: 'string', description: 'Value matched against the status field, e.g. error. The run outcome is normally in state, so check the result' },
+          status: { type: 'string', description: 'Outcome: running, complete, error, cancelled, waiting, queued or paused, or the stored state value. Comma-separated for several' },
           limit: { type: 'number', description: 'Max runs to return (default 25)' },
         },
         required: ['flow_sys_id'],
@@ -224,7 +240,7 @@ export function getFlowToolDefinitions() {
     },
     {
       name: 'get_flow_error_log',
-      description: 'Get detailed error logs for failed flow executions',
+      description: 'List the failed runs (sys_flow_context, state ERROR) of one flow in the last N days, with all fields. Use get_flow_execution for one run, and list_flow_executions for every outcome. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -331,7 +347,7 @@ export async function executeFlowToolCall(
     case 'list_flow_executions': {
       if (!args.flow_sys_id) throw new ServiceNowError('flow_sys_id is required', 'INVALID_REQUEST');
       const parts = [`flow=${qv(args.flow_sys_id)}`];
-      if (args.status) parts.push(`status=${qv(args.status)}`);
+      if (args.status) parts.push(runStateQuery(args.status));
       return await client.queryRecords({ table: 'sys_flow_context', query: parts.join('^'), limit: args.limit ?? 25 });
     }
     case 'list_subflows': {
@@ -453,7 +469,7 @@ export async function executeFlowToolCall(
       if (!args.flow_sys_id) throw new ServiceNowError('flow_sys_id is required', 'INVALID_REQUEST');
       const days = args.days || 7;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      return await client.queryRecords({ table: 'sys_flow_context', query: `flow=${qv(args.flow_sys_id)}^status=error^sys_created_on>=${since}`, limit: args.limit ?? 25 });
+      return await client.queryRecords({ table: 'sys_flow_context', query: `flow=${qv(args.flow_sys_id)}^state=ERROR^sys_created_on>=${since}`, limit: args.limit ?? 25 });
     }
     default:
       return null;

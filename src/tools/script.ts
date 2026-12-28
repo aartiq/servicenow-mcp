@@ -6,10 +6,11 @@
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
-import { qv } from '../utils/query.js';
+import { and, qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
 import { releaseUpdateSet } from '../utils/update-set-guard.js';
 import { aclPosture, aclRoleLinks, normaliseDecisionType, parseRoleList, resolveRoles, resolveSecurityAttribute, supportsDecisionType } from './acl-helpers.js';
+import { more } from '../utils/counts.js';
 
 export function getScriptToolDefinitions() {
   return [
@@ -320,7 +321,7 @@ export function getScriptToolDefinitions() {
     // ── ACL Management ───────────────────────────────────────────────────────
     {
       name: 'list_acls',
-      description: 'List access control rules (sys_security_acl) with operation, active flag and decision type. Table alone matches every ACL name containing it. Together with active it matches only <table> and <table>.*, so rules on single fields are left out. For the script and roles of one use get_acl, and for a review get_acl_posture. Read-only.',
+      description: 'List access control rules (sys_security_acl) with operation, active flag and decision type. With table you get the rules on the table itself, on <table>.* and on its fields, but not those of parent tables. For the script and roles of one use get_acl, and for a review get_acl_posture. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -423,7 +424,7 @@ export async function executeScriptToolCall(
       if (args.active !== undefined) query = `active=${qv(args.active)}`;
       if (args.table) query = query ? `${query}^collection=${qv(args.table)}` : `collection=${qv(args.table)}`;
       const resp = await client.queryRecords({ table: 'sys_script', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,collection,when,active,order,sys_updated_on' });
-      return { count: resp.count, business_rules: resp.records, note: 'ServiceNow supports ES2021 (async/await, ?., ??) in script bodies' };
+      return { count: resp.count, ...more(resp), business_rules: resp.records, note: 'ServiceNow supports ES2021 (async/await, ?., ??) in script bodies' };
     }
     case 'get_business_rule': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -446,7 +447,7 @@ export async function executeScriptToolCall(
       if (args.active !== undefined) query = `active=${qv(args.active)}`;
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
       const resp = await client.queryRecords({ table: 'sys_script_include', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,api_name,active,access,sys_updated_on' });
-      return { count: resp.count, script_includes: resp.records };
+      return { count: resp.count, ...more(resp), script_includes: resp.records };
     }
     case 'get_script_include': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -496,7 +497,7 @@ export async function executeScriptToolCall(
       if (args.table) query = query ? `${query}^table=${qv(args.table)}` : `table=${qv(args.table)}`;
       if (args.type) query = query ? `${query}^type=${qv(args.type)}` : `type=${qv(args.type)}`;
       const resp = await client.queryRecords({ table: 'sys_script_client', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,table,type,active,sys_updated_on' });
-      return { count: resp.count, client_scripts: resp.records };
+      return { count: resp.count, ...more(resp), client_scripts: resp.records };
     }
     case 'get_client_script': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -506,7 +507,7 @@ export async function executeScriptToolCall(
       let query = '';
       if (args.state) query = `state=${qv(args.state)}`;
       const resp = await client.queryRecords({ table: 'sys_update_set', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,state,description,application,sys_updated_on' });
-      return { count: resp.count, changesets: resp.records, note: 'Latest ReleaseOps provides automated deployment pipelines for changesets' };
+      return { count: resp.count, ...more(resp), changesets: resp.records, note: 'Latest ReleaseOps provides automated deployment pipelines for changesets' };
     }
     case 'get_changeset': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -567,7 +568,7 @@ export async function executeScriptToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,short_description,table,model_table,active,conditions,sys_updated_on',
       });
-      return { count: resp.count, ui_policies: resp.records };
+      return { count: resp.count, ...more(resp), ui_policies: resp.records };
     }
     case 'get_ui_policy': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -604,7 +605,7 @@ export async function executeScriptToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,name,table,active,form_button,form_link,form_context_menu,list_button,sys_updated_on',
       });
-      return { count: resp.count, ui_actions: resp.records };
+      return { count: resp.count, ...more(resp), ui_actions: resp.records };
     }
     case 'get_ui_action': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -641,19 +642,21 @@ export async function executeScriptToolCall(
     }
     // ── ACL Management ───────────────────────────────────────────────────────
     case 'list_acls': {
-      let query = '';
-      if (args.active !== undefined) query = `active=${qv(args.active)}`;
-      if (args.table) query = query ? `${query}^name=${qv(args.table)}.*^ORname=${qv(args.table)}` : `nameLIKE${qv(args.table)}`;
-      if (args.operation) query = query ? `${query}^operation=${qv(args.operation)}` : `operation=${qv(args.operation)}`;
       const decision = normaliseDecisionType(args.decision_type);
-      if (decision) query = query ? `${query}^decision_type=${qv(decision)}` : `decision_type=${qv(decision)}`;
+      const query = and(
+        args.active !== undefined && `active=${qv(args.active)}`,
+        // The table's own rule, its <table>.* rule and its field rules.
+        args.table && `name=${qv(args.table)}^ORnameSTARTSWITH${qv(args.table)}.`,
+        args.operation && `operation=${qv(args.operation)}`,
+        decision && `decision_type=${qv(decision)}`,
+      );
       const resp = await client.queryRecords({
         table: 'sys_security_acl',
         query: query || undefined,
         limit: args.limit || 25,
         fields: 'sys_id,name,type,operation,active,admin_overrides,decision_type,sys_updated_on',
       });
-      return { count: resp.count, acls: resp.records };
+      return { count: resp.count, ...more(resp), acls: resp.records };
     }
     case 'get_acl': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');

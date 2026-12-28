@@ -11,6 +11,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 export function getItamToolDefinitions() {
   return [
@@ -100,7 +101,7 @@ export function getItamToolDefinitions() {
     },
     {
       name: 'get_license_compliance',
-      description: 'Compare purchased and in-use counts per software license (alm_license), with availability and expiry. A license is marked "over-licensed" when more are in use than purchased, which means a shortfall. For raw records use list_software_licenses, and for licenses to reclaim get_license_optimization. Read-only.',
+      description: 'Compare purchased and in-use counts per software license (alm_license), with availability and expiry. When more are in use than purchased the license is "under-licensed", with the shortfall. Covers the first 100 licenses and gives the total. For raw records use list_software_licenses, and for licenses to reclaim get_license_optimization. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -169,7 +170,7 @@ export async function executeItamToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,display_name,asset_tag,serial_number,install_status,assigned_to,location,cost,purchase_date,sys_updated_on',
       });
-      return { count: resp.count, assets: resp.records };
+      return { count: resp.count, ...more(resp), assets: resp.records };
     }
 
     case 'get_asset': {
@@ -216,7 +217,7 @@ export async function executeItamToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,display_name,license_count,license_available,license_inuse,cost,product,vendor,expiry_date,sys_updated_on',
       });
-      return { count: resp.count, licenses: resp.records };
+      return { count: resp.count, ...more(resp), licenses: resp.records };
     }
 
     case 'get_license_compliance': {
@@ -227,16 +228,27 @@ export async function executeItamToolCall(
         limit: args.license_sys_id ? 1 : 100,
         fields: 'sys_id,display_name,product,license_count,license_available,license_inuse,cost,expiry_date',
       });
+      // Blank counts mean the entitlement was never filled in: that is not the same as compliant.
+      const num = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? NaN : Number(v));
+      const position = (r: any) => {
+        const [bought, used] = [num(r.license_count), num(r.license_inuse)];
+        if (!Number.isFinite(bought) || !Number.isFinite(used)) return { compliance: 'unknown' };
+        return used <= bought ? { compliance: 'compliant' } : { compliance: 'under-licensed', shortfall: used - bought };
+      };
       const summary = resp.records.map((r: any) => ({
         license: r.display_name,
         product: r.product,
         purchased: r.license_count,
         in_use: r.license_inuse,
         available: r.license_available,
-        compliance: Number(r.license_inuse) <= Number(r.license_count) ? 'compliant' : 'over-licensed',
+        ...position(r),
         expires: r.expiry_date,
       }));
-      return { count: resp.count, compliance_report: summary };
+      const total = args.license_sys_id ? resp.count : await totalBehind(client, 'alm_license', '', resp, 100);
+      return {
+        count: resp.count, ...more(resp), compliance_report: summary,
+        ...(total !== resp.count ? { total_licenses: total, note: `Only the first ${resp.count} of ${total} licenses are in this report. Pass license_sys_id to check another one.` } : {}),
+      };
     }
 
     case 'list_asset_contracts': {
@@ -248,7 +260,7 @@ export async function executeItamToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,number,short_description,vendor,start_date,end_date,cost,active,sys_updated_on',
       });
-      return { count: resp.count, contracts: resp.records };
+      return { count: resp.count, ...more(resp), contracts: resp.records };
     }
 
     case 'track_asset_lifecycle': {
@@ -293,9 +305,10 @@ export async function executeItamToolCall(
         const total = Number(r.license_count) || 0;
         const inUse = Number(r.license_inuse) || 0;
         const available = Number(r.license_available) || 0;
-        const usagePct = total > 0 ? Math.round((inUse / total) * 100) : 0;
-        let recommendation = 'optimal';
-        if (usagePct < threshold) recommendation = 'underutilized: consider reducing licenses';
+        // Without a license count there is no share to work out.
+        const usagePct = total > 0 ? Math.round((inUse / total) * 100) : null;
+        let recommendation = usagePct === null ? 'unknown: no license count is recorded' : 'optimal';
+        if (usagePct !== null && usagePct < threshold) recommendation = 'underutilized: consider reducing licenses';
         if (inUse > total) recommendation = 'over-allocated: purchase additional licenses';
         return {
           license: r.display_name,
@@ -311,8 +324,10 @@ export async function executeItamToolCall(
       });
       const underutilized = recommendations.filter((r: any) => r.recommendation.startsWith('underutilized'));
       const overAllocated = recommendations.filter((r: any) => r.recommendation.startsWith('over-allocated'));
+      const total = await totalBehind(client, 'alm_license', query, resp, 100);
       return {
-        total_licenses: resp.count,
+        total_licenses: total,
+        ...(total !== resp.count ? { licenses_checked: resp.count, note: `Only the first ${resp.count} of ${total} licenses were checked, so the counts below cover those. Narrow with software_name.` } : {}),
         threshold_pct: threshold,
         underutilized_count: underutilized.length,
         over_allocated_count: overAllocated.length,

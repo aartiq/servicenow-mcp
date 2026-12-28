@@ -8,6 +8,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { notSupported } from '../utils/not-supported.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { queryAll } from '../utils/counts.js';
 
 export function getNotificationToolDefinitions() {
   return [
@@ -249,14 +250,14 @@ export function getNotificationToolDefinitions() {
     },
     {
       name: 'send_emergency_broadcast',
-      description: 'Send an urgent email by creating one high-importance sys_email record that is ready to send. It cannot be recalled and has no dry run. Email only: channels is ignored and user or group sys_ids are not turned into addresses. For the mobile app use send_push_notification, and check delivery with list_email_logs. (requires WRITE_ENABLED=true)',
+      description: 'Send an urgent email by creating one high-importance sys_email record that is ready to send. Users and groups are turned into the email addresses of active users. If none resolves, nothing is sent; if some do not, the answer names them. It cannot be recalled and has no dry run. For the mobile app use send_push_notification, and check delivery with list_email_logs. (requires WRITE_ENABLED=true)',
       inputSchema: {
         type: 'object',
         properties: {
           subject: { type: 'string', description: 'Email subject' },
           body: { type: 'string', description: 'Message as plain text' },
-          recipients: { type: 'string', description: 'Comma-separated email addresses, stored unchanged' },
-          channels: { type: 'string', description: 'Accepted but ignored. Only email is sent' },
+          recipients: { type: 'string', description: 'Comma-separated email addresses, users (sys_id or user_name) or groups (sys_id or name)' },
+          channels: { type: 'string', description: 'Only email is sent. Any other channel is reported as not sent' },
         },
         required: ['subject', 'body', 'recipients'],
       },
@@ -275,6 +276,46 @@ export function getNotificationToolDefinitions() {
       },
     },
   ];
+}
+
+const EMAIL = /^[^\s@^,;]+@[^\s@^,;]+\.[^\s@^,;]+$/;
+const MAX_GROUP_MEMBERS = 5000;
+
+/**
+ * Turn a list of email addresses, users (sys_id or user_name) and groups (sys_id or name) into email
+ * addresses. Whatever cannot be reached is returned with the reason.
+ */
+async function resolveRecipients(client: ServiceNowClient, list: string): Promise<{ addresses: string[]; unresolved: string[] }> {
+  const addresses = new Map<string, string>();
+  const unresolved: string[] = [];
+  const add = (email: unknown): boolean => {
+    const e = String(email ?? '').trim();
+    if (!EMAIL.test(e)) return false;
+    addresses.set(e.toLowerCase(), e);
+    return true;
+  };
+  for (const item of new Set(list.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))) {
+    if (add(item)) continue;
+    const isId = /^[0-9a-f]{32}$/i.test(item);
+    try {
+      const user: any = (await client.queryRecords({ table: 'sys_user', query: `${isId ? 'sys_id' : 'user_name'}=${qv(item)}`, fields: 'sys_id,user_name,email,active', limit: 1 })).records[0];
+      if (user) {
+        if (String(user.active) === 'false') unresolved.push(`${item}: the user is inactive.`);
+        else if (!add(user.email)) unresolved.push(`${item}: the user has no email address.`);
+        continue;
+      }
+      const group: any = (await client.queryRecords({ table: 'sys_user_group', query: `${isId ? 'sys_id' : 'name'}=${qv(item)}`, fields: 'sys_id,name', limit: 1 })).records[0];
+      if (!group) { unresolved.push(`${item}: no user or group found.`); continue; }
+      const members = await queryAll(client, { table: 'sys_user_grmember', query: `group=${qv(group.sys_id)}^user.active=true`, fields: 'sys_id,user,user.email' }, MAX_GROUP_MEMBERS);
+      const reached = members.records.filter((m: any) => add(m['user.email'])).length;
+      if (!reached) unresolved.push(`${group.name || item}: the group has no active member with an email address.`);
+      else if (reached < members.records.length) unresolved.push(`${group.name || item}: ${members.records.length - reached} active member(s) have no email address.`);
+      if (members.truncated) unresolved.push(`${group.name || item}: only the first ${MAX_GROUP_MEMBERS} members were included.`);
+    } catch (err) {
+      unresolved.push(`${item}: could not be looked up (${(err instanceof Error ? err.message : String(err)).split('\n')[0]}).`);
+    }
+  }
+  return { addresses: [...addresses.values()], unresolved };
 }
 
 export async function executeNotificationToolCall(
@@ -487,14 +528,26 @@ export async function executeNotificationToolCall(
       requireWrite();
       if (!args.subject || !args.body || !args.recipients)
         throw new ServiceNowError('subject, body, and recipients are required', 'INVALID_REQUEST');
+      const { addresses, unresolved } = await resolveRecipients(client, String(args.recipients));
+      if (!addresses.length) {
+        throw new ServiceNowError(`Nothing was sent: no recipient could be turned into an email address. ${unresolved.join(' ')}`, 'INVALID_REQUEST');
+      }
       const result = await client.createRecord('sys_email', {
         type: 'send-ready',
         subject: args.subject,
         body_text: args.body,
-        recipients: args.recipients,
+        recipients: addresses.join(','),
         importance: 'high',
       });
-      return { ...result, summary: `Sent emergency broadcast: "${args.subject}" to ${args.recipients}` };
+      const otherChannels = String(args.channels ?? '').split(',').map((c) => c.trim()).filter((c) => c && !/^e-?mail$/i.test(c));
+      const notes = [
+        ...(unresolved.length ? [`Not reached: ${unresolved.join(' ')}`] : []),
+        ...(otherChannels.length ? [`Only email was sent. Not sent by: ${otherChannels.join(', ')}.`] : []),
+      ];
+      return {
+        ...result, recipient_count: addresses.length, sent_to: addresses, ...(unresolved.length ? { unresolved } : {}), ...(notes.length ? { notes } : {}),
+        summary: `Emergency broadcast "${args.subject}" is ready to send to ${addresses.length} email address${addresses.length === 1 ? '' : 'es'}${unresolved.length ? `. ${unresolved.length} recipient${unresolved.length === 1 ? ' was' : 's were'} not reached` : ''}`,
+      };
     }
     case 'schedule_notification': {
       if (!args.notification_id || !args.schedule)

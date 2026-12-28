@@ -16,6 +16,7 @@ import { assertTableWrite } from '../utils/write-gate.js';
 import { notSupported } from '../utils/not-supported.js';
 import { fld, qv, tbl } from '../utils/query.js';
 import { requireCmdbWrite, requireScripting, requireWrite } from '../utils/permissions.js';
+import { countRecords, more, totalBehind, tryCount } from '../utils/counts.js';
 
 export function getDeploymentToolDefinitions() {
   return [
@@ -46,8 +47,8 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'list_deployment_history',
-      description: 'List completed update sets (sys_update_set, state complete) updated in the last N days, with name, application, creator and date. App installs are not included. Use find_update_sets to see which sets touch one artifact, list_update_sets for sets still in progress, and list_deployments for DevOps pipeline deployments. Read-only.',
-      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period in days (default 30)' }, limit: { type: 'number', description: 'Max update sets to return (default 50)' } }, required: [] },
+      description: 'List completed update sets (sys_update_set, state complete) updated in the last N days, with name, application, creator and date, plus store apps installed or updated in that time (sys_store_app). Use find_update_sets to see which sets touch one artifact, list_update_sets for sets still in progress, and list_deployments for DevOps pipeline deployments. Read-only.',
+      inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'Look-back period in days (default 30)' }, limit: { type: 'number', description: 'Max update sets, and max apps, to return (default 50)' } }, required: [] },
     },
     {
       name: 'create_solution_package',
@@ -66,10 +67,29 @@ export function getDeploymentToolDefinitions() {
     },
     {
       name: 'analyze_data_quality',
-      description: 'Quick yes or no check on one table: are there any records, any not updated for N days, and any with an empty value in the fields you name. It reads one row per check, so every count in the answer is 0 or 1, not a total, and duplicates are not checked. Use check_table_completeness for fill rates and get_table_record_count for real totals. Read-only.',
-      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to check, e.g. incident' }, required_fields: { type: 'string', description: 'Comma-separated fields to test for empty values, e.g. category,assignment_group' }, days_stale: { type: 'number', description: 'A record is stale after this many days without an update (default 180)' } }, required: ['table'] },
+      description: 'Check the data quality of one table: total records, records not updated for N days, empty values in the fields you name, and values that occur more than once in one field. All figures are counted over the whole table. quality_score is the share of records that are not stale. Use check_table_completeness for fill rates and cmdb_find_duplicates for CIs. Read-only.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table to check, e.g. incident' }, required_fields: { type: 'string', description: 'Comma-separated fields to test for empty values, e.g. category,assignment_group' }, days_stale: { type: 'number', description: 'A record is stale after this many days without an update (default 180)' }, duplicate_field: { type: 'string', description: 'Field whose repeated values count as duplicates (default the display field)' } }, required: ['table'] },
     },
   ];
+}
+
+/** Store and repository apps installed or updated since a date (sys_store_app). */
+async function appInstalls(client: ServiceNowClient, since: string, limit: number): Promise<Record<string, any>> {
+  try {
+    const resp = await client.queryRecords({
+      table: 'sys_store_app',
+      query: `install_date>=${since}^ORupdate_date>=${since}^ORDERBYDESCupdate_date`,
+      limit,
+      fields: 'sys_id,name,scope,version,install_date,update_date',
+    });
+    // ServiceNow ignores a condition on a column a release does not have, so check the dates here too.
+    const recent = (v: unknown) => String(v ?? '').slice(0, 19) >= since;
+    const rows = resp.records.filter((r: any) => recent(r.install_date) || recent(r.update_date));
+    if (resp.records.length && !rows.length) return { app_installs: null, app_installs_note: 'sys_store_app returned no install or update dates, so app installs could not be listed.' };
+    return { app_install_count: rows.length, ...(resp.has_more ? { app_installs_has_more: true } : {}), app_installs: rows };
+  } catch (err) {
+    return { app_installs: null, app_installs_note: `App installs could not be read (sys_store_app): ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}` };
+  }
 }
 
 /** Insert rows one by one with the Table API, reporting each outcome. A refusal by the write gate stops the batch. */
@@ -105,11 +125,14 @@ export async function executeDeploymentToolCall(
       // Exact names first, then names that contain the text.
       const exact = await client.queryRecords({ table, query: `${field}=${qv(args.name)}${rest}^ORDERBYDESCsys_updated_on`, limit, fields });
       const records: any[] = [...exact.records];
+      // With the list already full, names that only contain the text were not looked up.
+      let moreMatches: boolean | undefined = records.length >= limit ? true : undefined;
       if (records.length < limit) {
         const near = await client.queryRecords({ table, query: `${field}LIKE${qv(args.name)}^${field}!=${qv(args.name)}${rest}^ORDERBY${field}`, limit: limit - records.length, fields });
         records.push(...near.records);
+        moreMatches = near.has_more;
       }
-      return { count: records.length, exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'sys_name' ? { ...r, name: r.sys_name } : r)) };
+      return { count: records.length, ...more({ has_more: moreMatches }), exact_matches: exact.records.length, artifacts: records.map((r) => (field === 'sys_name' ? { ...r, name: r.sys_name } : r)) };
     }
 
     case 'validate_artifact': {
@@ -148,7 +171,7 @@ export async function executeDeploymentToolCall(
       if (args.update_set_sys_id) {
         const us = await client.getRecord('sys_update_set', args.update_set_sys_id);
         const changes = await client.queryRecords({ table: 'sys_update_xml', query: `update_set=${qv(args.update_set_sys_id)}`, limit: 500, fields: 'sys_id,name,type,action' });
-        return { update_set: us.name, state: us.state, total_changes: changes.count, changes_summary: changes.records.slice(0, 20), validation: us.state === 'complete' ? 'READY' : 'NOT_COMPLETE' };
+        return { update_set: us.name, state: us.state, total_changes: await totalBehind(client, 'sys_update_xml', `update_set=${qv(args.update_set_sys_id)}`, changes, 500), changes_summary: changes.records.slice(0, 20), changes_shown: Math.min(changes.records.length, 20), validation: us.state === 'complete' ? 'READY' : 'NOT_COMPLETE' };
       }
       const app = await client.getRecord('sys_app', args.app_sys_id);
       return { app: app.name, version: app.version, scope: app.scope, validation: 'OK' };
@@ -176,7 +199,8 @@ export async function executeDeploymentToolCall(
       const days = args.days || 30;
       const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
       const resp = await client.queryRecords({ table: 'sys_update_set', query: `state=complete^sys_updated_on>=${since}`, limit: args.limit || 50, fields: 'sys_id,name,state,application,sys_created_by,sys_updated_on' });
-      return { period_days: days, count: resp.count, deployments: resp.records };
+      const apps = await appInstalls(client, since, args.limit || 50);
+      return { period_days: days, count: resp.count, ...more(resp), deployments: resp.records, ...apps };
     }
 
     case 'create_solution_package': {
@@ -308,19 +332,52 @@ export async function executeDeploymentToolCall(
 
     case 'analyze_data_quality': {
       if (!args.table) throw new ServiceNowError('table is required', 'INVALID_REQUEST');
-      const totalResp = await client.queryRecords({ table: args.table, limit: 1, fields: 'sys_id' });
-      const total = totalResp.count;
+      const table = tbl(args.table);
+      const notes: string[] = [];
+      const total = await countRecords(client, table);
       const daysStale = args.days_stale || 180;
       const staleSince = new Date(Date.now() - daysStale * 86400000).toISOString().slice(0, 19).replace('T', ' ');
-      const staleResp = await client.queryRecords({ table: args.table, query: `sys_updated_on<${staleSince}`, limit: 1, fields: 'sys_id' });
+      const stale = await countRecords(client, table, `sys_updated_on<${staleSince}`);
+      const share = (n: number) => (total > 0 ? `${Math.round((n / total) * 100)}%` : 'N/A');
+
+      // The dictionary catches misspelt fields (ServiceNow ignores a condition on an unknown column, which
+      // would make every record look empty) and names the display field for the duplicate check.
+      const fields = await client.tableFields(table).then((d) => d.fields)
+        .catch((err: unknown) => { notes.push(`Field names could not be checked (sys_dictionary): ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`); return []; });
+      const unknown = (f: string) => fields.length > 0 && !f.includes('.') && !fields.some((x) => x.element === f);
+
       const issues: string[] = [];
-      if (args.required_fields) {
-        for (const field of args.required_fields.split(',').map((f: string) => f.trim())) {
-          const emptyResp = await client.queryRecords({ table: args.table, query: `${fld(field, 'required_fields')}ISEMPTY`, limit: 1, fields: 'sys_id' });
-          if (emptyResp.count > 0) issues.push(`${field}: ${emptyResp.count} empty records`);
+      const emptyCounts: Record<string, number | null> = {};
+      for (const field of String(args.required_fields ?? '').split(',').map((f: string) => f.trim()).filter(Boolean)) {
+        if (unknown(field)) { emptyCounts[field] = null; notes.push(`${field} is not a field on ${table}, so it was not checked.`); continue; }
+        const empty = await tryCount(client, table, `${fld(field, 'required_fields')}ISEMPTY`);
+        emptyCounts[field] = empty.count;
+        if (empty.error) notes.push(`${field}: ${empty.error}`);
+        else if (empty.count) issues.push(`${field}: ${empty.count} empty records`);
+      }
+
+      // Records that share the same value in one field: the field you name, else the table's display field.
+      const dupField = args.duplicate_field ? String(args.duplicate_field).trim() : fields.find((f) => f.display)?.element ?? ['number', 'name'].find((f) => fields.some((x) => x.element === f));
+      let duplicates: Record<string, any> | null = null;
+      if (!dupField) notes.push('Duplicates were not checked: no display field was found. Pass duplicate_field.');
+      else if (unknown(dupField)) notes.push(`${dupField} is not a field on ${table}, so duplicates were not checked.`);
+      else {
+        try {
+          const rows = await client.runStats(table, { query: `${fld(dupField, 'duplicate_field')}ISNOTEMPTY`, groupBy: dupField, minCount: 2 });
+          const groups = rows.map((r: any) => ({ value: String(r.groupby_fields?.[0]?.value ?? ''), count: Number(r.stats?.count ?? 0) }))
+            .filter((g) => g.value && g.count > 1).sort((a, b) => b.count - a.count);
+          duplicates = { field: dupField, duplicate_values: groups.length, records_involved: groups.reduce((n, g) => n + g.count, 0), top: groups.slice(0, 10) };
+        } catch (err) {
+          notes.push(`Duplicates in ${dupField} could not be counted: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`);
         }
       }
-      return { table: args.table, total_records: total, stale_records: staleResp.count, stale_threshold_days: daysStale, completeness_issues: issues, quality_score: total > 0 ? `${Math.round(((total - staleResp.count) / total) * 100)}%` : 'N/A' };
+      return {
+        table, total_records: total, stale_records: stale, stale_threshold_days: daysStale,
+        completeness_issues: issues, ...(Object.keys(emptyCounts).length ? { empty_records: emptyCounts } : {}),
+        duplicates,
+        quality_score: share(total - stale), quality_score_basis: `Share of records updated in the last ${daysStale} days. Empty fields and duplicates are listed, not scored.`,
+        ...(notes.length ? { notes } : {}),
+      };
     }
 
     default:
