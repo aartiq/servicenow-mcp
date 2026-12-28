@@ -861,7 +861,8 @@ export async function executeFluentToolCall(
       if (args.demo_data === false) installArgs.push('--demoData=false');
       await pushAuth(installArgs, args, client);
       const result = await runNowSdk(installArgs, 900000);
-      return { action: args.info ? 'install_info' : 'install_completed', output: result.stdout, stderr: result.stderr || undefined };
+      const none = args.info && !result.stdout.trim() && !result.stderr.trim();
+      return { action: args.info ? 'install_info' : 'install_completed', output: result.stdout, ...(none ? { note: 'The SDK reported no install of this app on the instance.' } : {}), stderr: result.stderr || undefined };
     }
 
     case 'fluent_download': {
