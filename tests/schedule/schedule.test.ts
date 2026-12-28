@@ -82,6 +82,7 @@ describe('what changed since last time', () => {
     expect(c).toMatchObject({ still_open: 0 }); expect(c.new).toHaveLength(1);
   });
   it('says so on the first run', () => expect(changesMarkdown(null)).toContain('first run'));
+  it('keeps a report without headings out of the changes section', () => expect(withChanges('[HIGH] Something', null)).toContain('## Report\n\n[HIGH] Something'));
   it('puts the changes after the title', () => expect(withChanges('# Health\n\n## Summary\ntext', null)).toMatch(/^# Health\n\n## What changed since last time[\s\S]*## Summary/));
 });
 
@@ -95,6 +96,14 @@ describe('saving runs', () => {
     expect(r.changes).toMatchObject({ since: '2027-01-04', still_open: 1, score: { from: 60, to: 70 } });
     expect(readFileSync(r.file, 'utf8')).toContain('1 new, 1 no longer reported, 1 still open');
     expect(JSON.parse(readFileSync(r.file.replace('.md', '.findings.json'), 'utf8')).findings).toHaveLength(2);
+  });
+  it('does not call an unreadable report clean, and compares the next one with the last good one', async () => {
+    const s = make(); const at = (d: number) => new Date(2027, 0, d, 7, 30);
+    await saveRun(s, one, 'https://x', at(4));
+    const bad = await saveRun(s, 'EXECUTIVE SUMMARY\nTwo problems.\n\n[FLOWS] - Stalled Recommendation: fix\n[CERTS] - Expired Recommendation: renew', 'https://x', at(11));
+    expect(bad).toMatchObject({ changes: null, unreadable: true });
+    expect(readFileSync(bad.file, 'utf8')).toContain('no severity labels');
+    expect((await saveRun(s, two, 'https://x', at(18))).changes).toMatchObject({ since: '2027-01-04', still_open: 1 });
   });
   it('never compares with another report or instance in the same folder', async () => {
     await saveRun(make({ capability: 'scan-security' }), one, 'https://x', new Date(2027, 0, 4, 7, 30));

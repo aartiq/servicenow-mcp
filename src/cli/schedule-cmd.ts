@@ -86,7 +86,7 @@ export function registerScheduleCommand(program: Command): void {
     const { runSchedule } = await import('../schedule/run.js');
     const r = await runSchedule(name, loadConfig().instances, (m) => { if (process.stdout.isTTY) console.log(`  ${m}`); });
     const c = r.changes;
-    console.log(`\n  ${c ? `Since ${c.since}: ${c.new.length} new, ${c.resolved.length} no longer reported, ${c.still_open} still open.` : 'First run saved. The next one shows what changed.'}`);
+    console.log(`\n  ${c ? `Since ${c.since}: ${c.new.length} new, ${c.resolved.length} no longer reported, ${c.still_open} still open.` : r.unreadable ? 'Saved, but the findings had no severity labels, so nothing could be compared. A larger model usually fixes that.' : 'First run saved. The next one shows what changed.'}`);
     console.log(`  ${r.file}\n`);
   }));
 

@@ -6,7 +6,8 @@ import type { ReportData, ReportSection, ReportFinding, ReportTable, ReportMetri
 import { findRecordRef } from './brand.js';
 import { createHash } from 'node:crypto';
 
-const FINDING_ID = /^(?:\*\*)?([A-Z][A-Z0-9]{1,6}-\d{1,4})(?:\*\*)?[\s:.-]+/;
+// CVE-2026-1234 is a vulnerability, not a finding ID with a title behind it.
+const FINDING_ID = /^(?:\*\*)?(?!CVE-)([A-Z][A-Z0-9]{1,6}-\d{1,4})(?:\*\*)?[\s:.-]+/;
 const SCORE_LINE = /^\s*(?:[-*]\s*)?(?:\*\*)?(?:overall\s+)?score(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(\d{1,3})\s*\/\s*100/im;
 const AREA_SCORE_LINE = /^\s*(?:[-*]\s*)?(?:\*\*)?area score(?:\*\*)?\s*:?\s*(.+?)\s*[:-]?\s*(?:\*\*)?(\d{1,3})\s*\/\s*100/gim;
 
@@ -26,6 +27,7 @@ export function derivedFindingId(capability: string, title: string): string {
 }
 
 const SEVERITY_PATTERN = /\[(CRITICAL|HIGH|MEDIUM|LOW|INFO)\]/i;
+const LEGEND = /^[*_\s]*(?:immediate action (?:required|needed)|action (?:required|needed) within|no (?:immediate )?action (?:required|needed)|plan remediation within|monitoring recommended)\b/i;
 const SECTION_PATTERN = /^#{1,3}\s+(?:\d+\.\s*)?(.+)$/;
 // Anchored, no ambiguous overlap: the pipe is only a group separator, never inside the
 // repeated class, so there is no polynomial backtracking on adversarial input.
@@ -38,7 +40,11 @@ function parseFinding(line: string, category: string): ReportFinding | null {
 
   const severity = match[1].toLowerCase() as Severity;
   // Remove the severity tag and clean up the line
-  const rest = line.replace(SEVERITY_PATTERN, '').replace(/^[\s\-*]+/, '').trim();
+  // "**[HIGH]:** title" and "[HIGH] — title" leave punctuation in front of the title.
+  const rest = line.replace(SEVERITY_PATTERN, '').replace(/^[\s\-*]+/, '').replace(/^[:\u2013\u2014][\s*]*/, '').trim();
+
+  // "[HIGH] : action needed within 48 hours" explains the label. It is a legend, not a finding.
+  if (!rest || LEGEND.test(rest)) return null;
 
   // A leading stable ID ("ACL-03 ...") is kept as the finding ID.
   const idMatch = FINDING_ID.exec(rest);
@@ -135,6 +141,10 @@ function extractSummaryRaw(markdown: string): string {
   if (match) {
     return match[1].trim().split('\n').filter(l => l.trim() && !/^\s*(?:\*\*)?(?:area\s+)?score\b/i.test(l)).slice(0, 10).join('\n');
   }
+
+  // The same heading in plain capitals, without Markdown.
+  const plain = /(?:^|\n)[ \t]*EXECUTIVE SUMMARY:?[ \t]*\n([\s\S]*?)(?=\n#|\n---|\n\s*\n[A-Z][A-Z &]{5,}|$)/.exec(markdown);
+  if (plain?.[1]?.trim()) return plain[1].trim().split('\n').filter((l) => l.trim()).slice(0, 10).join('\n');
 
   // Fallback: first paragraph after first heading
   const firstParagraph = markdown.match(/^#+[^\n]+\n+([\s\S]*?)(?:\n\n|\n#)/);

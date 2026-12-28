@@ -118,7 +118,7 @@ export const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 export function lastRegister(folder: string, before: string, of: Pick<Schedule, 'capability' | 'instance'>): any | null {
   if (!existsSync(folder)) return null;
   for (const f of readdirSync(folder).filter((x) => x.endsWith('.findings.json') && x.slice(0, before.length) < before).sort().reverse()) {
-    try { const v = JSON.parse(readFileSync(join(folder, f), 'utf8')); if (Array.isArray(v?.findings) && v.capability === of.capability && v.instance === of.instance) return { ...v, date: f.slice(0, 10) }; } catch { /* try the one before it */ }
+    try { const v = JSON.parse(readFileSync(join(folder, f), 'utf8')); if (Array.isArray(v?.findings) && !v.unreadable && v.capability === of.capability && v.instance === of.instance) return { ...v, date: f.slice(0, 10) }; } catch { /* try the one before it */ }
   }
   return null;
 }

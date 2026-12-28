@@ -94,6 +94,8 @@ export interface DirectExecutionOptions {
   output?: string;
   /** Progress messages for long steps (for example a fresh Instance Scan). */
   onProgress?: (message: string) => void;
+  /** Findings of the previous run of the same report, so the ones that are still there keep their title. */
+  previousFindings?: Array<{ title: string; severity: string; record_url?: string }>;
 }
 
 export interface DirectExecutionResult {
@@ -455,6 +457,20 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
     ].join('\n'),
   });
 
+  // A repeated report: the same problem has to keep its name, or nobody can see what changed.
+  if (options.previousFindings?.length) {
+    messages.push({
+      role: 'user',
+      content: [
+        'This report runs on a schedule. These findings were in the previous one:',
+        ...options.previousFindings.slice(0, 80).map((f) => `- [${f.severity.toUpperCase()}] ${f.title}${f.record_url ? ` (${f.record_url})` : ''}`),
+        '',
+        'Judge the new data on its own. When a finding from this list is still there, use exactly the same title. Leave out every one that the new data no longer shows, and add what is new with its own title.',
+        'Do not mention the previous report or this list.',
+      ].join('\n'),
+    });
+  }
+
   // User message with gathered data
   const dataContext = Object.entries(data)
     .map(([key, value]) => `### ${key}\n\`\`\`json\n${JSON.stringify(value).substring(0, sectionLimit(key, limits))}\n\`\`\``)
@@ -472,6 +488,8 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
       `This is a one-off, read-only run: the data above is all there is, no tools can be called and nobody can reply.`,
       `Write the finished document for the person who will read it. Leave out any mention of tools, sessions, prompts or how the data reached you, and do not offer follow-up work or other formats.`,
       `If the capability would normally create or change something, deliver the design and code, and say once, in one short line near the top, that nothing was changed on the instance.`,
+      // Repeated here because smaller models drop it from the long instructions, and the report then has no findings list.
+      ...(cap?.category === 'scan' || cap?.category === 'review' ? ['Start every finding on its own line with its severity in square brackets and a short title, for example "- [HIGH] Expired certificate for outgoing mail". Use only [CRITICAL], [HIGH], [MEDIUM], [LOW] and [INFO]. Put area names in headings, never in square brackets.'] : []),
       `If a list was cut short or a section is missing, say which one in the "Data coverage" note.`,
     ].join('\n'),
   });

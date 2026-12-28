@@ -1,6 +1,6 @@
 /** What changed between two runs of the same report, from their findings registers. */
 export interface Finding { id: string; severity: string; category: string; title: string; record_url?: string }
-export interface Register { date?: string; score?: number | null; findings: Finding[] }
+export interface Register { unreadable?: boolean; date?: string; score?: number | null; findings: Finding[] }
 export interface Changes { since: string; new: Finding[]; resolved: Finding[]; still_open: number; worse: Array<{ title: string; from: string; to: string }>; score?: { from: number; to: number } }
 
 const words = (s: string) => new Set(s.toLowerCase().replace(/\d+/g, ' ').replace(/[^a-z_]+/g, ' ').split(' ').filter((w) => w.length > 2 && !/^(the|and|with|for|are|has|have|not|from|that|this|without)$/.test(w)));
@@ -10,6 +10,8 @@ const rank = (s: string) => RANK.indexOf(s.toLowerCase());
 /** How alike two findings are, 0 to 1. The text is written by a model, so the wording moves between runs. */
 export function likeness(a: Finding, b: Finding): number {
   if (a.record_url && a.record_url === b.record_url && /[?&]sys_id=/.test(a.record_url)) return 1;
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (plain(a.title) && plain(a.title) === plain(b.title)) return 1;
   const x = words(a.title); const y = words(b.title);
   if (!x.size || !y.size) return a.title === b.title ? 1 : 0;
   const both = [...x].filter((w) => y.has(w)).length;
@@ -30,7 +32,8 @@ export function compareRegisters(before: Register, now: Register): Changes {
 const list = (f: Finding[], max = 15) => [...f.slice(0, max).map((x) => `- ${x.title}${x.severity ? ` (${x.severity.toLowerCase()})` : ''}`), ...(f.length > max ? [`- and ${f.length - max} more`] : [])];
 
 /** The section that goes at the top of a scheduled report. */
-export function changesMarkdown(c: Changes | null): string {
+export function changesMarkdown(c: Changes | null, unreadable = false): string {
+  if (unreadable) return '## What changed since last time\n\nThe findings in this report have no severity labels, so they could not be compared with the last run. A larger model usually fixes that. The next run is compared with the last report that could be read.\n';
   if (!c) return '## What changed since last time\n\nThis is the first run, so there is nothing to compare with yet. The next one starts with what is new and what was fixed.\n';
   const out = ['## What changed since last time', '', `Compared with the run of ${c.since || 'last time'}: ${c.new.length} new, ${c.resolved.length} no longer reported, ${c.still_open} still open.${c.score ? ` Score ${c.score.from} then, ${c.score.to} now.` : ''}`, ''];
   if (c.new.length) out.push('**New**', '', ...list(c.new), '');
