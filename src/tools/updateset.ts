@@ -16,6 +16,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
+import { bindUpdateSet, isDefaultUpdateSet, releaseUpdateSet, updateSetGuardOn } from '../utils/update-set-guard.js';
 
 // The caller's current update set is a per-USER preference (sys_user_preference name=sys_update_set),
 // NOT the per-scope `is_default` flag. Writing is_default flips a shared, instance-wide default for an
@@ -35,8 +36,15 @@ async function readCurrentUpdateSetId(client: ServiceNowClient): Promise<string 
   return v ? String(v) : undefined;
 }
 
-/** Point the caller's session at an update set by writing their sys_user_preference (upsert). */
+/** Point the caller's session at an update set, and remember it for the update set guard. */
 async function setCurrentUpdateSet(client: ServiceNowClient, updateSetId: string): Promise<Record<string, any>> {
+  const result = await writeCurrentUpdateSet(client, updateSetId);
+  await bindUpdateSet(client, updateSetId);
+  return result;
+}
+
+/** Write the caller's sys_user_preference (upsert). */
+async function writeCurrentUpdateSet(client: ServiceNowClient, updateSetId: string): Promise<Record<string, any>> {
   const existing = await client.queryRecords({
     table: 'sys_user_preference',
     query: 'name=sys_update_set^user=javascript:gs.getUserID()',
@@ -84,6 +92,7 @@ export function getUpdateSetToolDefinitions() {
           name: { type: 'string', description: 'Update Set name' },
           description: { type: 'string', description: 'Purpose or description' },
           release: { type: 'string', description: 'Target release label' },
+          scope: { type: 'string', description: 'Application the set belongs to: a scope name such as x_acme_app, or a sys_id (default: your current application)' },
           switch_to: { type: 'boolean', description: 'Switch to this Update Set after creation (default true)' },
         },
         required: ['name'],
@@ -186,6 +195,7 @@ export async function executeUpdateSetToolCall(
       const payload: Record<string, any> = { name: args.name, state: 'in progress' };
       if (args.description) payload.description = args.description;
       if (args.release) payload.release = args.release;
+      if (args.scope) payload.application = await client.resolveScopeSysId(String(args.scope));
       const result = await client.createRecord('sys_update_set', payload);
       const newId = String((result as any).sys_id || (result as any).result?.sys_id || '');
       if (newId && args.switch_to !== false) {
@@ -206,6 +216,7 @@ export async function executeUpdateSetToolCall(
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       requireScripting();
       const result = await client.updateRecord('sys_update_set', args.sys_id, { state: 'complete' });
+      await releaseUpdateSet(client, String(args.sys_id));
       return { action: 'completed', sys_id: args.sys_id, ...result };
     }
 
@@ -256,8 +267,11 @@ export async function executeUpdateSetToolCall(
       // Prefer the caller's own current update set if it exists and is still in progress.
       const curId = await readCurrentUpdateSetId(client);
       if (curId) {
-        const current = await client.getRecord('sys_update_set', curId, 'sys_id,name,state');
-        if (current && String((current as any).state).toLowerCase() === 'in progress') {
+        const guard = updateSetGuardOn();
+        const current = await client.getRecord('sys_update_set', curId, guard ? 'sys_id,name,state,is_default' : 'sys_id,name,state');
+        // With the update set guard on, a Default set does not count: configuration writes would be refused.
+        if (current && String((current as any).state).toLowerCase() === 'in progress' && !(guard && isDefaultUpdateSet(current as any))) {
+          await bindUpdateSet(client, curId);
           return { action: 'existing_found', update_set: current };
         }
       }

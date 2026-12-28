@@ -111,6 +111,7 @@ that stores `false`. An instance with no stored flags follows the variable. See
 | `NOWAIKIT_SKIP_MANDATORY_CHECK` | `false` | `true` skips the pre-write check for fields that data policies make mandatory. |
 | `NOWAIKIT_CONFIRM_WRITES` | `off` | Opt-in confirmation before writes. `production`: every write tool aimed at an instance whose environment is `production` needs a yes first. `always`: every write tool on every instance does. Off by default, so nothing changes until you set it. |
 | `NOWAIKIT_PROTECTED_TABLES` | (see description) | Comma-separated tables whose writes always need a confirmation, on any instance. When `NOWAIKIT_CONFIRM_WRITES` is on and this is unset, a built-in list applies (role and group membership, ACLs, system properties, OAuth and credential tables). `none` turns the list off. |
+| `NOWAIKIT_UPDATE_SET_GUARD` | `off` | `on`: a configuration write is refused while the current update set is a Default set or closed. Process data such as incidents is not affected. See [How the update set guard works](#how-the-update-set-guard-works). |
 
 ## Tool loading
 
@@ -287,6 +288,25 @@ is handled in one of two ways:
 
 Dry runs (`dry_run: true`) never need a confirmation. Every refusal is written to the audit log.
 The instance environment comes from `nowaikit setup` (or `environment` in `instances.json`).
+
+## How the update set guard works
+
+With `NOWAIKIT_UPDATE_SET_GUARD=on`, NowAIKit checks your current update set before it writes to a table
+that ServiceNow captures in update sets. It asks the instance which tables those are.
+
+- In a named update set that is in progress, the write goes ahead.
+- In a Default set or a closed one, the call comes back unrun with code `UPDATE_SET_REQUIRED`. Use
+  `ensure_active_update_set`, `switch_update_set` or `create_update_set`, then repeat the call. A default
+  set with another name counts as Default too, until you choose it with `switch_update_set`.
+- `skip_update_set: true` on a call skips the check for that call.
+- NowAIKit remembers the set you chose, per instance and user, until it restarts or for a day. If your
+  current set changes in the meantime, it switches back before the write and says so in the reply.
+
+ServiceNow keeps one current set per application. For a scoped application, pass `scope` to
+`create_update_set`.
+
+The guard covers record writes: single, bulk, batch and through the dedicated tools. It does not cover
+scripts, SDK installs or transform maps, because ServiceNow makes those changes itself.
 
 ## ServiceNow SDK settings
 

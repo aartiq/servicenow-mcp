@@ -8,6 +8,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireScripting } from '../utils/permissions.js';
+import { releaseUpdateSet } from '../utils/update-set-guard.js';
 import { aclPosture, aclRoleLinks, normaliseDecisionType, parseRoleList, resolveRoles, resolveSecurityAttribute, supportsDecisionType } from './acl-helpers.js';
 
 export function getScriptToolDefinitions() {
@@ -519,11 +520,13 @@ export async function executeScriptToolCall(
     case 'commit_changeset': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const result = await client.updateRecord('sys_update_set', args.sys_id, { state: 'complete' });
+      await releaseUpdateSet(client, String(args.sys_id));
       return { ...result, summary: `Committed changeset ${args.sys_id}` };
     }
     case 'publish_changeset': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
       const result = await client.updateRecord('sys_update_set', args.sys_id, { state: 'complete' });
+      await releaseUpdateSet(client, String(args.sys_id));
       return {
         ...result,
         summary: `Marked update set ${args.sys_id} complete`,

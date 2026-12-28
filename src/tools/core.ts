@@ -135,7 +135,7 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'validate_query',
-      description: 'Lint-check a ServiceNow encoded query BEFORE running it: validates javascript: expressions against the safe function allowlist, length limits, and common mistakes (e.g. using = instead of ^, raw spaces). Returns { valid, issues, suggestions }.',
+      description: 'Lint-check a ServiceNow encoded query BEFORE running it: validates javascript: expressions against the safe function allowlist, length limits, and common mistakes (e.g. using = instead of ^, raw spaces). It does not look up field names: check_visibility shows what this instance does with a field that does not exist. Returns { valid, issues, suggestions }.',
       inputSchema: {
         type: 'object',
         properties: {

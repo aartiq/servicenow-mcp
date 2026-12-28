@@ -31,11 +31,13 @@ import {
   confirmationReason,
   mintConfirmToken,
 } from '../utils/write-confirm.js';
+import { SKIP_UPDATE_SET_ARG } from '../utils/update-set-guard.js';
 
 /** Codes that mean "stopped by a permission tier or a guardrail", as opposed to "tried and failed". */
 const REFUSAL_CODES = new Set([
   'WRITE_NOT_ENABLED', 'CMDB_WRITE_NOT_ENABLED', 'SCRIPTING_NOT_ENABLED', 'NOW_ASSIST_NOT_ENABLED',
   'ATF_NOT_ENABLED', 'FLUENT_NOT_ENABLED', 'WRITE_GUARDRAIL', 'CONFIRMATION_REQUIRED',
+  'UPDATE_SET_REQUIRED',
 ]);
 
 function hostOf(url: string | undefined): string {
@@ -198,6 +200,32 @@ function assertDryRunSupported(tool: string, args: Record<string, unknown>): voi
   throw new ServiceNowError(`"${tool}" has no dry-run mode, so nothing was done. Call it without dry_run to make the change.`, 'INVALID_REQUEST');
 }
 
+/** Take skip_update_set off the arguments, so it never reaches the tool. */
+function readUpdateSetOptOut(ctx: ToolCallContext, args: Record<string, unknown>): void {
+  const v = args[SKIP_UPDATE_SET_ARG];
+  if (v === true || v === 'true') ctx.skipUpdateSet = true;
+  delete args[SKIP_UPDATE_SET_ARG];
+}
+
+/**
+ * What the client noticed while the tool ran, added to the reply here so that no tool has to pass it
+ * on: values that were not saved, and an update set that was put back.
+ */
+function withFindings<T>(ctx: ToolCallContext, result: T): T {
+  const refused = ctx.updateSet?.refused;
+  // A tool that catches write errors must not turn "nothing was written" into a normal reply.
+  if (refused && ctx.writes.every((w) => w.blocked)) throw refused;
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+  const extra: Record<string, unknown> = {};
+  if (ctx.writeWarnings?.length && !('_write_warning' in result)) {
+    const unique = [...new Set(ctx.writeWarnings)];
+    extra._write_warning = unique.slice(0, 10).join(' ') + (unique.length > 10 ? ` (and ${unique.length - 10} more)` : '');
+  }
+  const note = refused ? `Part of this call was not run. ${refused.message}` : ctx.updateSet?.note;
+  if (note) extra._update_set_note = note;
+  return Object.keys(extra).length ? { ...result, ...extra } : result;
+}
+
 /** Run one tool call inside the gate. `via` names the wrapper tool when there is one (run_tool). */
 export async function runGated<T>(
   client: ServiceNowClient,
@@ -206,15 +234,21 @@ export async function runGated<T>(
   run: () => Promise<T>,
   via?: string,
 ): Promise<T> {
-  const ctx = contextFor(client, tool, via ?? getToolCall()?.tool);
+  const outer = getToolCall();
+  const ctx = contextFor(client, tool, via ?? outer?.tool);
+  // A step of a playbook inherits the opt-out of the call around it.
+  ctx.skipUpdateSet = outer?.skipUpdateSet;
   const tiers = tiersFor(tool, args);
   const started = Date.now();
+  // A confirm token is bound to the arguments as they were sent, skip_update_set included.
+  const asked = { ...args };
   return runWithToolCall(ctx, async () => {
     try {
       for (const tier of tiers) enforce(tier, tool);
       assertDryRunSupported(tool, args);
       enforceConfirmation(ctx, tiers, args);
-      const result = await run();
+      readUpdateSetOptOut(ctx, args);
+      const result = withFindings(ctx, await run());
       await audit(ctx, args, tiers, started);
       return result;
     } catch (error) {
@@ -222,7 +256,7 @@ export async function runGated<T>(
       // plan and a token for this exact call, so the caller can confirm and repeat it.
       const table = (error as { protectedTable?: string })?.protectedTable;
       const out = table && !ctx.confirmed
-        ? new ServiceNowError(confirmationMessage(tool, `it writes to the protected table "${table}" on ${ctx.instanceName}`, mintConfirmToken(tool, ctx.instanceName, args), 'missing'), 'CONFIRMATION_REQUIRED')
+        ? new ServiceNowError(confirmationMessage(tool, `it writes to the protected table "${table}" on ${ctx.instanceName}`, mintConfirmToken(tool, ctx.instanceName, asked), 'missing'), 'CONFIRMATION_REQUIRED')
         : error;
       await audit(ctx, args, tiers, started, out);
       throw out;

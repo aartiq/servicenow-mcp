@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   PowerPoint reports, with nothing to install.
 - **Decision tables from start to finish.** Add result columns, add and change rows, publish, and read the whole table
   back in one answer.
+- **Keep changes out of the Default update set.** Turn on `NOWAIKIT_UPDATE_SET_GUARD` and configuration changes wait for
+  a named update set. See `docs/CONFIGURATION.md`.
+- **Know what your connection can see.** `check_visibility` tells an empty table from one you can't read.
 
 Minor fixes and enhancements.
 
