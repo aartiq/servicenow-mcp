@@ -264,6 +264,7 @@ Full contract (headers, error codes, capability model): [Delegated auth](DELEGAT
 | `NOWAIKIT_NO_UPDATE_CHECK` | `0` | `1` disables the startup update check. |
 | `NOWAIKIT_MCP` | | `1` forces MCP server mode when `nowaikit` is launched (normally detected from piped stdio). |
 | `NOWAIKIT_SYNC_DIR` | | Folder where `pull_artifact` writes one file per field (Local Sync). Unset returns content inline only. |
+| `NOWAIKIT_STANDARDS_FILE` | | Path of your team's standards file, see [Team standards](TEAM_STANDARDS.md). Unset looks in the working folder, then `~/.config/nowaikit`. |
 | `AGILE_TABLE_PREFIX` | `rm_` | Table prefix for the agile tools. |
 | `LLM_PROVIDER` | `anthropic` | Default provider for `nowaikit run` / `report` (`anthropic`, `openai`, `gemini`, `ollama`, `lmstudio`, `claude-cli`, `codex-cli`). API keys come from `<PROVIDER>_API_KEY`, e.g. `ANTHROPIC_API_KEY`. |
 | `NOWAIKIT_APEX_ENABLED` | `true` | `false` hides the AI skills (MCP prompts). |

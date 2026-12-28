@@ -1,0 +1,47 @@
+import { describe, it, expect, vi } from 'vitest';
+import { AUDIT_CHECKS, executeInstanceAuditToolCall as run, firstMonth } from '../../src/tools/instance-audit.js';
+
+const base = (o: any = {}) => ({ instanceUrl: 'https://x', recordUrl: (t: string, id: string) => `https://x/${t}/${id}`, runStats: vi.fn(async () => []), queryRecords: vi.fn(async () => ({ count: 0, records: [] })), ...o }) as any;
+const row = (count: number, ...g: Array<[string, string]>) => ({ stats: { count: String(count) }, groupby_fields: g.map(([field, value]) => ({ field, value })) });
+
+describe('get_instance_audit', () => {
+  it('is fine on an empty instance', async () => {
+    const r = await run(base(), 'get_instance_audit', {});
+    expect(r.checks).toHaveLength(AUDIT_CHECKS.length); expect(r.checks.every((c: any) => c.status === 'ok')).toBe(true);
+  });
+  it('never reports a table it could not read as fine', async () => {
+    const r = await run(base({ runStats: vi.fn(async () => { throw new Error('User Not Authorized'); }), queryRecords: vi.fn(async () => { throw new Error('Invalid table x'); }) }), 'get_instance_audit', {});
+    expect(r.checks.every((c: any) => c.status === 'not_available')).toBe(true);
+    expect(r.summary).toContain('0 fine');
+  });
+  it('reads grouped rows by field name, not by position', async () => {
+    const c = base({ runStats: vi.fn(async () => [row(7, ['state', 'WAITING'], ['name', 'Order flow'])]) });
+    const r = await run(c, 'get_instance_audit', { checks: ['stalled_flows'] });
+    expect(r.checks[0].items[0]).toEqual({ flow: 'Order flow', state: 'waiting', runs: 7 });
+  });
+  it('judges the emergency share only with enough changes', async () => {
+    const at = async (e: number, n: number) => (await run(base({ runStats: vi.fn(async () => [row(e, ['type', 'emergency']), row(n, ['type', 'normal'])]) }), 'get_instance_audit', { checks: ['emergency_changes'] })).checks[0].status;
+    expect(await at(1, 5)).toBe('ok'); expect(await at(3, 12)).toBe('attention'); expect(await at(1, 30)).toBe('ok');
+  });
+  it('refuses an unknown check', async () => { await expect(run(base(), 'get_instance_audit', { checks: ['x'] })).rejects.toThrow('Unknown check'); });
+});
+
+describe('get_product_usage', () => {
+  it('counts people once per application and lists licensed products nobody touched', async () => {
+    const use = (app: string, id: string, user: string) => row(1, ['app_id', id], ['app_name', app], ['app_type', 'ServiceNow'], ['user', user]);
+    const c = base({
+      runStats: vi.fn(async () => [use('Approvals', 'com.a', 'one'), use('Approvals', 'com.a.old', 'one'), use('Approvals', 'com.a', 'two')]),
+      queryRecords: vi.fn(async (q: any) => ({ records: q.table === 'v_plugin' ? [{ id: 'com.a', name: 'Approvals', license_model: 'capacity' }, { id: 'com.b', name: 'Unused', license_model: 'capacity' }, { id: 'com.c', name: 'Free', license_model: 'none' }]
+        : q.table === 'license_details' ? [{ name: 'ITSM', count: '100', allocated: '40' }] : [] })),
+    });
+    const r = await run(c, 'get_product_usage', {});
+    expect(r.used_applications.list).toEqual([{ app: 'Approvals', kind: 'ServiceNow', people: 2 }]);
+    expect(r.licensed_without_activity.list.map((x: any) => x.product)).toEqual(['Unused']);
+    expect(r.allocations.unused_first[0]).toMatchObject({ purchased: 100, allocated: 40, unused: 60 });
+  });
+  it('does not call everything unused when there is no usage data', async () => {
+    const c = base({ queryRecords: vi.fn(async (q: any) => ({ records: q.table === 'v_plugin' ? [{ id: 'com.b', name: 'B', license_model: 'capacity' }] : [] })) });
+    expect((await run(c, 'get_product_usage', {})).licensed_without_activity).toMatchObject({ count: 0, note: expect.stringContaining('Cannot be worked out') });
+  });
+  it('counts the current month in the period', () => { expect(firstMonth(3, new Date('2027-01-15'))).toBe('2026-11'); expect(firstMonth(1, new Date('2027-01-15'))).toBe('2027-01'); });
+});

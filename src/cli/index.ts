@@ -16,6 +16,9 @@
 import { randomBytes } from 'node:crypto';
 import './suppress-warnings.js'; // must be first: installs the warning filter before ora/cli-spinners load
 import './load-env.js'; // before anything that loads the instance manager
+import { resolveLlm } from './llm-config.js';
+import { registerScheduleCommand } from './schedule-cmd.js';
+import { registerStandardsCommand } from './standards-cmd.js';
 import { startsServer } from './launch.js';
 import { configureProxy } from '../utils/proxy.js';
 import { Command } from 'commander';
@@ -465,25 +468,12 @@ program
       ? config.instances[options.instance]
       : getDefaultInstance();
 
-    const storedProvider = instanceConfig?.aiProvider;
-    const storedModel = instanceConfig?.aiModel;
-    const storedApiKey = instanceConfig?.aiApiKey;
-    const storedBaseUrl = instanceConfig?.aiBaseUrl;
-
-    // Resolution order: CLI flag > env var > stored config > default
-    const provider = (options.provider || process.env.LLM_PROVIDER || storedProvider || 'anthropic') as import('../direct/llm-client.js').LlmProvider;
-    // The saved model, key and URL belong to the saved provider. When another provider is chosen
-    // (for example -p claude-cli on an instance set up for Ollama), don't pass them along.
-    const sameProvider = !storedProvider || provider === storedProvider;
-    const model = options.model || (sameProvider ? storedModel : undefined);
-    const apiKey = options.apiKey || (sameProvider ? storedApiKey : undefined);
-    const baseUrl = sameProvider ? storedBaseUrl : undefined;
+    // CLI flag, then environment, then what setup saved.
+    const { config: llmConfig, ready } = resolveLlm(options, instanceConfig);
+    const { provider } = llmConfig;
 
     // If no provider configured and no env vars set, show helpful guidance.
-    // Keyless providers: local models (Ollama/LM Studio) and the user's own
-    // Claude Code / Codex subscription via their CLI.
-    const localProviders = ['ollama', 'lmstudio', 'claude-cli', 'codex-cli'];
-    if (!localProviders.includes(provider) && !apiKey && !process.env[`${provider.toUpperCase()}_API_KEY`]) {
+    if (!ready) {
       console.log('');
       console.log(err('  AI analysis requires an LLM provider. Options:'));
       console.log('');
@@ -511,12 +501,7 @@ program
         capability,
         args,
         instance: options.instance,
-        llmConfig: {
-          provider,
-          model,
-          apiKey,
-          baseUrl,
-        },
+        llmConfig,
         output: options.output,
         onProgress: (message) => { spinner.text = `${teal(capability)}: ${message}`; },
       });
@@ -659,6 +644,9 @@ program
     args.push('--format', options.format || 'pdf');
     await program.parseAsync(['node', 'nowaikit', ...args]);
   });
+
+registerScheduleCommand(program);
+registerStandardsCommand(program);
 
 // ─── update ─────────────────────────────────────────────────────────────────
 program

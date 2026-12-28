@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Move an update set between instances.** Retrieve it, preview it, settle each preview problem, commit it, and back
+  it out when needed. A commit is refused while a problem is open. See `docs/UPDATE_SETS.md`.
+- **Write ATF tests.** Describe what should happen and get a test with its steps and inputs, checked against the step
+  types on your instance before anything is saved.
+- **Team standards.** Put your naming and coding rules in one file. Builds and reviews follow them and quote the rule,
+  and `nowaikit standards check` tests a whole update set. See `docs/TEAM_STANDARDS.md`.
+- **Scheduled reports.** `nowaikit schedule add` runs any scan or review every day or week and starts each report with
+  what changed since the last one.
+- **More to ask about an instance:** an audit of stalled flows, certificates, public pages and access
+  (`get_instance_audit`), what you are subscribed to and what people use (`get_product_usage`), and a test order of a
+  catalog item that shows everything it started (`test_catalog_order`).
+
+Minor fixes and enhancements.
+
 ## [5.6.0] - 2026-12-28
 
 ### Changed

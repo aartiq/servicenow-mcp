@@ -3,11 +3,11 @@
   "name": "nowaikit",
   "displayName": "NowAIKit",
   "version": "5.6.0",
-  "description": "ServiceNow for Antigravity: query and update records, open a live records workspace in the side panel, and run governed AI skills.",
+  "description": "NowAIKit: AI toolkit for ServiceNow. 500+ governed tools and skills for ITSM, CMDB, HRSD, CSM, SecOps, Flow Designer and scripting. Writes are off by default.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Open the ServiceNow workspace on active P1 and P2 incidents",
-    "Show work orders that are close to breaching SLA",
+    "Which changes this week touch CIs with open incidents?",
     "Open incident INC0010001 in a form so I can update it"
   ],
   "author": {

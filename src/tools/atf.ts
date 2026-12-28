@@ -6,6 +6,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { notSupported } from '../utils/not-supported.js';
+import { readSteps } from './atf-author.js';
 import { qv, sid } from '../utils/query.js';
 import { requireAtf } from '../utils/permissions.js';
 
@@ -61,7 +62,7 @@ export function getAtfToolDefinitions() {
     },
     {
       name: 'get_atf_test',
-      description: 'Get details of a specific test case',
+      description: 'Get an ATF test with its steps in order, the type of each step and the input values it uses. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -177,7 +178,12 @@ export async function executeAtfToolCall(
     }
     case 'get_atf_test': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
-      return await client.getRecord('sys_atf_test', args.sys_id);
+      const test = await client.getRecord('sys_atf_test', args.sys_id);
+      try {
+        return { ...test, steps: await readSteps(client, String(args.sys_id)) };
+      } catch (e) {
+        return { ...test, steps_note: `The steps could not be read: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}` };
+      }
     }
     case 'run_atf_test': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');

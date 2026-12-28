@@ -76,6 +76,12 @@ import { getPerformanceToolDefinitions, executePerformanceToolCall } from './per
 // System Properties
 import { getSysPropertiesToolDefinitions, executeSysPropertiesToolCall } from './sys-properties.js';
 // Update Set management
+import { getAtfAuthorToolDefinitions, executeAtfAuthorToolCall } from './atf-author.js';
+import { getInstanceAuditToolDefinitions, executeInstanceAuditToolCall } from './instance-audit.js';
+import { getCatalogTestToolDefinitions, executeCatalogTestToolCall } from './catalog-test.js';
+import { getStandardsToolDefinitions, executeStandardsToolCall } from './standards.js';
+import { standardsForCall } from '../standards/index.js';
+import { getPromoteToolDefinitions, executePromoteToolCall } from './promote.js';
 import { getUpdateSetToolDefinitions, executeUpdateSetToolCall } from './updateset.js';
 // Virtual Agent authoring
 import { getVaToolDefinitions, executeVaToolCall } from './va.js';
@@ -145,6 +151,10 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'complete_update_set', 'preview_update_set', 'export_update_set', 'ensure_active_update_set',
     'get_change_request', 'create_change_request', 'list_change_requests',
     'get_job', 'list_jobs', 'cancel_job',
+    // Moving an update set between instances
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    // The team's own naming and coding rules
+    'get_team_standards', 'check_team_standards',
   ],
   itam_analyst: [
     'query_records', 'get_record',
@@ -217,6 +227,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'create_approval_rule',
     'list_users', 'list_groups',
     'create_catalog_variable', 'create_catalog_ui_policy',
+    'test_catalog_order',
   ],
   system_administrator: [
     'query_records', 'get_record', 'get_user', 'get_group', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
@@ -246,6 +257,10 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'list_scan_suites', 'get_instance_scan_findings', 'get_instance_scan_summary', 'run_instance_scan',
     // Background jobs for long-running tools
     'get_job', 'list_jobs', 'cancel_job',
+    // Moving an update set between instances
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    // A look at the whole instance, and what is used
+    'get_instance_audit', 'get_product_usage',
   ],
   platform_developer: [
     'query_records', 'get_record', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
@@ -276,6 +291,12 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'list_scan_suites', 'get_instance_scan_findings', 'get_instance_scan_summary', 'run_instance_scan',
     // Background jobs for long-running tools (ATF runs, SDK builds and CI/CD)
     'get_job', 'list_jobs', 'cancel_job',
+    // Moving an update set between instances
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    // The team's own naming and coding rules
+    'get_team_standards', 'check_team_standards',
+    // Writing ATF tests, and trying a catalog item
+    'list_atf_step_types', 'create_atf_test', 'add_atf_steps', 'test_catalog_order',
   ],
   itom_engineer: [
     'query_records', 'get_record', 'get_table_schema',
@@ -378,6 +399,11 @@ const ALL_TOOLS = withDescriptions([
   ...getPerformanceToolDefinitions(),
   ...getSysPropertiesToolDefinitions(),
   ...getUpdateSetToolDefinitions(),
+  ...getPromoteToolDefinitions(),
+  ...getAtfAuthorToolDefinitions(),
+  ...getInstanceAuditToolDefinitions(),
+  ...getCatalogTestToolDefinitions(),
+  ...getStandardsToolDefinitions(),
   ...getVaToolDefinitions(),
   ...getItamToolDefinitions(),
   ...getFsmToolDefinitions(),
@@ -470,6 +496,16 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   how_many: ['count', 'aggregate'],
   vul: ['vulnerability'],
   vit: ['vulnerability'],
+  promote: ['retrieved', 'preview', 'commit'],
+  standards: ['standards', 'validate'],
+  conventions: ['standards'],
+  stalled: ['audit', 'flow'],
+  certificate: ['audit'],
+  certificates: ['audit'],
+  subscription: ['usage', 'license'],
+  subscriptions: ['usage', 'license'],
+  licence: ['license', 'usage'],
+  licences: ['license', 'usage'],
   'zero-day': ['threat', 'vulnerability'],
   zeroday: ['threat', 'vulnerability'],
   exploit: ['vulnerability', 'security'],
@@ -826,7 +862,7 @@ export async function executeTool(
       if (!wanted) throw new ServiceNowError(`Unknown instance "${selected}". Available: ${instanceManager.listNames().join(', ')}`, 'INVALID_REQUEST');
       if (wanted.name !== client.instanceName) targetClient = instanceManager.getClient(wanted.name);
     }
-    return runGated(targetClient, target, inner, () => dispatchTool(targetClient, target, inner), 'run_tool');
+    return runGated(targetClient, target, inner, () => dispatchChecked(targetClient, target, inner), 'run_tool');
   }
 
   // Meta-tool: catalog search (operates on the registry, not the instance).
@@ -842,7 +878,14 @@ export async function executeTool(
 
   // Every other tool goes through the central gate: per-instance tier check before dispatch, the
   // write gate on everything it sends, and one audit entry for anything that writes.
-  return runGated(client, name, args || {}, () => dispatchTool(client, name, args || {}));
+  return runGated(client, name, args || {}, () => dispatchChecked(client, name, args || {}));
+}
+
+/** Run a tool, and when it saved something that breaks a team standard, say which rule. */
+async function dispatchChecked(client: ServiceNowClient, name: string, args: Record<string, any>): Promise<any> {
+  const result = await dispatchTool(client, name, args);
+  const broken = standardsForCall(name, args);
+  return broken.length && result && typeof result === 'object' && !Array.isArray(result) ? { ...result, team_standards_broken: broken } : result;
 }
 
 /** Route a call to its domain handler. Only executeTool calls this, always inside the gate. */
@@ -893,6 +936,11 @@ async function dispatchTool(
     () => executePerformanceToolCall(client, name, args),
     () => executeSysPropertiesToolCall(client, name, args),
     () => executeUpdateSetToolCall(client, name, args),
+    () => executePromoteToolCall(client, name, args),
+    () => executeAtfAuthorToolCall(client, name, args),
+    () => executeInstanceAuditToolCall(client, name, args),
+    () => executeCatalogTestToolCall(client, name, args),
+    () => executeStandardsToolCall(client, name, args),
     () => executeVaToolCall(client, name, args),
     () => executeItamToolCall(client, name, args),
     () => executeFsmToolCall(client, name, args),

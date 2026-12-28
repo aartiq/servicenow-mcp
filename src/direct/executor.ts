@@ -382,7 +382,7 @@ async function gatherData(
 /**
  * Create a ServiceNowClient from the config store for a named instance.
  */
-function createClientFromConfig(instanceName?: string): { client: ServiceNowClient; name: string } {
+export function createClientFromConfig(instanceName?: string): { client: ServiceNowClient; name: string } {
   const config = loadConfig();
 
   const name = instanceName || config.defaultInstance;

@@ -1,14 +1,16 @@
 # ATF testing guide
 
-This guide covers the Automated Test Framework (ATF) tools. Reading suites, tests and results needs no
-flag. Running a suite needs `ATF_ENABLED=true`, and the account needs the `sn_cicd.sys_ci_automation` role
-or admin.
+This guide covers the Automated Test Framework (ATF) tools: writing tests, running them and reading the
+results. Reading needs no flag. Running a suite needs `ATF_ENABLED=true`, and the account needs the
+`sn_cicd.sys_ci_automation` role or admin. Writing tests needs the scripting tier as well, and the account
+needs the `atf_test_designer` role or admin.
 
 ## Prerequisites
 
 ```env
 ATF_ENABLED=true
-WRITE_ENABLED=true  # Only needed to create suites and tests, for example with build-atf-suite
+WRITE_ENABLED=true      # Only needed to write tests
+SCRIPTING_ENABLED=true  # Only needed to write tests
 ```
 
 ## Tool overview
@@ -19,11 +21,48 @@ WRITE_ENABLED=true  # Only needed to create suites and tests, for example with b
 | `get_atf_suite` | Read | Get suite details |
 | `run_atf_suite` | ATF_ENABLED | Execute a test suite |
 | `list_atf_tests` | Read | List test cases |
-| `get_atf_test` | Read | Get test details |
+| `get_atf_test` | Read | Get a test with its steps and their inputs |
+| `list_atf_step_types` | Read | Step types on this instance, with the inputs and outputs of each |
+| `create_atf_test` | Scripting + ATF_ENABLED | Create a test with all its steps, and add it to a suite |
+| `add_atf_steps` | Scripting + ATF_ENABLED | Add steps to the end of a test |
 | `get_atf_suite_result` | Read | Get suite run results |
 | `list_atf_test_results` | Read | List test results |
 | `get_atf_failure_insight` | Read | What changed since the last successful run |
 | `get_atf_code_coverage` | Read | Line coverage per script, and recently changed scripts with no coverage |
+
+## Write a test
+
+Describe what has to be true, and your AI client writes the test. For example: *"Write an ATF test that a new
+incident with high impact and high urgency gets priority 1, and add it to the Incident regression suite."*
+
+Behind that are three calls:
+
+```
+# 1. See which steps this instance has and what they take. Step types differ per release and application.
+list_atf_step_types search="record"
+
+# 2. Create the test with its steps. The suite is made if it doesn't exist.
+create_atf_test
+  name: "High impact and urgency gives priority 1"
+  description: "An incident with impact 1 and urgency 1 is saved with priority 1"
+  suite: "Incident regression"
+  steps:
+    - type: "Record Insert"
+      inputs: { table: "incident", field_values: { short_description: "ATF", impact: "1", urgency: "1" } }
+    - type: "Record Validation"
+      inputs: { table: "incident", record_id: "$step:1.record_id", field_values: { priority: "1" } }
+
+# 3. Run it
+run_atf_suite sys_id="<suite_sys_id>" async=true
+```
+
+- `$step:1.record_id` takes an output of an earlier step. The number is the position of the step in the test.
+- Every step and input is checked against the instance first. If one is wrong, nothing is saved and the answer
+  lists everything to fix.
+- `add_atf_steps` adds to an existing test. There `$step:N` counts the steps already in it.
+- `list_atf_step_types` says whether a step runs on the server or in a browser. Browser steps, such as forms and
+  portals, need an open client test runner when the test runs.
+- Check that a new test can fail. A test that passes whatever you change proves nothing.
 
 ## Common workflows
 
@@ -97,13 +136,28 @@ them, and fixes what fails.
 Build an ATF suite for the "Close Incident" business rule with standard coverage
 ```
 
-It needs `ATF_ENABLED=true` and `WRITE_ENABLED=true`. `SCRIPTING_ENABLED=true` is recommended for
-server-side test step scripts.
+It needs `ATF_ENABLED=true`, `WRITE_ENABLED=true` and `SCRIPTING_ENABLED=true`.
+
+## Check a catalog item by ordering it
+
+`test_catalog_order` orders a catalog item on a test instance and shows what the order started: requested items,
+approvals, catalog tasks, flows or workflows and emails, and what it is waiting for. Use it after you build or
+change an item.
+
+```
+test_catalog_order item_id="<item_sys_id>" variables={justification: "Test"} cancel_after=true
+```
+
+It places a real order, so it needs `WRITE_ENABLED=true` and refuses to run on an instance labelled production. When
+the instance has no environment label, it asks you to confirm that it's a test instance. `cancel_after` closes the
+requested items as incomplete when the check is done. `wait_seconds` (default 15, up to 120) gives a slow flow more
+time.
 
 ## Configuration example
 
 ```env
 ATF_ENABLED=true
 WRITE_ENABLED=true
+SCRIPTING_ENABLED=true
 MCP_TOOL_PACKAGE=platform_developer
 ```

@@ -113,6 +113,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'email_last_24h_by_state', stats: { table: 'sys_email', query: recent(1, 'sys_created_on'), groupBy: 'type' } },
     { key: 'mid_servers', tool: 'list_mid_servers', args: () => ({}), limit: 3000 },
     { key: 'ai_runtime_7d', tool: 'get_ai_runtime_metrics', args: () => ({ days: 7, limit: 8 }), limit: 5000 },
+    { key: 'instance_audit', tool: 'get_instance_audit', args: () => ({ checks: ['stalled_flows', 'failed_flows', 'certificates', 'emergency_changes'], limit: 6 }), limit: 9000 },
   ],
   'scan-security': [
     step.aclPosture(false),
@@ -122,7 +123,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'rest_messages', tool: 'list_rest_messages', args: () => ({ limit: 30 }), limit: 4000 },
     step.mcpExposure,
     ...patternSteps(['eval_server', 'eval_si', 'client_gr', 'client_callable']),
-    { key: 'public_pages', stats: { table: 'sys_public', query: 'active=true' } },
+    { key: 'access_audit', tool: 'get_instance_audit', args: () => ({ checks: ['certificates', 'public_pages', 'role_sprawl', 'dormant_admins'], limit: 10 }), limit: 9000 },
   ],
   'scan-debt': [
     { key: 'inactive_counts_business_rules', stats: { table: 'sys_script', query: `active=false^${customBy}` } },

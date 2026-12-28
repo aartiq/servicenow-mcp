@@ -37,19 +37,19 @@ picks the package for you.
 
 | Package | `SN_PERSONA` | Target role | Tools |
 |---------|--------------|-------------|------:|
-| `full` | `full` | All roles (default) | 597 |
+| `full` | `full` | All roles (default) | 612 |
 | `service_desk` | `itsm` | IT help desk agent | 27 |
 | `change_coordinator` | `change` | Change manager | 21 |
 | `knowledge_author` | `knowledge` | KB content creator | 14 |
-| `catalog_builder` | `catalog` | Catalog administrator | 17 |
-| `system_administrator` | `admin` | System administrator | 96 |
-| `platform_developer` | `developer` | Platform developer | 78 |
+| `catalog_builder` | `catalog` | Catalog administrator | 18 |
+| `system_administrator` | `admin` | System administrator | 105 |
+| `platform_developer` | `developer` | Platform developer | 91 |
 | `itom_engineer` | `itom` | ITOM and CMDB engineer | 28 |
 | `agile_manager` | `agile` | Agile team lead | 14 |
 | `ai_developer` | `ai` | Otto (Now Assist) and AI agent developer | 95 |
 | `portal_developer` | `portal` | Service Portal and UI Builder developer | 38 |
 | `integration_engineer` | `integration` | Integration specialist | 35 |
-| `devops_engineer` | `devops` | DevOps and pipeline engineer | 28 |
+| `devops_engineer` | `devops` | DevOps and pipeline engineer | 37 |
 | `itam_analyst` | `itam` | IT Asset Management analyst | 13 |
 
 The package name itself also works as a persona (`SN_PERSONA=service_desk`). A few older persona names
@@ -134,6 +134,7 @@ Includes:
 - Update set management
 - CMDB reconciliation (duplicates, orphans, stale CIs)
 - Instance Scan (suites, findings, summary, running a scan)
+- Instance audit and product usage (`get_instance_audit`, `get_product_usage`)
 - System log
 - Core read tools
 
@@ -145,7 +146,7 @@ Includes:
 - UI Policies and UI Actions (create/update)
 - ACL rule management
 - Changeset management
-- ATF testing tools and ATF code coverage (`get_atf_code_coverage`)
+- ATF tools for writing and running tests, and ATF code coverage (`get_atf_code_coverage`)
 - What runs when for a table operation (`trace_table_operation`) and the release check (`get_release_info`)
 - Scoped applications
 - Fluent and ServiceNow SDK tools (`fluent_init`, `fluent_build`, `fluent_install`, `fluent_pack`, `fluent_move` for global apps and the rest)
@@ -223,7 +224,8 @@ Tools for DevOps engineers managing CI/CD pipelines and deployment tracking.
 
 Includes:
 - DevOps pipeline and deployment tools (list, get, create, track, insights)
-- Update Set management (create, switch, complete, preview, export)
+- Update Set management (create, switch, complete, preview, export, and moving a set between instances)
+- Team standards (`get_team_standards`, `check_team_standards`)
 - Change request tools (create, get, list)
 - Core read tools
 

@@ -19,16 +19,18 @@ Start here. Full guides and the product home are at [nowaikit.com](https://nowai
 
 ## Tools and capabilities
 - [All tools](TOOLS.md): the full catalog by module, generated from the code.
-- [Scripting](SCRIPTING.md): server-side script execution.
-- [ATF](ATF.md): running Automated Test Framework suites.
-- [Reporting](REPORTING.md): server-side reports and charts.
+- [Scripting](SCRIPTING.md): business rules, script includes, client scripts, UI policies, ACLs and script execution.
+- [Update sets](UPDATE_SETS.md): review a set and move it between instances.
+- [ATF](ATF.md): write, run and explain Automated Test Framework tests.
+- [Reporting](REPORTING.md): reports, charts, trends, scheduled jobs and instance checks.
 - [Now Assist and AI](NOW_ASSIST.md): Otto (Now Assist), AI agents, AI Control Tower, and the instance's own MCP servers and A2A agents (Action Fabric).
 - [Field service and price books](FIELD_SERVICE.md): dispatch, visit prep, parts, mobile sync, and CPQ price list changes.
 - [Craft Sharing Protocol](CSP.md): read verified crafts from your CSP stores and draft new ones from fixes found in a session.
 
 ## Skills and advanced
-- [Skills and branded reports](SKILLS_AND_REPORTS.md): Apex AI Skills, and using your own Claude Code
-  or Codex subscription.
+- [Skills and branded reports](SKILLS_AND_REPORTS.md): scans, reviews, builds and documentation from the command
+  line, as a branded PDF or deck, with the model of your choice.
+- [Team standards](TEAM_STANDARDS.md): your own naming and coding rules for builds and reviews.
 - [Script execution helper](SCRIPT-EXEC-HELPER.md): how server-side script execution works.
 - [Copilot attachment flow](COPILOT-ATTACHMENT-FLOW.md): attachment handling for Microsoft Copilot.
 

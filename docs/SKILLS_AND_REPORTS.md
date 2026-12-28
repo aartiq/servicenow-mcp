@@ -4,7 +4,7 @@ NowAIKit can run a capability end to end from the command line, no MCP client ne
 
 ## Skills in your AI client
 
-The 11 NowAIKit agent skills (incident triage, CMDB health audit, change risk review, ACL audit,
+The NowAIKit agent skills (incident triage, CMDB health audit, change risk review, ACL audit,
 upgrade readiness and the rest, listed in [skills/README.md](../skills/README.md)) are served by the
 MCP server itself through the MCP Skills extension, on protocol 2026-07-28. In Claude Code 2.1.331 or
 later, and in Claude connectors that load skills, they show up as `/nowaikit:<skill>` with nothing to
@@ -23,10 +23,10 @@ The rest of this page covers the Apex skills, which run from the CLI and produce
 nowaikit capabilities
 
 # Run one against a configured instance
-nowaikit run scan-health -i demo2
+nowaikit run scan-health -i dev
 
 # Write the output to a file
-nowaikit run scan-health -i demo2 -o health.md
+nowaikit run scan-health -i dev -o health.md
 ```
 
 Common flags: `-i <instance>`, `-p <provider>`, `-m <model>`, `-t <table>`, `-s <scope>`, `-f <focus>`, `--arg <key=value>`, `--format <md|pdf|pptx>`, `-o <file>`.
@@ -39,6 +39,7 @@ Before the model is called, NowAIKit runs the skill's data plan: the read-only t
 
 - Every record in the data carries a `record_url`, and every list carries a `list_url`, so the report can link to the real record instead of making up a link.
 - The data starts with a `data_coverage` section. Anything that could not be gathered (a missing argument, a plugin that is not installed, a table the account cannot read) is listed with the reason, and the report says so instead of guessing.
+- Review and build skills also get your [team standards](TEAM_STANDARDS.md), if you have a standards file.
 - Single-record skills take the record as an argument (`ops-triage --arg incident=...`, `ops-risk --arg change=...`). Without one they pick the most relevant open record and say which.
 
 ## Assessment skills
@@ -61,10 +62,10 @@ Before the model is called, NowAIKit runs the skill's data plan: the read-only t
 Existing skills now cover more: `scan-upgrade` reads the release from `glide.buildtag.last` and checks the known Australia and Brazil changes, `review-acls` and `scan-security` cover Deny Unless ACLs and ACLs whose role no longer exists, and `scan-cmdb` uses Data Foundations and the CSDM life cycle fields.
 
 ```bash
-nowaikit run ai-governance-audit -i demo2 -p claude-cli -o ai-governance.md
-nowaikit run table-execution-order -i demo2 -t incident --arg operation=insert
-nowaikit report csdm-data-foundations -i demo2 -p claude-cli --brand-company "Acme"
-nowaikit report zero-day-response -i demo2 -p claude-cli --arg threat=PHP2Shell --arg cve=CVE-2026-109618,CVE-2026-109619
+nowaikit run ai-governance-audit -i dev -p claude-cli -o ai-governance.md
+nowaikit run table-execution-order -i dev -t incident --arg operation=insert
+nowaikit report csdm-data-foundations -i dev -p claude-cli --brand-company "Acme"
+nowaikit report zero-day-response -i dev -p claude-cli --arg threat=PHP2Shell --arg cve=CVE-2026-109618,CVE-2026-109619
 ```
 
 Record links in a report always come from the gathered data. If the model writes a link to a record that is not in the data (for example a garbled sys_id), NowAIKit turns it back into plain text.
@@ -86,16 +87,16 @@ ServiceNow's Instance Scan runs best-practice checks (security, performance, upg
 
 ```bash
 # Report on the results already on the instance
-nowaikit run scan-instance -i demo2 -p claude-cli -o scan.md
+nowaikit run scan-instance -i dev -p claude-cli -o scan.md
 
 # Security checks only
-nowaikit run scan-instance -i demo2 -s security
+nowaikit run scan-instance -i dev -s security
 
 # One scan result (sys_id, SR number or CI/CD progress id)
-nowaikit run scan-instance -i demo2 --scan-result SR0001234
+nowaikit run scan-instance -i dev --scan-result SR0001234
 
 # Run a suite first, wait for it, then report on the new result
-nowaikit run scan-instance -i demo2 --run-scan "suite:Instance Security Hardening Settings"
+nowaikit run scan-instance -i dev --run-scan "suite:Instance Security Hardening Settings"
 ```
 
 `--run-scan` accepts the following:
@@ -136,8 +137,8 @@ You can point NowAIKit at a hosted API, a local model, or your own AI subscripti
 If you already pay for Claude Code or Codex, you don't need an API key. NowAIKit shells out to the CLI you already have signed in:
 
 ```bash
-nowaikit run scan-health -i demo2 -p claude-cli
-nowaikit run scan-health -i demo2 -p codex-cli
+nowaikit run scan-health -i dev -p claude-cli
+nowaikit run scan-health -i dev -p codex-cli
 ```
 
 If the binary isn't on your `PATH`, point to it with `NOWAIKIT_CLAUDE_BIN` or `NOWAIKIT_CODEX_BIN`.
@@ -149,7 +150,7 @@ For a fully on-device run (nothing leaves the machine), use `-p ollama` with a l
 Add `--format pdf` (or `pptx`) to turn a skill's output into a client-ready report. By default it carries NowAIKit branding. To white-label it, set a company name, accent colour, and logo:
 
 ```bash
-nowaikit run scan-health -i demo2 -p claude-cli \
+nowaikit run scan-health -i dev -p claude-cli \
   --format pdf \
   --brand-company "Acme" \
   --brand-color "#2563EB" \
@@ -157,14 +158,14 @@ nowaikit run scan-health -i demo2 -p claude-cli \
   -o ./acme-scan-health.pdf
 ```
 
-- `--brand-company` — name on the cover and footer.
-- `--brand-color` — accent colour, any hex (with or without `#`).
-- `--brand-logo` — PNG shown on the cover. Optional.
+- `--brand-company`: name on the cover and footer.
+- `--brand-color`: accent colour, any hex (with or without `#`).
+- `--brand-logo`: PNG shown on the cover. Optional.
 
 `report` is a shortcut for `run --format pdf`, so this also works:
 
 ```bash
-nowaikit report scan-health -i demo2 -p claude-cli --brand-company "Acme"
+nowaikit report scan-health -i dev -p claude-cli --brand-company "Acme"
 ```
 
 ### Scores, finding IDs, links and the findings register
@@ -184,12 +185,47 @@ export NOWAIKIT_REPORT_ACCENT="#2563EB"
 export NOWAIKIT_REPORT_LOGO="/path/to/logo.png"
 export NOWAIKIT_REPORT_FOOTER="Acme Confidential"
 
-nowaikit run scan-health -i demo2 -p claude-cli --format pdf -o report.pdf
+nowaikit run scan-health -i dev -p claude-cli --format pdf -o report.pdf
 ```
 
 Precedence is CLI flag, then environment variable, then the NowAIKit default. Leave everything unset and reports look exactly as before. White-labelled reports keep a small "Powered by NowAIKit" line.
 
+## Scheduled reports
+
+Any scan or review can run by itself every day or week. Each report opens with what changed since the last one:
+what is new, what got more serious, what is no longer reported and how many findings are still open.
+
+```bash
+# Every Monday at 07:30, as a PDF
+nowaikit schedule add scan-health --every monday --at 07:30 -i dev
+
+nowaikit schedule list                    # what is scheduled and how the last run went
+nowaikit schedule run scan-health-dev     # run it now
+nowaikit schedule remove scan-health-dev  # stop it, the reports are kept
+```
+
+| Option | Default | What it does |
+|--------|---------|--------------|
+| `--every` | `week` (Monday) | `day`, `week` or a weekday |
+| `--at` | `07:00` | 24-hour time |
+| `--name` | skill and instance | Name of the schedule |
+| `--format` | `pdf` | `pdf`, `pptx` or `md` |
+| `--folder` | `NowAIKit Reports/<name>` in your home folder | Where the reports are saved |
+| `-i`, `-p`, `-m`, `--arg` | what setup saved | Same as for `nowaikit run` |
+
+- Your computer's own scheduler starts the run (launchd on a Mac, cron on Linux, Task Scheduler on Windows), so the
+  computer has to be on at that time. NowAIKit has to be installed, a copy started with `npx` isn't enough.
+- Runs only read from ServiceNow. Skills that build or change something can't be scheduled, and neither can
+  `--arg run_scan`.
+- A run uses the connection and AI provider saved by `nowaikit setup`. Keys that only exist in your terminal aren't
+  seen by the scheduler. No password or key is written into the schedule.
+- Findings are matched on their record and wording, because a model rarely writes the same sentence twice. "No longer
+  reported" means the finding wasn't in this run, so check a serious one before you call it fixed.
+- Give each schedule its own folder. The comparison uses the last run in that folder.
+
+This is separate from `create_scheduled_report`, which schedules a ServiceNow report on the instance itself.
+
 ## Notes
 
 - Direct mode is a single text-in, text-out call around data NowAIKit already fetched (see "What a skill gathers"). It is not agentic tool-calling, which is why a CLI subscription (`claude-cli` / `codex-cli`) fits cleanly here but not in the agentic chat clients.
-- The instance type you pick during `nowaikit setup` (Production, Development, Demo, Test/QA) is a label for your own record keeping; it doesn't change tool behaviour.
+- The instance type you pick during `nowaikit setup` (Production, Development, Demo, Test/QA) is a label. Two things read it: `NOWAIKIT_CONFIRM_WRITES=production` asks before writes on a production instance, and `test_catalog_order` never orders on one.

@@ -5,6 +5,7 @@
  * queries, and tells the user it cannot answer questions a dedicated tool answers (release and
  * advisory checks, record history, threat status).
  */
+import { loadStandards } from './standards/index.js';
 import { catalogSize, isLeanDiscovery } from './tools/index.js';
 
 const EXAMPLES =
@@ -15,7 +16,8 @@ export function serverInstructions(): string {
   const size = catalogSize();
   const common =
     'Write, CMDB and scripting tools only run when the connection allows them. A refusal names the setting that is ' +
-    'needed: report it to the user rather than working around it. Destructive tools ask the user to confirm first.';
+    'needed: report it to the user rather than working around it. Destructive tools ask the user to confirm first.' +
+    (loadStandards()?.rules.length ? ' This team has its own naming and coding rules: call get_team_standards before you build or review anything, follow them and quote the rule ID.' : '');
   if (isLeanDiscovery()) {
     return (
       `NowAIKit connects you to ServiceNow. This connection lists only a small core of tools, but the full catalog has ${size} ` +

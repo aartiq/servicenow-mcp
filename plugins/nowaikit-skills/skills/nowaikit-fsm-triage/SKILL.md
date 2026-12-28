@@ -32,7 +32,7 @@ This is the morning check a dispatcher or field service manager runs: what will 
 4. For each at-risk task with an asset: fsm_asset_visit_history (what the technician walks into) and fsm_parts_availability for parts on open part requirements.
 5. If a technician reports a task not showing on the device: fsm_mobile_sync_diagnostics with the task sys_id and the user.
 
-In direct mode the data below already holds these sections: due_soon, open_tasks_by_state, open_tasks_by_dispatch_group, technician_availability, plus data_coverage, which lists anything that could not be gathered and why.
+In direct mode the data below already holds these sections: due_soon, open_tasks_by_state, open_tasks_by_dispatch_group, technician_availability, parts_shortfall, plus data_coverage, which lists anything that could not be gathered and why.
 
 ## 2. Analyse
 

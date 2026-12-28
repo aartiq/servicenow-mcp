@@ -22,6 +22,8 @@ scheduled job needs `WRITE_ENABLED=true` and `SCRIPTING_ENABLED=true`. Updating 
 | `update_scheduled_job` | Update schedule or script | Table API (`sysauto`) | Write (Scripting for script changes) |
 | `trigger_scheduled_job` | Run the job now | Server-side `gs.executeNow()` | Scripting |
 | `list_job_run_history` | Recent runs with run time | Table API (`syslog_transaction`) | Read |
+| `get_instance_audit` | Things that go wrong quietly on the instance | Table and Stats API | Read |
+| `get_product_usage` | Subscriptions, and what people use | Table and Stats API | Read |
 
 ## PDF and PPTX reports
 
@@ -59,7 +61,8 @@ generate_report:
       content: <scan-security markdown>
 ```
 
-More in [Skills and branded reports](SKILLS_AND_REPORTS.md).
+More in [Skills and branded reports](SKILLS_AND_REPORTS.md), including
+[reports that run on a schedule](SKILLS_AND_REPORTS.md#scheduled-reports).
 
 ## Common use cases
 
@@ -95,6 +98,28 @@ run_aggregate_query:
   query: active=true^state!=6
   aggregate: COUNT
 ```
+
+### Instance audit
+
+`get_instance_audit` runs seven checks: flows that stopped moving, flows that keep failing, certificates, public
+pages, people with many roles given directly, admins who no longer sign in, and the share of emergency changes. Each
+one says `ok`, `attention` or `not_available`, with the records behind it. A table the account can't read is reported
+as not available, never as fine.
+
+```
+get_instance_audit:
+  checks: [stalled_flows, certificates]   # leave out for all seven
+  stalled_after_days: 14
+  certificate_days: 60
+```
+
+`scan-health` and `scan-security` use the same checks.
+
+### What you own and what you use
+
+`get_product_usage` lists subscriptions with their status and end date, the applications people used in the last
+months (3 by default, up to 12), and licensed products with no recorded activity. It reads what ServiceNow records on
+the instance, so take it as a list of questions for your account team and not as a licence audit.
 
 ### Performance Analytics scores
 

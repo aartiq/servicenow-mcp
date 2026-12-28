@@ -83,12 +83,12 @@ var result = new sn_ml.Predictor(solutionId).predict(inputData);
 2. Review changeset contents
    → get_changeset identifier="<sys_id>"
 
-3. Commit the changeset
+3. Mark it complete
    → commit_changeset sys_id="<sys_id>"
-
-4. Publish to target
-   → publish_changeset sys_id="<sys_id>"
 ```
+
+This closes the set on the instance you are on. To bring it to another instance, see
+[Update sets](UPDATE_SETS.md).
 
 ## UI Policy Workflow
 

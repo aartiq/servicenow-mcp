@@ -25,6 +25,7 @@ export type Tier = 'read' | 'write' | 'cmdb' | 'scripting' | 'agentic' | 'atf' |
 
 /** Ordinary record writes: WRITE_ENABLED=true. */
 const WRITE_TOOLS = [
+  'test_catalog_order',
   'create_record', 'update_record', 'delete_record', 'natural_language_update', 'run_discovery_scan',
   'bulk_create_records', 'rollback_changes', 'create_incident', 'update_incident', 'resolve_incident',
   'close_incident', 'add_work_note', 'add_comment', 'create_problem', 'update_problem', 'resolve_problem',
@@ -74,6 +75,7 @@ const SCRIPTING_TOOLS = [
   'update_portal_widget', 'run_transform_map', 'register_event', 'create_update_set', 'switch_update_set',
   'complete_update_set', 'export_update_set', 'ensure_active_update_set', 'create_uib_component',
   'update_uib_component', 'create_uib_data_broker', 'clone_artifact', 'execute_background_script', 'execute_script',
+  'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
 ];
 
 /** Tools that write configuration items or relationships: WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true. */
@@ -121,6 +123,10 @@ for (const n of FLUENT_WRITE_TOOLS) TOOL_TIERS.set(n, ['fluent', 'write']);
 // Runs a script on the instance through the SDK.
 TOOL_TIERS.set('fluent_exec', ['fluent', 'scripting']);
 
+// Tests can carry server scripts.
+TOOL_TIERS.set('create_atf_test', ['scripting', 'atf']);
+TOOL_TIERS.set('add_atf_steps', ['scripting', 'atf']);
+
 // Tools whose tier depends on what the call asks for.
 TOOL_TIERS.set('test_now_assist_skill', ['agentic', 'scripting']);
 // A batch of GETs is a read. Anything else is a write, and each sub-request is then checked on the wire.
@@ -154,6 +160,7 @@ export const NOT_SUPPORTED_TOOLS = ['scan_vulnerabilities', 'ml_train_anomaly_de
 
 const DESTRUCTIVE_PREFIX = /^(delete_|retire_|remove_|close_|cancel_|reject_|rollback_|revoke_|deactivate_|detach_)/;
 const DESTRUCTIVE_NAMED = new Set([
+  'commit_retrieved_update_set', 'back_out_update_set',
   'delete_record', 'delete_attachment', 'delete_system_property', 'delete_uib_page',
   'retire_asset', 'retire_knowledge_article', 'execute_background_script',
   'execute_script', 'send_emergency_broadcast', 'send_push_notification',
@@ -174,7 +181,7 @@ const READ_ONLY_NAMED = new Set([
   ...NOT_SUPPORTED_TOOLS,
 ]);
 /** Not read-only although no write prefix matches: they write local files, call a tool on the instance, or post a message. */
-const WRITE_NAMED = new Set(['pull_artifact', 'sn_mcp_call_tool', 'ask_otto', 'sn_a2a_send_message', 'sn_a2a_expose_agent', 'sn_mcp_activate_server', 'sn_mcp_create_server', 'sn_mcp_add_tool', 'sn_mcp_register_external_server']);
+const WRITE_NAMED = new Set(['retrieve_update_set', 'pull_artifact', 'sn_mcp_call_tool', 'ask_otto', 'sn_a2a_send_message', 'sn_a2a_expose_agent', 'sn_mcp_activate_server', 'sn_mcp_create_server', 'sn_mcp_add_tool', 'sn_mcp_register_external_server']);
 
 export interface ToolAnnotations { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: boolean }
 

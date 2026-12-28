@@ -7,6 +7,7 @@
  * metadata array so MCP clients never pay the cost of loading every capability
  * files + knowledge base just to list available prompts.
  */
+import { standardsText } from '../standards/index.js';
 import { itsmPrompts } from './itsm.js';
 import { loadUserPrompts } from './user-prompts.js';
 import type { CapabilityDefinition, CapabilityCategory } from './types.js';
@@ -218,6 +219,11 @@ export function getPrompts(): McpPrompt[] {
   return [...itsmMapped, ...userPrompts, ...capMapped];
 }
 
+/** The team's own rules, for the capabilities that write or judge code and configuration. */
+export function teamRulesFor(cap: { name: string; category: string }): string {
+  return cap.category === 'build' || cap.category === 'review' || cap.name === 'scan-debt' ? standardsText() : '';
+}
+
 /** Resolve a prompt by name. Lazy-loads capability modules only when needed. */
 export async function resolvePromptAsync(name: string, args?: Record<string, string>): Promise<GetPromptResult | null> {
   // 1. Check ITSM prompts
@@ -242,9 +248,12 @@ export async function resolvePromptAsync(name: string, args?: Record<string, str
     if (capMeta) {
       await loadProExtensions();
       const cap = await loadCapability(capMeta.file);
+      const team = teamRulesFor(capMeta);
       const messages = [
         ...cap.buildPrompt(args),
         { role: 'user' as const, content: { type: 'text' as const, text: REPORT_OUTPUT_RULES } },
+        // The team's own rules, for whatever writes or judges code and configuration.
+        ...(team ? [{ role: 'user' as const, content: { type: 'text' as const, text: team } }] : []),
       ];
       return { description: cap.description, messages };
     }

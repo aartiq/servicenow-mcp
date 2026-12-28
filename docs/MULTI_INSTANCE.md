@@ -170,6 +170,8 @@ AI uses: query_records { "table": "incident", "query": "priority=1^state!=6", "i
 
 ---
 
+To move an update set from one instance to another, see [Update sets](UPDATE_SETS.md).
+
 ## Multi-Customer / MSP Setup
 
 For managed service providers or consultants working across multiple customer ServiceNow tenants:

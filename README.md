@@ -171,28 +171,31 @@ Set `SN_PERSONA` (or `--persona`) to a short name, or `MCP_TOOL_PACKAGE` to the 
 | `itsm` | `service_desk` | 27 |
 | `change` | `change_coordinator` | 21 |
 | `knowledge` | `knowledge_author` | 14 |
-| `catalog` | `catalog_builder` | 17 |
-| `admin` | `system_administrator` | 96 |
-| `developer` | `platform_developer` | 78 |
+| `catalog` | `catalog_builder` | 18 |
+| `admin` | `system_administrator` | 105 |
+| `developer` | `platform_developer` | 91 |
 | `itom` | `itom_engineer` | 28 |
 | `agile` | `agile_manager` | 14 |
 | `ai` | `ai_developer` | 95 |
 | `portal` | `portal_developer` | 38 |
 | `integration` | `integration_engineer` | 35 |
-| `devops` | `devops_engineer` | 28 |
+| `devops` | `devops_engineer` | 37 |
 | `itam` | `itam_analyst` | 13 |
 
 ---
 
-## What's new in 5.3
+## What it covers
 
-- **Field service and price books.** Tools for dispatchers and FSM admins, and CPQ price list changes that preview every dependent record first. See [Field service](docs/FIELD_SERVICE.md).
-- **Records workspace in the chat.** `open_workspace` shows a live records list with presets, search and paging, and opens rows in the record form.
-- **ServiceNow's own MCP servers.** Check the ITSM, CMDB, ITOM and SPM MCP servers on your instance and send a request to the right one.
-- **Craft Sharing Protocol.** Read verified crafts and draft new ones from a fix. See [CSP](docs/CSP.md).
-- **Plugins for your AI tool.** NowAIKit and its skills in one bundle. See [Install as a plugin](#install-as-a-plugin).
+- **Service desk and ITSM:** incidents, problems, changes, requests, approvals, SLAs and knowledge.
+- **CMDB and ITOM:** CIs and relationships, impact, data quality, duplicates, discovery and service maps.
+- **HR, customer and field service:** HR cases and onboarding, customer cases and accounts, dispatch, and CPQ price lists.
+- **Security and risk:** security incidents, vulnerabilities and KEV deadlines, GRC, ACLs and access reviews.
+- **Platform development:** business rules, script includes, flows, catalog items, portals, UI Builder, scoped apps and the ServiceNow SDK (Fluent), built to [your team's own standards](docs/TEAM_STANDARDS.md).
+- **Testing and release:** [write and run ATF tests](docs/ATF.md), scan the instance, and [move update sets between instances](docs/UPDATE_SETS.md) with every preview problem explained.
+- **AI on your instance:** Otto (Now Assist) skills, AI agents, AI Control Tower, and ServiceNow's own MCP servers and A2A agents.
+- **Reports:** 40 AI skills for scans, reviews, builds and documentation, as branded PDF or PowerPoint, on demand or [on a schedule](docs/SKILLS_AND_REPORTS.md#scheduled-reports).
 
-Updating? Read [Upgrading to 5.3](docs/RELEASE-5.3.md). Every version is in the [changelog](CHANGELOG.md).
+New in each version: [changelog](CHANGELOG.md).
 
 ---
 
@@ -219,7 +222,7 @@ Start at the **[documentation index](docs/README.md)**. Highlights:
 | [Installation](docs/INSTALLATION.md), [Client setup](docs/CLIENT_SETUP.md) | [All tools](docs/TOOLS.md), [Tool packages and discovery](docs/TOOL_PACKAGES.md) |
 | [Configuration reference](docs/CONFIGURATION.md), [Multi-instance](docs/MULTI_INSTANCE.md) | [OAuth setup](docs/SERVICENOW_OAUTH_SETUP.md), [Delegated auth](docs/DELEGATED_AUTH.md) |
 | [Scripting](docs/SCRIPTING.md), [ATF](docs/ATF.md), [Reporting](docs/REPORTING.md) | [Skills and branded reports](docs/SKILLS_AND_REPORTS.md), [Now Assist](docs/NOW_ASSIST.md) |
-| [Field service and price books](docs/FIELD_SERVICE.md) | [Craft Sharing Protocol](docs/CSP.md) |
+| [Update sets](docs/UPDATE_SETS.md), [Team standards](docs/TEAM_STANDARDS.md) | [Field service and price books](docs/FIELD_SERVICE.md), [Craft Sharing Protocol](docs/CSP.md) |
 
 Full guides and product home: **[nowaikit.com](https://nowaikit.com)**
 

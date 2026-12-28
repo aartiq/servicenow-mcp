@@ -20,6 +20,8 @@ const SCRIPT_TABLES = new Set<string>([
   'sys_ux_client_script', 'sys_ux_macroponent', 'sys_ux_data_broker_transform',
   'sys_hub_action_type_definition', 'catalog_script_client', 'ecc_agent_script_include',
   'sys_rest_message_fn_script', 'sys_data_policy_script', 'sys_flow_script', 'sys_variable_script',
+  // Values of ATF and flow step inputs, test scripts included.
+  'sys_variable_value',
 ]);
 
 /** Field names that hold code on tables that are not code-only (notifications, catalog policies, ...). */
