@@ -272,7 +272,7 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'generate_report',
-      description: 'Generate a branded PDF or PPTX report from capability analysis results. Call this after completing a scan, review, or audit to create a management-ready document with charts, tables, and ServiceNow links. Supports single capability (content) or multiple capabilities (sections) in one combined report.',
+      description: 'Generate a branded PDF, PowerPoint or Word report from capability analysis results. Call this after completing a scan, review, or audit to create a management-ready document with charts, tables, and ServiceNow links. Supports single capability (content) or multiple capabilities (sections) in one combined report.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -290,7 +290,7 @@ export function getReportingToolDefinitions() {
               required: ['content', 'title'],
             },
           },
-          format: { type: 'string', enum: ['pdf', 'pptx'], description: 'Output format: pdf (branded document) or pptx (slide deck)' },
+          format: { type: 'string', enum: ['pdf', 'pptx', 'docx'], description: 'Output format: pdf (branded document), pptx (slide deck) or docx (Word document to edit)' },
           title: { type: 'string', description: 'Report title (e.g. "Instance Health Scan", "Comprehensive Instance Audit")' },
           capability: { type: 'string', description: 'Capability name that produced the analysis (e.g. "scan-health", "review-code", "combined-audit")' },
         },
@@ -548,8 +548,8 @@ export async function executeReportingToolCall(
         throw new ServiceNowError('format and title are required', 'INVALID_REQUEST');
       if (!args.content && !args.sections)
         throw new ServiceNowError('Either content (single capability) or sections (multiple capabilities) is required', 'INVALID_REQUEST');
-      if (args.format !== 'pdf' && args.format !== 'pptx')
-        throw new ServiceNowError('format must be "pdf" or "pptx"', 'INVALID_REQUEST');
+      if (!['pdf', 'pptx', 'docx'].includes(args.format))
+        throw new ServiceNowError('format must be "pdf", "pptx" or "docx"', 'INVALID_REQUEST');
 
       // Combine sections into a single markdown document if multiple capabilities provided
       let combinedContent: string;

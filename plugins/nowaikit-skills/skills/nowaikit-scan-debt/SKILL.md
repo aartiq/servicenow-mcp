@@ -235,6 +235,6 @@ Compile all findings into this structure:
 Beginning technical debt analysis. Every finding must include artifact type, name,
 evidence, and estimated cleanup effort.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Run a technical debt analysis on [scope]. Scan every relevant artifact type and give me a structured debt inventory with cleanup effort estimates.

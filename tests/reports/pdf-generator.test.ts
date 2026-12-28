@@ -80,7 +80,8 @@ describe('section prose in PDFs', () => {
     const md = ['The **deadline** passed.', '', '- one [INC1](https://x.service-now.com/incident.do?sys_id=' + 'a'.repeat(32) + ')', '- two', '', '1. first', '2. second', '', '```', 'skip me', '```'].join('\n');
     const blocks = proseBlocks(md, 'https://x.service-now.com');
     expect(blocks).toHaveLength(3);
-    expect(JSON.stringify(blocks[0])).toContain('The deadline passed.');
+    expect(blocks[0].text.map((r: { text: string }) => r.text).join('')).toBe('The deadline passed.');
+    expect(blocks[0].text[1]).toMatchObject({ text: 'deadline', bold: true });
     expect(blocks[1].ul).toHaveLength(2);
     expect(JSON.stringify(blocks[1])).toContain('"link":"https://x.service-now.com/incident.do');
     expect(blocks[2].ol).toHaveLength(2);

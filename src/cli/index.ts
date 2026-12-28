@@ -450,7 +450,7 @@ program
   .option('--run-scan <spec>', 'scan-instance: run an Instance Scan first. full, suite:<name|sys_id>, combo:<sys_id>, point:<table>:<sys_id>, apps:<suite>:<scope ids>, update-sets:<suite>:<ids>')
   .option('--scan-result <ref>', 'Instance Scan skills: report on one scan result (sys_id, SR number or progress id)')
   .option('-a, --arg <key=value>', 'Skill argument, repeatable, e.g. --arg incident=INC0010001 --arg change=CHG0030001 --arg operation=insert', collectArg, {})
-  .option('--format <format>', 'Output format: md (default), pdf, pptx')
+  .option('--format <format>', 'Output format: md (default), pdf, pptx, docx')
   .option('--brand-company <name>', 'White-label company name for reports')
   .option('--brand-color <hex>', 'White-label accent colour (hex, e.g. #2563EB)')
   .option('--brand-logo <file>', 'PNG logo file for the report cover')
@@ -509,7 +509,7 @@ program
       spinner.succeed(`Capability completed (${result.dataGathered} data points gathered)`);
 
       const reportFormat = options.format?.toLowerCase();
-      if (reportFormat === 'pdf' || reportFormat === 'pptx') {
+      if (reportFormat === 'pdf' || reportFormat === 'pptx' || reportFormat === 'docx') {
         // Generate branded report
         const reportSpinner = ora(`Generating ${reportFormat.toUpperCase()} report...`).start();
         try {
@@ -572,7 +572,7 @@ program
           if (options.output) {
             await moveTo(reportResult.filePath, options.output);
             if (register) {
-              const base = options.output.replace(/\.(pdf|pptx)$/i, '');
+              const base = options.output.replace(/\.(pdf|pptx|docx)$/i, '');
               const moved = { csv: `${base}.findings.csv`, json: `${base}.findings.json` };
               await moveTo(register.csv, moved.csv);
               await moveTo(register.json, moved.json);
@@ -621,7 +621,7 @@ program
   .option('--run-scan <spec>', 'scan-instance: run an Instance Scan first (see run --help)')
   .option('--scan-result <ref>', 'Instance Scan skills: report on one scan result')
   .option('-a, --arg <key=value>', 'Skill argument, repeatable, e.g. --arg incident=INC0010001', collectArg, {})
-  .option('--format <format>', 'Output format: pdf (default), pptx', 'pdf')
+  .option('--format <format>', 'Output format: pdf (default), pptx, docx', 'pdf')
   .option('--brand-company <name>', 'White-label company name for reports')
   .option('--brand-color <hex>', 'White-label accent colour (hex, e.g. #2563EB)')
   .option('--brand-logo <file>', 'PNG logo file for the report cover')

@@ -1,6 +1,6 @@
 # Skills & Branded Reports
 
-NowAIKit can run a capability end to end from the command line, no MCP client needed. It fetches the ServiceNow data for you, hands it to an AI model, and writes the result to the terminal, a Markdown file, or a branded PDF/PPTX. This is "direct mode" (also called Apex skills): you bring your own model, NowAIKit does the ServiceNow work around it.
+NowAIKit can run a capability end to end from the command line, no MCP client needed. It fetches the ServiceNow data for you, hands it to an AI model, and writes the result to the terminal, a Markdown file, or a branded PDF, PowerPoint or Word report. This is "direct mode" (also called Apex skills): you bring your own model, NowAIKit does the ServiceNow work around it.
 
 ## Skills in your AI client
 
@@ -29,7 +29,7 @@ nowaikit run scan-health -i dev
 nowaikit run scan-health -i dev -o health.md
 ```
 
-Common flags: `-i <instance>`, `-p <provider>`, `-m <model>`, `-t <table>`, `-s <scope>`, `-f <focus>`, `--arg <key=value>`, `--format <md|pdf|pptx>`, `-o <file>`.
+Common flags: `-i <instance>`, `-p <provider>`, `-m <model>`, `-t <table>`, `-s <scope>`, `-f <focus>`, `--arg <key=value>`, `--format <md|pdf|pptx|docx>`, `-o <file>`.
 
 `--arg` passes a skill argument and can be repeated, for example `--arg incident=INC0010001`, `--arg change=CHG0030001`, `--arg updateset="Release 4"`, `--arg operation=insert` or `--arg days=30`.
 
@@ -145,9 +145,9 @@ If the binary isn't on your `PATH`, point to it with `NOWAIKIT_CLAUDE_BIN` or `N
 
 For a fully on-device run (nothing leaves the machine), use `-p ollama` with a local model. That is the recommended setup for sensitive or regulated instances: ServiceNow, your laptop, and the model all stay local.
 
-## Branded PDF and PPTX reports
+## Branded PDF, PowerPoint and Word reports
 
-Add `--format pdf` (or `pptx`) to turn a skill's output into a client-ready report. By default it carries NowAIKit branding. To white-label it, set a company name, accent colour, and logo:
+Add `--format pdf` (`pptx` for slides, `docx` for a Word file you can edit) to turn a skill's output into a client-ready report. By default it carries NowAIKit branding. To white-label it, set a company name, accent colour, and logo:
 
 ```bash
 nowaikit run scan-health -i dev -p claude-cli \
@@ -172,8 +172,8 @@ nowaikit report scan-health -i dev -p claude-cli --brand-company "Acme"
 
 - Assessment skills end with `Score: NN/100` and a score per area. The PDF shows the score and the area table on the summary page.
 - Each finding has a stable ID (for example `ACL-03`), a severity, evidence with a link to the record, the impact, the recommendation and an effort (S, M or L).
-- Markdown links and URLs in the output become clickable links in the PDF and PPTX.
-- Next to every PDF or PPTX, NowAIKit writes a findings register as `<name>.findings.csv` and `<name>.findings.json`, one row per finding, ready for a spreadsheet or a backlog.
+- Markdown links and URLs in the output become clickable links in the PDF, PowerPoint and Word.
+- Next to every PDF, PowerPoint or Word, NowAIKit writes a findings register as `<name>.findings.csv` and `<name>.findings.json`, one row per finding, ready for a spreadsheet or a backlog.
 
 ### Branding via environment variables
 
@@ -209,7 +209,7 @@ nowaikit schedule remove scan-health-dev  # stop it, the reports are kept
 | `--every` | `week` (Monday) | `day`, `week` or a weekday |
 | `--at` | `07:00` | 24-hour time |
 | `--name` | skill and instance | Name of the schedule |
-| `--format` | `pdf` | `pdf`, `pptx` or `md` |
+| `--format` | `pdf` | `pdf`, `pptx`, `docx` or `md` |
 | `--folder` | `NowAIKit Reports/<name>` in your home folder | Where the reports are saved |
 | `-i`, `-p`, `-m`, `--arg` | what setup saved | Same as for `nowaikit run` |
 

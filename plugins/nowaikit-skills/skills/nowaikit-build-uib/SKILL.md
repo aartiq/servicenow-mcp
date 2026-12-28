@@ -98,7 +98,7 @@ query_records, list_uib_pages, get_uib_page, create_uib_page, create_uib_compone
 Starting UIB component build for: **[description]**
 Component type: **[component_type]**
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 Build a UI Builder component for the following requirement:
 **Requirement:** [description]

@@ -36,7 +36,7 @@ export function registerScheduleCommand(program: Command): void {
     .option('-i, --instance <name>', 'ServiceNow instance name')
     .option('-p, --provider <provider>', 'LLM provider (default: the one saved in setup)')
     .option('-m, --model <model>', 'LLM model name')
-    .option('--format <format>', 'pdf, pptx or md', 'pdf')
+    .option('--format <format>', 'pdf, pptx, docx or md', 'pdf')
     .option('--folder <path>', 'Where the reports are saved (default: "NowAIKit Reports" in your home folder)')
     .option('-a, --arg <key=value>', 'Skill argument, repeatable', collect, {})
     .option('--brand-company <name>', 'White-label company name for the reports')
@@ -48,7 +48,7 @@ export function registerScheduleCommand(program: Command): void {
       if (!names.includes(capability)) throw new Error(`"${capability}" cannot be scheduled. Only scans and reviews can, because they never change anything: ${names.join(', ')}`);
       if (o.arg['run_scan']) throw new Error('A schedule cannot start an Instance Scan, because that writes scan results. Schedule the scan in ServiceNow and the report here.');
       const format = o.format.toLowerCase();
-      if (!['pdf', 'pptx', 'md'].includes(format)) throw new Error('The format is pdf, pptx or md.');
+      if (!['pdf', 'pptx', 'docx', 'md'].includes(format)) throw new Error('The format is pdf, pptx, docx or md.');
       const config = loadConfig(); const instance = o.instance || config.defaultInstance || Object.keys(config.instances)[0];
       if (!instance || !config.instances[instance]) throw new Error(o.instance ? `There is no instance called "${o.instance}". See "nowaikit instances list".` : 'No instance is set up yet. Run "nowaikit setup" first.');
       // The scheduler does not see keys that only exist in this terminal, so look at what is saved.

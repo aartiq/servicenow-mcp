@@ -1,7 +1,7 @@
 /**
  * Report generation data model.
  * Defines the structure used to convert capability markdown output
- * into branded PDF and PPTX reports.
+ * into branded PDF, PowerPoint and Word reports.
  */
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
@@ -64,7 +64,7 @@ export interface ReportData {
   brand?: BrandKit;
 }
 
-export type ReportFormat = 'pdf' | 'pptx' | 'md';
+export type ReportFormat = 'pdf' | 'pptx' | 'docx' | 'md';
 
 export interface ReportOptions {
   title: string;

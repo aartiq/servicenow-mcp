@@ -74,10 +74,10 @@ function renderInline(text: string, key: number): React.ReactNode {
 }
 
 // ── Report export helper ─────────────────────────────────────────────────────
-async function downloadReport(markdown: string, format: 'pdf' | 'pptx') {
+async function downloadReport(markdown: string, format: 'pdf' | 'pptx' | 'docx') {
   const res = await fetch('/api/report/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' },
     body: JSON.stringify({ markdown, title: 'NowAIKit Chat Export', format }),
   });
   if (!res.ok) throw new Error(`Report generation failed: ${res.status}`);
@@ -98,9 +98,9 @@ function isExportable(text: string): boolean {
 }
 
 function ExportToolbar({ text }: { text: string }) {
-  const [busy, setBusy] = useState<'pdf' | 'pptx' | null>(null);
+  const [busy, setBusy] = useState<'pdf' | 'pptx' | 'docx' | null>(null);
 
-  async function handleExport(format: 'pdf' | 'pptx') {
+  async function handleExport(format: 'pdf' | 'pptx' | 'docx') {
     setBusy(format);
     try { await downloadReport(text, format); }
     catch { /* toast/notification could go here */ }
@@ -121,6 +121,9 @@ function ExportToolbar({ text }: { text: string }) {
       </button>
       <button onClick={() => handleExport('pptx')} disabled={busy !== null} style={{ ...btnStyle, opacity: busy ? 0.5 : 1 }}>
         {busy === 'pptx' ? '…' : 'PPTX'}
+      </button>
+      <button onClick={() => handleExport('docx')} disabled={busy !== null} style={{ ...btnStyle, opacity: busy ? 0.5 : 1 }}>
+        {busy === 'docx' ? '…' : 'Word'}
       </button>
     </div>
   );

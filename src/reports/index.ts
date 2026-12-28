@@ -1,6 +1,6 @@
 /**
  * Report generation entry point.
- * Lazy-loads PDF/PPTX generators to avoid startup cost for MCP mode.
+ * Lazy-loads the PDF, PowerPoint and Word generators to avoid startup cost for MCP mode.
  *
  * @example
  * ```ts
@@ -59,7 +59,7 @@ export function findingsRegister(data: ReportData): { csv: string; json: Record<
 /** Write the findings register next to a report file (same base name, .findings.csv and .findings.json). */
 export async function writeFindingsRegister(data: ReportData, reportPath: string): Promise<{ csv: string; json: string }> {
   const { writeFileSync } = await import('fs');
-  const base = reportPath.replace(/\.(pdf|pptx|md)$/i, '');
+  const base = reportPath.replace(/\.(pdf|pptx|docx|md)$/i, '');
   const reg = findingsRegister(data);
   const paths = { csv: `${base}.findings.csv`, json: `${base}.findings.json` };
   writeFileSync(paths.csv, reg.csv);
@@ -71,7 +71,7 @@ export async function writeFindingsRegister(data: ReportData, reportPath: string
  * Generate a branded report from capability markdown output.
  *
  * @param markdown - Raw markdown from LLM capability analysis
- * @param format - Output format: 'pdf', 'pptx', or 'md'
+ * @param format - Output format: 'pdf', 'pptx', 'docx' or 'md'
  * @param options - Report metadata (title, instance info, output directory)
  * @returns File path and size of generated report
  */
@@ -131,6 +131,12 @@ export async function generateReport(
   if (format === 'pptx') {
     const { generatePptx } = await import('./pptx-generator.js');
     const res = await generatePptx(reportData, outputPath);
+    return { ...res, registerPaths: await writeFindingsRegister(reportData, res.filePath) };
+  }
+
+  if (format === 'docx') {
+    const { generateDocx } = await import('./docx-generator.js');
+    const res = await generateDocx(reportData, outputPath);
     return { ...res, registerPaths: await writeFindingsRegister(reportData, res.filePath) };
   }
 

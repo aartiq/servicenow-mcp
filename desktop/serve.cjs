@@ -470,9 +470,14 @@ function handleReportGenerate(req, res) {
         return;
       }
 
-      if (format !== 'pdf' && format !== 'pptx') {
+      const contentTypes = {
+        pdf: 'application/pdf',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      };
+      if (!Object.hasOwn(contentTypes, format)) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'format must be "pdf" or "pptx"' }));
+        res.end(JSON.stringify({ error: 'format must be "pdf", "pptx" or "docx"' }));
         return;
       }
 
@@ -487,14 +492,13 @@ function handleReportGenerate(req, res) {
 
       // Read generated file and send it
       const fileBuffer = fs.readFileSync(result.filePath);
-      const contentType = format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
       const fileName = path.basename(result.filePath);
 
       const origin = req.headers.origin;
       const allowedOrigin = isAllowedOrigin(origin, req.headers.host) ? (origin || '*') : '';
 
       const headers = {
-        'Content-Type': contentType,
+        'Content-Type': contentTypes[format],
         'Content-Disposition': `attachment; filename="${fileName}"`,
         'Content-Length': fileBuffer.length,
       };
@@ -505,8 +509,10 @@ function handleReportGenerate(req, res) {
       res.writeHead(200, headers);
       res.end(fileBuffer);
 
-      // Cleanup temp file
-      try { fs.unlinkSync(result.filePath); } catch { /* ignore */ }
+      // Cleanup temp files, the findings register included
+      for (const file of [result.filePath, result.registerPaths?.csv, result.registerPaths?.json]) {
+        try { if (file) fs.unlinkSync(file); } catch { /* ignore */ }
+      }
     } catch (err) {
       console.error('Report generation error:', err.message || err);
       res.writeHead(500, { 'Content-Type': 'application/json' });

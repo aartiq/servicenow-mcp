@@ -398,7 +398,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_job_run_history` |  | List recent run history for scheduled jobs (success/failure log) | `job_sys_id`, `status`, `limit` |
 | `create_scheduled_report` | Write | Email an existing report (sys_report) on a daily, weekly or monthly schedule as PDF, CSV, XLSX or PNG by creating a scheduled report job (sysauto_report). | `report_id`*, `frequency`*, `recipients`*, `day_of_week`, `day_of_month`, `format`, `name`, `run_time`, `active` |
 | `create_kpi` | Write | Create a Performance Analytics indicator (pa_indicators) from a table, an aggregate (COUNT, AVG, SUM, MIN or MAX), an optional field and an encoded query. | `name`*, `table`*, `field`, `aggregate`*, `conditions`, `unit` |
-| `generate_report` |  | Generate a branded PDF or PPTX report from capability analysis results. | `content`, `sections`, `format`*, `title`*, `capability` |
+| `generate_report` |  | Generate a branded PDF, PowerPoint or Word report from capability analysis results. | `content`, `sections`, `format`*, `title`*, `capability` |
 
 ## Charts and visualization
 

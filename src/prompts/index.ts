@@ -98,14 +98,14 @@ const capabilityMeta: CapabilityMeta[] = [
 
 /**
  * Output rules added to every Apex skill prompt: real links to records, and a finding format the
- * report renderer (PDF and PPTX) understands.
+ * report renderer (PDF, PowerPoint and Word) understands.
  */
 export const REPORT_OUTPUT_RULES = [
   '## Output rules (all reports)',
   '',
   '- Link every record you name (incident, ACL, CI, business rule, scan finding, flow, agent, dashboard and so on) as a markdown link to the record, using the `record_url` or `list_url` from the gathered data or tool results, for example `[INC0010001](https://<instance>/incident.do?sys_id=...)`.',
   '- Never invent, guess or edit a URL or sys_id. If the data has no URL for an item, name it without a link.',
-  '- Write each finding as one line that starts with a severity tag, then indented detail lines, so it can be turned into a branded PDF or PPTX with clickable links:',
+  '- Write each finding as one line that starts with a severity tag, then indented detail lines, so it can be turned into a branded PDF, PowerPoint or Word with clickable links:',
   '  `- [HIGH] Short title - what is wrong`',
   '  `  Evidence: the record link and the numbers from the data`',
   '  `  Impact: who or what is affected`',

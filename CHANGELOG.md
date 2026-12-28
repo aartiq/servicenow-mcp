@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Word reports.** `--format docx`, the `generate_report` tool, scheduled reports and the desktop app now write a Word
+  document you can edit, with the same cover, scores, findings and links as the PDF, and your own branding.
+
+Minor fixes and enhancements.
+
 ## [5.7.0] - 2026-12-28
 
 ### Added

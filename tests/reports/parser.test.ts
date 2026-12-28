@@ -175,12 +175,15 @@ describe('executive summary and long ids', () => {
     const d = parseMarkdown(md, { title: 't', capability: 'scan-instance', instanceName: 'i', instanceUrl: 'https://x.service-now.com' });
     expect(d.executiveSummary).not.toMatch(/```|====/);
   });
-  it('lets long ids wrap but keeps URLs whole', async () => {
-    const { breakLongTokens } = await import('../../src/reports/pdf-generator.js');
+  it('lets long ids and URLs wrap, and a link keeps its full target', async () => {
+    const { breakLongTokens, linkifyTextPdf } = await import('../../src/reports/brand.js');
     const id = '40922277ff013210c2f5ffffffffff0c';
     expect(breakLongTokens(`Suite ${id}`)).toContain('​');
-    const url = `https://x.service-now.com/scan_check.do?sys_id=${id}`;
-    expect(breakLongTokens(url)).toBe(url);
+    const url = `https://x.service-now.com/scan_check_list.do?sysparm_query=active=true^sys_id=${id}`;
+    const [run] = linkifyTextPdf(url, 'https://x.service-now.com');
+    expect(run.link).toBe(url);
+    expect(run.text.replace(/\u200B/g, '')).toBe(url);
+    expect(Math.max(...run.text.split('\u200B').map((p: string) => p.length))).toBeLessThanOrEqual(20);
   });
 });
 
@@ -191,5 +194,32 @@ describe('numbered executive summary headings', () => {
     const d = parseMarkdown(md, { title: 't', capability: 'csdm-data-foundations', instanceName: 'i', instanceUrl: 'https://x.service-now.com' });
     expect(d.executiveSummary).toBe('The CMDB is half way there.');
     expect(d.metrics.score).toBe(55);
+  });
+});
+
+describe('scores in the text', () => {
+  const options = { title: 't', capability: 'c', instanceName: 'i', instanceUrl: 'https://x.service-now.com' };
+  it('shows a score once, in its own place', async () => {
+    const { parseMarkdown } = await import('../../src/reports/parser.js');
+    const d = parseMarkdown('# Scan\n\nScore: 62/100\n\n## Executive Summary\n\nAll fine.\n\n- Area score: Jobs 48/100\n- Fix the jobs\n', options);
+    expect(d.executiveSummary).toBe('All fine.\n- Fix the jobs');
+    expect(d.sections[0]!.content.trim()).toBe('');
+    expect(d.metrics).toMatchObject({ score: 62, areaScores: [{ area: 'Jobs', score: 48 }] });
+  });
+  it('keeps the scores of later chapters in a combined report', async () => {
+    const { parseMarkdown } = await import('../../src/reports/parser.js');
+    const d = parseMarkdown('# A\n\nScore: 62/100\n\n# B\n\nScore: 40/100\n', options);
+    expect(d.sections[1]!.content).toContain('Score: 40/100');
+  });
+});
+
+describe('column widths of data tables', () => {
+  it('gives every column its longest word and the rest to the longest text', async () => {
+    const { columnShares } = await import('../../src/reports/blocks.js');
+    const shares = columnShares({ headers: ['Table', 'Records', 'Notes'], rows: [['cmdb_ci', '1204', 'Check with the owner before you clean up']] }, 100);
+    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect(shares[2]).toBeGreaterThan(shares[0]! * 2);
+    expect(shares[1]! * 100).toBeGreaterThanOrEqual(10);
+    expect(columnShares({ headers: ['A', 'B'], rows: [['1', '2']] }, 100)).toEqual([0.5, 0.5]);
   });
 });

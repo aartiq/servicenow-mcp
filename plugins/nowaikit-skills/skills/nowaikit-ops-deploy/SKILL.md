@@ -157,6 +157,6 @@ If deployment fails at any step:
 
 Starting deployment pipeline for target: **[target]**.
 
-After presenting your analysis, offer to generate a branded PDF or PPTX report by calling the generate_report tool with your full analysis.
+After presenting your analysis, offer to generate a branded PDF, PowerPoint or Word report by calling the generate_report tool with your full analysis.
 
 [updateset]

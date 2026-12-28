@@ -267,7 +267,7 @@ resolves those packages from the dependency ranges instead. Run `npm audit` in y
 
 One advisory has no fixed upstream version at this time:
 
-- **image-size** (transitive, through `pptxgenjs`, used only by the optional PDF and PPTX report
+- **image-size** (transitive, through `pptxgenjs`, used only by the optional PDF, PowerPoint and Word report
   export): a denial of service in the ICNS, JXL and HEIF parsers when decoding a malformed image.
   NowAIKit only generates reports and never parses untrusted image files through this library, so
   the vulnerable code is not reachable in normal use.

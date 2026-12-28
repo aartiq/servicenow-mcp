@@ -45,10 +45,10 @@ function StatCard({ label, value, sub, subTitle, accent, valueColor }: {
 }
 
 // ── Report generation helper ────────────────────────────────────────────────
-async function downloadReport(markdown: string, title: string, format: 'pdf' | 'pptx') {
+async function downloadReport(markdown: string, title: string, format: 'pdf' | 'pptx' | 'docx') {
   const res = await fetch('/api/report/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' },
     body: JSON.stringify({ markdown, title, format }),
   });
   if (!res.ok) throw new Error(`Report generation failed: ${res.status}`);
@@ -67,7 +67,7 @@ async function downloadReport(markdown: string, title: string, format: 'pdf' | '
 function ReportCard() {
   const [title,     setTitle]     = useState('');
   const [markdown,  setMarkdown]  = useState('');
-  const [format,    setFormat]    = useState<'pdf' | 'pptx'>('pdf');
+  const [format,    setFormat]    = useState<'pdf' | 'pptx' | 'docx'>('pdf');
   const [busy,      setBusy]      = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -116,6 +116,7 @@ function ReportCard() {
           <span style={{ fontSize:'0.78rem', color:'var(--dim)' }}>Format:</span>
           <button onClick={() => setFormat('pdf')}  style={radioStyle(format === 'pdf')}>PDF</button>
           <button onClick={() => setFormat('pptx')} style={radioStyle(format === 'pptx')}>PPTX</button>
+          <button onClick={() => setFormat('docx')} style={radioStyle(format === 'docx')}>Word</button>
           <div style={{ flex:1 }} />
           <button
             onClick={handleGenerate}

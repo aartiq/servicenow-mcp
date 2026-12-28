@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 export interface Schedule {
   name: string; capability: string; instance: string; every: 'day' | 'week'; day?: number; hour: number; minute: number;
-  format: 'pdf' | 'pptx' | 'md'; args: Record<string, string>; provider?: string; model?: string; folder: string; created: string; brand?: Record<string, string>; last_run?: string; last_result?: string;
+  format: 'pdf' | 'pptx' | 'docx' | 'md'; args: Record<string, string>; provider?: string; model?: string; folder: string; created: string; brand?: Record<string, string>; last_run?: string; last_result?: string;
 }
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
