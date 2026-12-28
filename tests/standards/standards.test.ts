@@ -58,6 +58,11 @@ describe('testing a record', () => {
 });
 
 describe('where the standards are used', () => {
+  it('does not take a link to another record for a sys_id in a script', () => {
+    const rules = [{ id: 'COD-02', text: 'No sys_ids in scripts', section: '', checks: [{ table: '*', field: 'script', mode: 'not_match', pattern: /[0-9a-f]{32}/ }] }] as any;
+    expect(checkRecord(rules, 'sys_atf_schedule', { script: 'a'.repeat(32) })).toEqual([]);
+    expect(checkRecord(rules, 'sys_script', { script: `gr.get('${'a'.repeat(32)}')` })).toHaveLength(1);
+  });
   it('reaches builds and reviews, not other skills, and nothing without a file', () => {
     const rules = (n: string) => teamRulesFor(getCapabilityMeta().find((c) => c.name === n)!);
     expect(rules('review-code')).toBe('');

@@ -84,6 +84,8 @@ export function checkRecord(rules: StandardRule[], table: string, fields: Record
   for (const rule of rules) for (const c of rule.checks) {
     if ((c.table !== '*' && c.table !== table) || fields[c.field] === undefined) continue;
     const value = text(fields[c.field]).slice(0, MAX_FILE);
+    // A field that holds nothing but a sys_id is a link to another record, not text with a sys_id in it.
+    if (c.mode === 'not_match' && c.table === '*' && /^[0-9a-f]{32}$/.test(value)) continue;
     if (c.table === '*' && value === '') continue;
     const hit = c.pattern?.exec(value);
     const ok = c.mode === 'not_empty' ? value.trim() !== '' : c.mode === 'match' ? !!hit : !hit;
