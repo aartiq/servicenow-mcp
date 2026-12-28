@@ -159,9 +159,9 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
     line(f.recommendation || NOT_STATED) + (f.effort ? line(`Effort: ${f.effort}`, { size: 8, color: BRAND.textLight }) : ''),
   ].map((content, i) => cell(findingWidths[i]!, content)).join(''));
 
-  reportSections(data).forEach(({ section, prose: blocks }, index) => {
+  reportSections(data).forEach(({ section, prose: blocks }) => {
     const count = section.findings.length;
-    body.push(styled('Heading1', rich(section.title) + (count ? run(`  (${findingCount(count)})`, { size: 11, color: BRAND.textLight }) : ''), index === 0 ? '<w:pageBreakBefore/>' : ''));
+    body.push(styled('Heading1', rich(section.title) + (count ? run(`  (${findingCount(count)})`, { size: 11, color: BRAND.textLight }) : '')));
     body.push(prose(blocks));
     if (count) body.push(table(findingWidths, headerRow(['Severity', 'Finding', 'Impact', 'Recommendation'], findingWidths) + section.findings.map(findingRow).join('')));
     for (const t of section.tables) {

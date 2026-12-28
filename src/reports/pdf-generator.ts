@@ -148,13 +148,11 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
 
   // ─── Charts ────────────────────────────────────────────────────────────
   if (data.metrics.totalFindings > 0) {
-    content.push({ text: '', pageBreak: 'before' });
-    content.push({ text: 'Findings Distribution', style: 'sectionHeader', margin: [0, 0, 0, 15] });
-
     const pieSvg = severityPieChart(data.metrics.severityCounts, 180);
     const barSvg = categoryBarChart(data.metrics.categoryBreakdown, 280, 22, accent);
 
-    content.push({
+    // One block: it follows the summary when it fits and moves to the next page as a whole when it does not.
+    content.push({ unbreakable: true, stack: [{ text: 'Findings Distribution', style: 'sectionHeader', margin: [0, 15, 0, 15] }, {
       columns: [
         {
           stack: [
@@ -172,7 +170,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
         },
       ],
       margin: [0, 0, 0, 20],
-    });
+    }] });
   }
 
   // ─── Findings by Section ───────────────────────────────────────────────
