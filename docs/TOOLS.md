@@ -122,7 +122,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `query_records` |  | Read records from one ServiceNow table with an encoded query, chosen fields, sort order and a row limit (Table API). | `table`*, `query`, `fields`, `limit`, `offset`, `orderBy` |
-| `get_table_schema` |  | List a table's field names with one sample value each, read from a single record. | `table`* |
+| `get_table_schema` |  | List a table's fields from sys_dictionary, including those inherited from parent tables: name, label, type, length, mandatory flag, reference table and one sample value. | `table`* |
 | `get_mandatory_fields` |  | List the fields that ServiceNow Data Policies make mandatory on a table (and when they apply). | `table`* |
 | `get_record` |  | Get one record from any table by sys_id, with chosen fields. | `table`*, `sys_id`*, `fields` |
 | `create_record` | Write (Scripting or CMDB write, by table) | Create a new record in any ServiceNow table (requires WRITE_ENABLED=true). | `table`*, `fields`*, `dry_run` |
@@ -240,7 +240,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 |------|------|--------------|------------|
 | `get_quote` |  | Get one sales quote by number or sys_id. | `number`, `sys_id`, `table` |
 | `list_quotes` |  | List CPQ/sales quotes with optional filters (state, account) | `table`, `state`, `account`, `limit` |
-| `get_approval_history` |  | List the approvals on one task record, such as a change or request, with approver, state, order, comments and dates. | `record`*, `limit` |
+| `get_approval_history` |  | List the approvals on one record (sysapproval_approver), with approver, state, order, comments and dates. | `record`*, `limit` |
 | `preview_approval_routing` |  | Preview the planned approver path for a record before/after submission (existing sysapproval_approver rows + matching approval rules) | `record`*, `table` |
 | `add_adhoc_approver` | Write | Add an ad-hoc approver to an in-flight approval on a record (inserts a sysapproval_approver row). | `record`*, `approver`*, `source_table` |
 | `recall_approval_request` | Write | Recall/withdraw approval requests on a record by cancelling pending approver rows (state to cancelled/no_longer_required). | `record`* |
@@ -442,7 +442,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `create_pa_breakdown` | Write | Create a Performance Analytics (PA) breakdown on `pa_breakdowns` (requires WRITE_ENABLED=true). | `name`*, `description`, `related_field`, `breakdown_source`, `active` |
 | `check_table_completeness` |  | Measure how often chosen fields are filled in, as a percentage per field, on a sample of one table. | `table`*, `fields`*, `query`, `sample_size`, `async` |
 | `get_table_record_count` |  | Get total record count for a ServiceNow table with optional filters | `table`*, `query` |
-| `compare_record_counts` |  | Check which of several tables you can read and whether each has any record matching a query. | `tables`*, `query` |
+| `compare_record_counts` |  | Count the records in several tables at once, with an optional query applied to each. | `tables`*, `query` |
 
 ## Automated Test Framework
 
@@ -530,10 +530,10 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `validate_artifact` |  | Quick text check of one script record. | `table`*, `sys_id`* |
 | `clone_artifact` | Scripting | Clone a platform artifact to a new name/scope. | `table`*, `sys_id`*, `new_name`*, `target_scope` |
 | `validate_deployment` |  | Check an update set or app before deployment: whether the set is complete, how many changes it has and what they are, or the version and scope of an app. | `update_set_sys_id`, `app_sys_id` |
-| `list_deployment_history` |  | List completed update sets (sys_update_set, state complete) updated in the last N days, with name, application, creator and date. | `days`, `limit` |
+| `list_deployment_history` |  | List completed update sets (sys_update_set, state complete) updated in the last N days, with name, application, creator and date, plus store apps installed or updated in that time (sys_store_app). | `days`, `limit` |
 | `execute_background_script` | Scripting | Run server-side JavaScript as a background script and return a compact result: action (executed or failed), output and how it ran. | `script`*, `scope` |
 | `import_cmdb_data` | CMDB write (Write for a table that is not a CMDB class) | Load configuration items into a CMDB class, one per item in data, up to 50 per call. | `table`*, `data`*, `data_source`, `use_ire`, `async` |
-| `analyze_data_quality` |  | Quick yes or no check on one table: are there any records, any not updated for N days, and any with an empty value in the fields you name. | `table`*, `required_fields`, `days_stale`, `async` |
+| `analyze_data_quality` |  | Check the data quality of one table: total records, records not updated for N days, empty values in the fields you name, and values that occur more than once in one field. | `table`*, `required_fields`, `days_stale`, `duplicate_field`, `async` |
 
 ## Scoped applications
 
@@ -859,15 +859,15 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `ml_predict_change_risk` |  | With change_sys_id, return the risk, impact and conflict status already stored on that change. | `change_sys_id`, `type`, `category` |
-| `ml_detect_anomalies` |  | Run anomaly detection on operational metrics (alert volume, incident trends, etc.) | `table`*, `field`*, `days`, `threshold` |
+| `ml_predict_change_risk` |  | Give a rough risk for a change from the share of similar past changes (same type and category) that were rated High. | `change_sys_id`, `type`, `category` |
+| `ml_detect_anomalies` |  | Find records whose value in one numeric field is far from the average (by standard deviations) over a period. | `table`*, `field`*, `days`, `threshold` |
 | `ml_forecast_incidents` |  | Estimate incident volume for the next N days from the average daily rate of the last 60 days, with a range of plus or minus 30 percent. | `days_ahead`, `category`, `priority`, `async` |
 | `ml_train_incident_classifier` | Write | Start training of the Predictive Intelligence classification solution on incident, or the solution you name. | `solution_name`, `dry_run`, `async` |
 | `ml_train_change_risk` | Write | Start training of the Predictive Intelligence classification solution on change_request, or the solution you name. | `solution_name`, `dry_run`, `async` |
 | `ml_evaluate_model` |  | Get accuracy, training status, and metrics for a trained ML solution | `model_sys_id`* |
 | `ml_model_training_history` |  | Get training run history and accuracy trends for an ML solution over time | `model_sys_id`*, `days` |
-| `ml_virtual_agent_nlu` |  | Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate. | `topic_sys_id`, `days` |
-| `ml_process_optimization` |  | Identify process bottlenecks using analysis of task durations and reassignment patterns | `table`*, `days` |
+| `ml_virtual_agent_nlu` |  | Show how many Virtual Agent conversations (sys_cs_conversation) finished as completed or resolved in a period, with the completion rate and the count per state. | `topic_sys_id`, `days` |
+| `ml_process_optimization` |  | Average resolution time and reassignments of the resolved records (state 6 or 7) of a task table over a period, with a bottleneck level based on reassignments. | `table`*, `days` |
 | `ml_similar_incidents` |  | Find similar past incidents using keyword-based matching. | `incident_sys_id`, `short_description`, `limit` |
 | `ml_auto_categorize` |  | Auto-categorize a record based on its description by analysing resolved records of the same table. | `short_description`*, `description`, `table` |
 
@@ -959,7 +959,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | `list_grc_risks` |  | List GRC risk register entries. | `state`, `category`, `limit` |
 | `get_grc_risk` |  | Get details of a GRC risk including impact, likelihood, and controls | `number_or_sysid`* |
 | `list_grc_controls` |  | List GRC controls (sn_compliance_control), optionally for one risk or state. | `risk_sysid`, `state`, `limit` |
-| `get_threat_intelligence` |  | Search threat intelligence observables (sn_ti_observable), such as IP addresses, domains and file hashes, by part of their value. | `query`*, `type`, `limit` |
+| `get_threat_intelligence` |  | Search threat intelligence observables (sn_ti_observable), such as IP addresses, domains and file hashes, by part of their value, and threat actors and campaigns by name, alias or description. | `query`*, `type`, `limit` |
 | `list_security_playbooks` |  | List security response playbooks available to run. | `active`, `category`, `limit` |
 | `get_security_dashboard` |  | Count open security incidents by severity, open vulnerable items (total, critical, high and KEV) and security incidents closed in the period. | `days` |
 | `create_grc_risk` | Write | Create a GRC risk entry in the risk register (sn_risk_risk). | `name`*, `category`*, `description`, `impact`, `likelihood`, `owner` |
@@ -1051,7 +1051,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
 | `list_portfolios` |  | List project portfolios (pm_portfolio). | `query`, `limit`, `fields` |
-| `get_portfolio` |  | Get one portfolio (pm_portfolio) and the projects linked to it, up to 200. | `sys_id`* |
+| `get_portfolio` |  | Get one portfolio (pm_portfolio) and the projects linked to it, up to 200, with the full count. | `sys_id`* |
 | `list_programs` |  | List Strategic Portfolio Management programs (pm_program), the groups of related projects, with an optional encoded query. | `query`, `limit`, `fields` |
 | `list_demands` |  | List demands (dmn_demand), the ideas and requests that may become projects. | `query`, `limit`, `fields` |
 | `create_demand` | Write | Create an SPM demand (dmn_demand). | `short_description`*, `description`, `fields` |
