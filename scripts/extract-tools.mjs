@@ -2,11 +2,11 @@
 /**
  * Extract all tool definitions to a static JSON manifest.
  * Run after `npm run build` in root: node scripts/extract-tools.mjs
- * Output: dist/tools-manifest.json
+ * Output: dist/tools-manifest.json, and the desktop app's offline tool list
  */
 import { pathToFileURL } from 'url';
 import { join, dirname } from 'path';
-import { writeFileSync } from 'fs';
+import { existsSync, writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -24,3 +24,22 @@ const manifest = tools.map(t => ({
 const outPath = join(__dirname, '..', 'dist', 'tools-manifest.json');
 writeFileSync(outPath, JSON.stringify(manifest, null, 2));
 console.log(`Extracted ${manifest.length} tools → dist/tools-manifest.json`);
+
+// The desktop app shows this list when no server is behind it, so it must never fall behind the engine
+const appList = join(__dirname, '..', 'desktop', 'renderer', 'src', 'tools-data.ts');
+if (existsSync(appList)) {
+  writeFileSync(appList, `// Written by scripts/extract-tools.mjs on every build. Do not edit by hand.
+
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: {
+    type: string;
+    properties: Record<string, any>;
+    required: string[];
+  };
+}
+
+export const TOOL_DEFINITIONS = ${JSON.stringify(manifest)} as unknown as ToolDefinition[];
+`);
+}
