@@ -220,7 +220,7 @@ describe('executeAgentStudioToolCall', () => {
     const r = await executeAgentStudioToolCall(mockClient, 'get_agent_execution_trace', { execution_plan_sys_id: PLAN });
     expect(r.timeline.map((e: any) => e.kind)).toEqual(['message', 'task']);
     expect(r.timeline[0].message.length).toBeLessThan(600);
-    expect(r.counts).toEqual({ tasks: 1, messages: 1, tool_calls: 0 });
+    expect(r.counts).toEqual({ tasks: 1, messages: 1, tool_calls: 'not available' });
     expect(r.notes[0]).toMatch(/sn_aia_tools_execution not present/);
     expect(q.mock.calls.find((c: any) => c[0].table === 'sn_aia_message')[0].query).toBe(`execution_plan=${PLAN}^ORDERBYmessage_sequence`);
   });

@@ -6,6 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireNowAssist, requireWrite } from '../utils/permissions.js';
+import { more, totalBehind } from '../utils/counts.js';
 
 export function getAiAgentsToolDefinitions() {
   return [
@@ -225,6 +226,7 @@ export async function executeAiAgentsToolCall(
       // role holds the agent's full instructions (often thousands of characters): get_ai_agent returns it.
       const agentFields = 'sys_id,name,description,agent_type,channel,record_type,internal_name,sys_updated_on';
       let agents: any[];
+      let moreAgents: boolean | undefined;
       const typeFilter = args.agent_type ? String(args.agent_type).trim() : '';
       if (typeFilter.includes('^')) throw new ServiceNowError('agent_type must not contain "^"', 'INVALID_REQUEST');
       const typeQ = typeFilter ? `^agent_type=${qv(typeFilter)}` : '';
@@ -235,12 +237,15 @@ export async function executeAiAgentsToolCall(
           limit: args.limit || 25,
           fields: 'agent',
         }));
+        moreAgents = cfgs.has_more;
         const ids = cfgs.records.map((c: any) => refValue(c.agent)).filter(Boolean);
         agents = ids.length
           ? (await client.queryRecords({ table: 'sn_aia_agent', query: `sys_idIN${ids.join(',')}${typeQ}`, limit: ids.length, fields: agentFields })).records
           : [];
       } else {
-        agents = (await withAiaPlugin(() => client.queryRecords({ table: 'sn_aia_agent', ...(typeQ ? { query: typeQ.slice(1) } : {}), limit: args.limit || 25, fields: agentFields }))).records;
+        const page = await withAiaPlugin(() => client.queryRecords({ table: 'sn_aia_agent', ...(typeQ ? { query: typeQ.slice(1) } : {}), limit: args.limit || 25, fields: agentFields }));
+        agents = page.records;
+        moreAgents = page.has_more;
       }
       const activeById = new Map<string, string>();
       if (agents.length) {
@@ -254,7 +259,7 @@ export async function executeAiAgentsToolCall(
       }
       const short = (v: unknown) => { const t = String(v ?? ''); return t.length > 240 ? t.slice(0, 240) + '...' : t; };
       const records = agents.map((a: any) => ({ ...a, ...(a.description !== undefined ? { description: short(a.description) } : {}), active: activeById.get(String(a.sys_id)) ?? null }));
-      return { count: records.length, agents: records, note: 'Descriptions are shortened. get_ai_agent returns the full agent, its instructions, tools and versions.' };
+      return { count: records.length, ...more({ has_more: moreAgents }), agents: records, note: 'Descriptions are shortened. get_ai_agent returns the full agent, its instructions, tools and versions.' };
     }
 
     case 'get_ai_agent': {
@@ -283,7 +288,7 @@ export async function executeAiAgentsToolCall(
         tools: tools.records,
         versions: versions.records,
         acls: aclResp.records,
-        acl_count: aclResp.count,
+        acl_count: (agent as any).internal_name ? await totalBehind(client, 'sys_security_acl', `type.name=gen_ai_agent^name=${(agent as any).internal_name}`, aclResp, 20) : 0,
       };
     }
 

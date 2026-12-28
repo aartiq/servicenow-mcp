@@ -7,6 +7,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { isScriptingEnabled, requireNowAssist, requireWrite } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getNowAssistSkillsToolDefinitions() {
   return [
@@ -246,7 +247,7 @@ export async function executeNowAssistSkillsToolCall(
         limit: args.limit || 25,
         fields: 'sys_id,name,description,active,state,skill_family,skill_table,skill_id,edited_in_nask,sys_updated_on',
       }));
-      return { count: resp.count, skills: resp.records };
+      return { count: resp.count, ...more(resp), skills: resp.records };
     }
 
     case 'get_now_assist_skill': {

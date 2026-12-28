@@ -25,6 +25,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { executeActionFabricToolCall } from './action-fabric.js';
+import { more } from '../utils/counts.js';
 
 const SYS_ID = /^[0-9a-f]{32}$/i;
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -647,7 +648,7 @@ export async function executeOttoToolCall(client: ServiceNowClient, name: string
       const tryQuery = async (key: string, params: Parameters<ServiceNowClient['queryRecords']>[0], map: (r: any) => any) => {
         try {
           const res = await client.queryRecords({ ...params, limit, displayValue: 'all' });
-          sources[key] = { count: res.records.length, rows: (res.records as any[]).map(map) };
+          sources[key] = { count: res.records.length, ...more(res), rows: (res.records as any[]).map(map) };
         } catch (e) {
           notes.push(isInvalidTable(e) ? `${params.table} is not on this instance` : `${params.table}: ${(e as Error).message.split('\n')[0]}`);
         }

@@ -30,12 +30,12 @@ function val(r: any, f: string): string {
   return v === undefined || v === null ? '' : String(v);
 }
 
-type Section<T> = { available: boolean; rows: T[]; note?: string };
+type Section<T> = { available: boolean; rows: T[]; has_more?: boolean; note?: string };
 
 async function section<T>(client: ServiceNowClient, table: string, query: string, fields: string, map: (r: any) => T, limit = 100): Promise<Section<T>> {
   try {
     const r = await client.queryRecords({ table, query, fields, limit, displayValue: 'all' });
-    return { available: true, rows: (r.records as any[]).map(map) };
+    return { available: true, rows: (r.records as any[]).map(map), has_more: r.has_more };
   } catch (e) {
     const code = (e as ServiceNowError).code;
     if (code === 'INSUFFICIENT_PRIVILEGES') return { available: false, rows: [], note: `${table}: ${STEWARD}` };
@@ -95,12 +95,15 @@ export async function executeAiGatewayToolCall(client: ServiceNowClient, name: s
         return { property: p, meaning, value: row ? row.value : 'not set (product default applies)' };
       });
       const notes = [props, servers, clients, policies, mappings, connections].map((s) => s.note).filter(Boolean) as string[];
+      const lists: Array<[string, Section<unknown>]> = [['MCP servers', servers], ['clients', clients], ['policies', policies], ['policy assignments', mappings], ['connections', connections]];
+      for (const [what, s] of lists) if (s.has_more) notes.push(`Only the first ${s.rows.length} ${what} are listed.`);
+      const n = (s: Section<unknown>) => `${s.has_more ? 'at least ' : ''}${s.rows.length}`;
       return {
         instance: client.instanceUrl,
         installed,
         summary: installed
-          ? `AI Gateway is installed. ${servers.available ? `${servers.rows.length} MCP server(s) in the AI inventory` : 'MCP server inventory not readable'}, ` +
-            `${clients.available ? `${clients.rows.length} registered client(s)` : 'clients not readable'}, ${policies.available ? `${policies.rows.length} polic${policies.rows.length === 1 ? 'y' : 'ies'}` : 'policies not readable'}.`
+          ? `AI Gateway is installed. ${servers.available ? `${n(servers)} MCP server(s) in the AI inventory` : 'MCP server inventory not readable'}, ` +
+            `${clients.available ? `${n(clients)} registered client(s)` : 'clients not readable'}, ${policies.available ? `${n(policies)} polic${policies.rows.length === 1 ? 'y' : 'ies'}` : 'policies not readable'}.`
           : 'AI Gateway (sn_awh_config) is not installed or its settings are not readable here. It comes with Super Intelligence Control Tower.',
         settings,
         mcp_servers: servers.rows,
@@ -118,24 +121,39 @@ export async function executeAiGatewayToolCall(client: ServiceNowClient, name: s
       const since = `javascript:gs.daysAgoStart(${days})`;
       const gw = await section(client, 'sn_awh_mcp_otel_gaic_log', `start_time>=${since}^ORDERBYstart_time`, 'start_time,end_time,count', (r) => ({
         day: val(r, 'start_time').slice(0, 10), count: Number(val(r, 'count')) || 0,
-      }), 2000);
+      }), 1000);
       const perDay: Record<string, number> = {};
       for (const r of gw.rows) perDay[r.day] = (perDay[r.day] ?? 0) + r.count;
       const calls = await section(client, 'sn_mcp_execution_logs', `sys_created_on>=${since}^ORDERBYDESCsys_created_on`, 'mcp_server,method,execution_status,error_message,sys_created_on', (r) => ({
         server: val(r, 'mcp_server'), method: val(r, 'method'), status: val(r, 'execution_status'), error: val(r, 'error_message'), at: val(r, 'sys_created_on'),
       }), 1000);
+      // The rows above are the latest calls, for the errors. The totals are counted by ServiceNow.
       const byServer: Record<string, Record<string, number>> = {};
-      for (const c of calls.rows) {
-        const s = (byServer[c.server || '(unknown)'] ??= {});
-        s[c.status || '(none)'] = (s[c.status || '(none)'] ?? 0) + 1;
+      let callTotal: number | null = null;
+      let callsNote: string | undefined;
+      if (calls.available) {
+        try {
+          const grouped = await client.runStats('sn_mcp_execution_logs', { query: `sys_created_on>=${since}`, groupBy: 'mcp_server,execution_status', displayValue: true });
+          callTotal = 0;
+          for (const r of grouped) {
+            const by = (f: string) => { const g = (r.groupby_fields ?? []).find((x: any) => x.field === f); return String(g?.display_value ?? g?.value ?? ''); };
+            const count = Number(r.stats?.count ?? 0);
+            const s = (byServer[by('mcp_server') || '(unknown)'] ??= {});
+            const status = by('execution_status') || '(none)';
+            s[status] = (s[status] ?? 0) + count;
+            callTotal += count;
+          }
+        } catch (e) {
+          callsNote = `sn_mcp_execution_logs could not be counted: ${(e as Error).message.split('\n')[0]}`;
+        }
       }
       const errors = calls.rows.filter((c) => c.error).slice(0, 10).map((c) => ({ at: c.at, server: c.server, method: c.method, error: c.error.slice(0, 300) }));
-      const notes = [gw.note, calls.note].filter(Boolean) as string[];
+      const notes = [gw.note, calls.note, callsNote, gw.has_more && 'Only the first 1000 gateway log rows were read, so gateway_requests is partial. Use fewer days.'].filter(Boolean) as string[];
       return {
         instance: client.instanceUrl,
         days,
-        gateway_requests: { available: gw.available, total: Object.values(perDay).reduce((a, b) => a + b, 0), per_day: perDay },
-        mcp_client_calls: { available: calls.available, total: calls.rows.length, by_server: byServer, recent_errors: errors, ...(calls.rows.length >= 1000 ? { capped: 'showing the latest 1000 calls' } : {}) },
+        gateway_requests: { available: gw.available, total: gw.available ? Object.values(perDay).reduce((a, b) => a + b, 0) : null, per_day: perDay },
+        mcp_client_calls: { available: calls.available, total: callTotal, by_server: byServer, recent_errors: errors },
         ...(notes.length ? { notes } : {}),
       };
     }

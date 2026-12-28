@@ -17,6 +17,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireNowAssist } from '../utils/permissions.js';
+import { more } from '../utils/counts.js';
 
 export function getNowAssistToolDefinitions() {
   return [
@@ -147,6 +148,7 @@ async function aiSearch(
     ...(opts.table ? [opts.table] : []),
   ]);
   if (tables.size) results = results.filter((r) => tables.has(r.table));
+  const found = results.length;
   results = results.slice(0, opts.limit || 10).map((r) => ({
     sys_id: r.sysId,
     table: r.table,
@@ -154,7 +156,7 @@ async function aiSearch(
     text: typeof r.text === 'string' ? r.text.replace(/<\/?highlight>/g, '') : r.text,
     fields: Object.fromEntries((r.columns ?? []).map((c: any) => [c.fieldName, c.displayValue || c.value])),
   }));
-  return { search_application: app.name, count: results.length, results };
+  return { search_application: app.name, count: results.length, has_more: found > results.length, results };
 }
 
 export async function executeNowAssistToolCall(
@@ -209,7 +211,7 @@ export async function executeNowAssistToolCall(
       };
       return {
         short_description: args.short_description,
-        based_on_incidents: resp.count,
+        based_on_incidents: resp.count, ...more(resp),
         suggested_category: top('category')[0]?.value || null,
         suggested_assignment_group: top('assignment_group')[0]?.value || null,
         suggested_priority: top('priority')[0]?.value || null,
@@ -224,7 +226,7 @@ export async function executeNowAssistToolCall(
       if (args.active !== false) query = 'active=true';
       if (args.category) query = query ? `${query}^category.title=${qv(args.category)}` : `category.title=${qv(args.category)}`;
       const resp = await client.queryRecords({ table: 'sys_cs_topic', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,active,category,description' });
-      return { count: resp.count, topics: resp.records };
+      return { count: resp.count, ...more(resp), topics: resp.records };
     }
     case 'get_ms_copilot_topics': {
       // No ServiceNow REST endpoint lists "Copilot topics"; topic authoring lives in
@@ -232,14 +234,14 @@ export async function executeNowAssistToolCall(
       // topic table, which is what a Copilot integration surfaces.
       const resp = await client.queryRecords({ table: 'sys_cs_topic', query: 'active=true', limit: args.limit || 20, fields: 'sys_id,name,active,category,description' });
       return {
-        count: resp.count,
+        count: resp.count, ...more(resp),
         topics: resp.records,
         note: 'These are Virtual Agent topics (sys_cs_topic). Microsoft Copilot topic mapping is configured in Copilot Studio, not exposed via ServiceNow REST.',
       };
     }
     case 'get_pi_models': {
       const resp = await client.queryRecords({ table: 'ml_solution', query: 'active=true', limit: 20, fields: 'sys_id,name,table_name,type,active,sys_updated_on' });
-      return { count: resp.count, models: resp.records };
+      return { count: resp.count, ...more(resp), models: resp.records };
     }
     default:
       return null;

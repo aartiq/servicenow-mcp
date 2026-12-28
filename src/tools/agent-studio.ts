@@ -19,6 +19,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { laneCount, more } from '../utils/counts.js';
 
 const AIA_PLUGIN = 'ServiceNow Otto AI Agents (sn_aia, plugin com.glide.ai.agents / "Now Assist AI Agents")';
 const EVAL_PLUGIN = 'Generative AI Controller evaluation framework (sys_one_extend_*, Otto / Now Assist Skill Kit evaluations)';
@@ -45,10 +46,10 @@ async function optionalQuery(
   client: ServiceNowClient,
   params: Parameters<ServiceNowClient['queryRecords']>[0],
   plugin: string
-): Promise<{ available: boolean; records: any[]; note?: string }> {
+): Promise<{ available: boolean; records: any[]; has_more?: boolean; note?: string }> {
   try {
     const r = await client.queryRecords(params);
-    return { available: true, records: r.records };
+    return { available: true, records: r.records, has_more: r.has_more };
   } catch (err) {
     if (isInvalidTable(err)) return { available: false, records: [], note: `${params.table} not present (needs ${plugin})` };
     const msg = err instanceof Error ? err.message : String(err);
@@ -292,7 +293,7 @@ export async function executeAgentStudioToolCall(
         inputs: val(r.inputs),
         scope: disp(r.sys_scope),
       }));
-      return { count: tools.length, tools };
+      return { count: tools.length, ...more(res), tools };
     }
 
     case 'attach_agent_tool': {
@@ -414,7 +415,7 @@ export async function executeAgentStudioToolCall(
           .map((l: any) => ({ table: val(l.related_resource_table), sys_id: val(l.related_resource_record), name: disp(l.related_resource_record), active: val(l.active) === 'true' }));
         return out;
       });
-      return { count: triggers.length, triggers };
+      return { count: triggers.length, ...more(res), triggers };
     }
 
     case 'get_agent_versions': {
@@ -427,7 +428,7 @@ export async function executeAgentStudioToolCall(
       if (args.include_instructions) fields.push('instructions');
       try {
         const res = await client.queryRecords({ table: 'sn_aia_version', query: parts.join('^'), fields: fields.join(','), limit: lim(args.limit, 25), displayValue: true });
-        return { target_id: target, count: res.count, versions: res.records };
+        return { target_id: target, count: res.count, ...more(res), versions: res.records };
       } catch (err) {
         needsPlugin(err, 'sn_aia_version', AIA_PLUGIN);
       }
@@ -454,7 +455,7 @@ export async function executeAgentStudioToolCall(
           limit: lim(args.limit, 50),
           displayValue: true,
         });
-        return { count: res.count, memories: res.records, note: res.count === 0 ? 'No long-term memory entries match. Memory is only written when AI agent long-term memory is enabled and agents have run.' : undefined };
+        return { count: res.count, ...more(res), memories: res.records, note: res.count === 0 ? 'No long-term memory entries match. Memory is only written when AI agent long-term memory is enabled and agents have run.' : undefined };
       } catch (err) {
         needsPlugin(err, 'sn_aia_memory', AIA_PLUGIN);
       }
@@ -518,7 +519,11 @@ export async function executeAgentStudioToolCall(
       const notes = [tasks, messages, toolCalls].map((x) => x.note).filter(Boolean);
       return {
         execution_plan: plan,
-        counts: { tasks: tasks.records.length, messages: messages.records.length, tool_calls: toolCalls.records.length },
+        counts: {
+          tasks: await laneCount(client, 'sn_aia_execution_task', `execution_plan=${qv(planId)}`, tasks, max),
+          messages: await laneCount(client, 'sn_aia_message', `execution_plan=${qv(planId)}`, messages, max),
+          tool_calls: await laneCount(client, 'sn_aia_tools_execution', `execution_plan_id=${qv(planId)}`, toolCalls, max),
+        },
         timeline,
         ...(notes.length ? { notes } : {}),
       };
@@ -543,7 +548,7 @@ export async function executeAgentStudioToolCall(
       } catch (err) {
         needsPlugin(err, 'sys_one_extend_batch_run', EVAL_PLUGIN);
       }
-      const out: Record<string, any> = { count: res.count, evaluations: res.records };
+      const out: Record<string, any> = { count: res.count, ...more(res), evaluations: res.records };
       if (res.count === 0) out.note = 'No evaluation runs match. Runs appear after an evaluation is executed from AI Agent Studio or Now Assist Skill Kit.';
       if (args.include_strategies) {
         const strat = await optionalQuery(client, {
@@ -594,13 +599,25 @@ export async function executeAgentStudioToolCall(
             }, EVAL_PLUGIN),
       ]);
       const summary: Record<string, Record<string, number>> = {};
-      for (const m of metrics.records as any[]) {
-        const key = disp(m.metric) || 'unknown';
-        const st = disp(m.status) || 'unknown';
+      const tally = (metric: unknown, status: unknown, n: number) => {
+        const key = String(metric || 'unknown');
+        const st = String(status || 'unknown');
         summary[key] = summary[key] || {};
-        summary[key][st] = (summary[key][st] || 0) + 1;
-      }
+        summary[key][st] = (summary[key][st] || 0) + n;
+      };
       const notes = [metrics, children, records].map((x: any) => x.note).filter(Boolean);
+      // A full page may not be every result, so the summary is then counted by ServiceNow.
+      const grouped = metrics.records.length < max ? null
+        : await client.runStats('sys_one_extend_eval_metric_result', { query: `batch_run=${qv(runId)}`, groupBy: 'metric,status', displayValue: true }).catch(() => null);
+      if (grouped) {
+        for (const g of grouped) {
+          const by = Object.fromEntries((g.groupby_fields ?? []).map((x: any) => [x.field, x.display_value || x.value]));
+          tally(by.metric, by.status, Number(g.stats?.count ?? 0));
+        }
+      } else {
+        for (const m of metrics.records as any[]) tally(disp(m.metric), disp(m.status), 1);
+        if (metrics.records.length >= max) notes.push(`metric_summary covers only the first ${max} metric results. Raise limit to cover more.`);
+      }
       return {
         run,
         metric_summary: summary,
@@ -624,12 +641,16 @@ export async function executeAgentStudioToolCall(
         q('sn_aia_external_agent_configuration', 'sys_id,name,external_agent_id,external_agent_provider,synchronous,analyse_response'),
         q('sn_aia_agent', 'sys_id,name,description,agent_type,external_agent_configuration,sys_scope', 'agent_type=external'),
       ]);
+      const SECTION_TABLES: Record<string, string> = {
+        providers: 'sn_aia_external_agent_provider', protocols: 'sn_aia_external_agent_protocol', discovery: 'sn_aia_external_agent_discovery', cards: 'sn_aia_external_agent_card',
+        skills: 'sn_aia_external_agent_skill', configurations: 'sn_aia_external_agent_configuration', external_agents: 'sn_aia_agent',
+      };
       const sections = { providers, protocols, discovery, cards, skills, configurations: configs, external_agents: agents };
       if (!providers.available && !protocols.available && !cards.available) {
         throw new ServiceNowError(`External agent tables are not available on this instance. They need ${AIA_PLUGIN} with external agent (A2A) support.`, 'PLUGIN_NOT_INSTALLED');
       }
       const out: Record<string, any> = {
-        summary: Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, v.records.length])),
+        summary: Object.fromEntries(await Promise.all(Object.entries(sections).map(async ([k, v]) => [k, await laneCount(client, SECTION_TABLES[k]!, k === 'external_agents' ? 'agent_type=external' : '', v, max)]))),
       };
       for (const [k, v] of Object.entries(sections)) {
         out[k] = v.records;

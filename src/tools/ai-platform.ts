@@ -20,6 +20,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { laneCount, more, softAll, softIn, inQueries, refused, totalBehind } from '../utils/counts.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -47,9 +48,10 @@ function url(client: ServiceNowClient, table: string, id: unknown): string | und
   return s && typeof (client as any).recordUrl === 'function' ? client.recordUrl(table, s) : undefined;
 }
 
-async function soft(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; note?: string }> {
+async function soft(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; has_more?: boolean; note?: string }> {
   try {
-    return { records: (await client.queryRecords(params)).records };
+    const r = await client.queryRecords(params);
+    return { records: r.records, has_more: r.has_more };
   } catch (err) {
     return { records: [], note: `${params.table}: ${/invalid table/i.test(errText(err)) ? 'not available on this instance' : errText(err)}` };
   }
@@ -67,7 +69,7 @@ async function stats(
         const out: Record<string, any> = {};
         for (const g of r.groupby_fields || []) out[g.field] = g.display_value ?? g.value ?? '';
         out.count = Number(r.stats?.count ?? 0);
-        for (const [k, v] of Object.entries(r.stats?.avg || {})) out[`avg_${k}`] = Math.round(Number(v) || 0);
+        for (const [k, v] of Object.entries(r.stats?.avg || {})) if (v !== '' && v !== null && Number.isFinite(Number(v))) out[`avg_${k}`] = Math.round(Number(v)); // no value is not 0
         for (const [k, v] of Object.entries(r.stats?.sum || {})) out[`sum_${k}`] = Number(v) || 0;
         for (const [k, v] of Object.entries(r.stats?.max || {})) out[`max_${k}`] = Number(v) || 0;
         return out;
@@ -80,7 +82,7 @@ async function stats(
 
 async function countOf(client: ServiceNowClient, table: string, query = ''): Promise<number | string> {
   const s = await stats(client, table, { query });
-  return s.note ? (/not available/.test(s.note) ? 'not available' : 'no access') : (s.rows[0]?.count ?? 0);
+  return s.note ? (/not available/.test(s.note) ? 'not available' : 'no access') : (s.rows[0]?.count ?? 'not counted');
 }
 
 /**
@@ -272,13 +274,12 @@ export async function getAiModelProviders(client: ServiceNowClient, args: Record
     soft(client, { table: 'sys_gen_ai_model_version_mapping', query: 'active=true', fields: 'gen_ai_provider,source_model_name,target_model_name,skill_type,model_type', limit: 50, displayValue: true }),
     soft(client, { table: 'sys_gen_ai_system_provider_mapping', query: 'active=true', fields: 'system_executor,gen_ai_provider,modes_supported', limit: 50, displayValue: true }),
     soft(client, { table: 'sys_gen_ai_guardian_provider', fields: 'name,gen_ai_provider,guardian_integration_type,active,default', limit: 20, displayValue: true }),
-    soft(client, {
+    softAll(client, {
       table: 'sys_one_extend_definition_config',
       query: base.join('^'),
       fields: 'sys_id,capability,capability.name,capability.sys_scope.scope,definition,definition.name,definition.filter_properties,definition.connection,definition.api_type',
-      limit: 3000,
       displayValue: 'all',
-    }),
+    }, 20_000),
     soft(client, { table: 'sys_properties', query: 'nameINcom.sn.generative.ai.provider,sn_generative_ai.com.glide.one_extend.use_gen_ai_provider_routing_config', fields: 'name,value', limit: 5 }),
     stats(client, 'sn_aia_agent', { groupBy: 'strategy' }),
   ]);
@@ -317,7 +318,7 @@ export async function getAiModelProviders(client: ServiceNowClient, args: Record
       third_party_provider_skills: thirdParty,
       servicenow_model_skills: skills.filter((s) => s.provider_kind === 'servicenow').length,
       no_llm_skills: skills.filter((s) => s.provider_kind === 'none').length,
-      providers_configured: providers.records.length,
+      providers_configured: await laneCount(client, 'sys_gen_ai_provider', '', providers, 100),
       routing_config_in_use: propMap['sn_generative_ai.com.glide.one_extend.use_gen_ai_provider_routing_config'] ?? null,
       instance_default_provider_property: propMap['com.sn.generative.ai.provider'] || null,
     },
@@ -365,18 +366,23 @@ export async function getAiRuntimeMetrics(client: ServiceNowClient, args: Record
     stats(client, 'sn_aia_external_agent_exec_history', { query: since, groupBy: 'direction,state' }),
   ]);
 
-  const byAgent = new Map<string, { agent: string; runs: number; by_state: Record<string, number>; avg_execution_ms: number; avg_llm_tokens: number; avg_llm_p95_ms: number; avg_tool_p95_ms: number }>();
+  type AgentRow = { agent: string; runs: number; by_state: Record<string, number>; avg_execution_ms: number | null; avg_llm_tokens: number | null; avg_llm_p95_ms: number | null; avg_tool_p95_ms: number | null };
+  const AVERAGES = [['avg_execution_ms', 'avg_execution_time_ms'], ['avg_llm_tokens', 'avg_llm_token_avg'], ['avg_llm_p95_ms', 'avg_llm_p95_latency'], ['avg_tool_p95_ms', 'avg_tool_p95_latency']] as const;
+  const byAgent = new Map<string, AgentRow>();
+  const weights = new Map<string, number>();
   for (const r of plans.rows) {
     const name = String(r.agent || '(no agent)');
-    const e = byAgent.get(name) ?? { agent: name, runs: 0, by_state: {}, avg_execution_ms: 0, avg_llm_tokens: 0, avg_llm_p95_ms: 0, avg_tool_p95_ms: 0 };
-    const prev = e.runs;
+    const e = byAgent.get(name) ?? { agent: name, runs: 0, by_state: {}, avg_execution_ms: null, avg_llm_tokens: null, avg_llm_p95_ms: null, avg_tool_p95_ms: null };
     e.runs += r.count;
-    e.by_state[String(r.state || '(empty)')] = r.count;
-    const w = (a: number, b: number) => (e.runs ? Math.round((a * prev + b * r.count) / e.runs) : 0);
-    e.avg_execution_ms = w(e.avg_execution_ms, r.avg_execution_time_ms ?? 0);
-    e.avg_llm_tokens = w(e.avg_llm_tokens, r.avg_llm_token_avg ?? 0);
-    e.avg_llm_p95_ms = w(e.avg_llm_p95_ms, r.avg_llm_p95_latency ?? 0);
-    e.avg_tool_p95_ms = w(e.avg_tool_p95_ms, r.avg_tool_p95_latency ?? 0);
+    const st = String(r.state || '(empty)');
+    e.by_state[st] = (e.by_state[st] ?? 0) + r.count;
+    // Runs in a state without a measured value (still running, for example) are left out of the average.
+    for (const [key, from] of AVERAGES) {
+      if (r[from] === undefined || !r.count) continue;
+      const had = weights.get(`${name}|${key}`) ?? 0;
+      e[key] = Math.round(((e[key] ?? 0) * had + r[from] * r.count) / (had + r.count));
+      weights.set(`${name}|${key}`, had + r.count);
+    }
     byAgent.set(name, e);
   }
   const failed = (s: Record<string, number>) => Object.entries(s).filter(([k]) => /fail|error|cancel/i.test(k)).reduce((n, [, v]) => n + v, 0);
@@ -384,20 +390,21 @@ export async function getAiRuntimeMetrics(client: ServiceNowClient, args: Record
     .map((a) => ({ ...a, failed: failed(a.by_state), failure_rate: a.runs ? Math.round((failed(a.by_state) / a.runs) * 1000) / 10 : 0 }))
     .sort((a, b) => b.runs - a.runs)
     .slice(0, max);
-  const totalRuns = planTotals.rows.reduce((n, r) => n + r.count, 0);
+  // A refused read is unknown (null), with the reason in notes.
+  const sum = (lane: { rows: Array<Record<string, any>>; note?: string }, key = 'count') => (lane.note ? null : lane.rows.reduce((n, r) => n + (Number(r[key]) || 0), 0));
   const notes = [plans, planTotals, tools, toolErrors, slowAgents, mcp, mcpErrors, mcpJobs, usage, usageByFeature, perf, a2a].map((x: any) => x.note).filter(Boolean);
 
   return {
     window_days: days,
     summary: {
-      agent_runs: totalRuns,
+      agent_runs: sum(planTotals),
       agent_runs_by_state: Object.fromEntries(planTotals.rows.map((r) => [r.state || '(empty)', r.count])),
-      agent_tool_calls: tools.rows.reduce((n, r) => n + r.count, 0),
-      mcp_server_calls: mcp.rows.reduce((n, r) => n + r.count, 0),
-      now_assist_requests: usage.rows.reduce((n, r) => n + r.count, 0),
-      now_assist_assists: usage.rows.reduce((n, r) => n + (r.sum_assists ?? 0), 0),
+      agent_tool_calls: sum(tools),
+      mcp_server_calls: sum(mcp),
+      now_assist_requests: sum(usage),
+      now_assist_assists: sum(usage, 'sum_assists'),
       gen_ai_log_details: logDetail,
-      a2a_messages: a2a.rows.reduce((n, r) => n + r.count, 0),
+      a2a_messages: sum(a2a),
     },
     agents,
     agent_tools: tools.rows.sort((a, b) => b.count - a.count).slice(0, max),
@@ -481,17 +488,15 @@ export async function getAgentAccessMatrix(client: ServiceNowClient, args: Recor
   }
   const ids = agents.records.map((a: any) => String(val(a.sys_id)));
   const [acls, configs, masking] = await Promise.all([
-    soft(client, { table: 'sys_security_acl', query: 'type.name=gen_ai_agent^operation=execute^active=true', fields: 'sys_id,name,decision_type,condition,advanced,security_attribute', limit: 3000 }),
-    ids.length ? soft(client, { table: 'sn_aia_agent_config', query: `agentIN${ids.join(',')}`, fields: 'agent,active,public,run_as_user', limit: ids.length * 2, displayValue: 'all' }) : Promise.resolve({ records: [] as any[] }),
-    ids.length ? soft(client, { table: 'sys_agent_access_role_configuration', query: `agent_table=sn_aia_agent^agentIN${ids.join(',')}`, fields: 'agent,action,role_list,allow_all_session_roles', limit: ids.length * 2, displayValue: 'all' }) : Promise.resolve({ records: [] as any[] }),
+    softAll(client, { table: 'sys_security_acl', query: 'type.name=gen_ai_agent^operation=execute^active=true', fields: 'sys_id,name,decision_type,condition,advanced,security_attribute' }, 20_000),
+    ids.length ? softIn(client, { table: 'sn_aia_agent_config', fields: 'agent,active,public,run_as_user', displayValue: 'all' }, 'agent', ids, 5000) : Promise.resolve({ records: [] as any[] }),
+    ids.length ? softIn(client, { table: 'sys_agent_access_role_configuration', query: 'agent_table=sn_aia_agent', fields: 'agent,action,role_list,allow_all_session_roles', displayValue: 'all' }, 'agent', ids, 5000) : Promise.resolve({ records: [] as any[] }),
   ]);
   const aclIds = acls.records.map((a: any) => String(val(a.sys_id)));
-  const roleLinks: any[] = [];
-  for (let i = 0; i < aclIds.length; i += 150) {
-    const chunk = aclIds.slice(i, i + 150);
-    const r = await soft(client, { table: 'sys_security_acl_role', query: `sys_security_aclIN${chunk.join(',')}`, fields: 'sys_security_acl,sys_user_role,sys_user_role.name', limit: 2000 });
-    roleLinks.push(...r.records);
-  }
+  const roleRead = await softIn(client, { table: 'sys_security_acl_role', fields: 'sys_security_acl,sys_user_role,sys_user_role.name' }, 'sys_security_acl', aclIds, 50_000);
+  const roleLinks = roleRead.records;
+  // Without the role links an ACL looks open to everyone, so that finding is withheld.
+  const rolesKnown = !roleRead.note;
   const rolesByAcl = new Map<string, Array<{ name: string; exists: boolean }>>();
   for (const l of roleLinks) {
     const acl = String(val(l.sys_security_acl));
@@ -515,14 +520,14 @@ export async function getAgentAccessMatrix(client: ServiceNowClient, args: Recor
     const cfg = cfgBy.get(id);
     const mask = maskBy.get(id);
     const missing = roles.filter((r) => !r.exists).map((r) => r.name);
-    const unconditioned = used.some((x: any) => !(rolesByAcl.get(String(val(x.sys_id))) ?? []).length && !String(val(x.condition) ?? '') && String(val(x.advanced)) !== 'true' && !String(val(x.security_attribute) ?? ''));
+    const unconditioned = rolesKnown && used.some((x: any) => !(rolesByAcl.get(String(val(x.sys_id))) ?? []).length && !String(val(x.condition) ?? '') && String(val(x.advanced)) !== 'true' && !String(val(x.security_attribute) ?? ''));
     return {
       agent: String(val(a.name)),
       type: val(a.agent_type) || null,
       active: cfg ? val(cfg.active) === 'true' : null,
-      a2a_exposed: cfg ? val(cfg.public) === 'true' : false,
+      a2a_exposed: cfg ? val(cfg.public) === 'true' : refused(configs) ? null : false,
       run_as: cfg ? disp(cfg.run_as_user) || 'the calling user' : null,
-      execute_acl: own.length ? 'own' : wildcard.length ? 'wildcard only' : 'none',
+      execute_acl: refused(acls) ? 'unknown' : own.length ? 'own' : wildcard.length ? 'wildcard only' : 'none',
       execute_roles: [...new Set(roles.filter((r) => r.exists).map((r) => r.name))],
       execute_acl_uses_security_attribute: used.some((x: any) => !!String(val(x.security_attribute) ?? '')),
       ...(missing.length ? { missing_roles: missing } : {}),
@@ -533,19 +538,26 @@ export async function getAgentAccessMatrix(client: ServiceNowClient, args: Recor
     };
   }).filter((r) => !args.active_only || r.active === true);
   const listed = args.gaps_only
-    ? rows.filter((r) => r.execute_acl !== 'own' || (r as any).open_to_any_signed_in_user || (r as any).missing_roles)
+    ? rows.filter((r) => (r.execute_acl !== 'own' && r.execute_acl !== 'unknown') || (r as any).open_to_any_signed_in_user || (r as any).missing_roles)
     : rows;
-  const notes = [acls.note, (configs as any).note, (masking as any).note].filter(Boolean);
+  const total = await totalBehind(client, 'sn_aia_agent', nameQ.replace(/\^$/, ''), agents, max);
+  const notes = [
+    acls.note, roleRead.note, (configs as { note?: string }).note, (masking as { note?: string }).note,
+    total !== agents.records.length && `The figures cover the first ${agents.records.length} of ${total} agents by name. Raise limit (up to 300) or narrow with name.`,
+  ].filter(Boolean);
+  // A list that could not be read makes its figures unknown, not zero.
+  const known = <T>(value: T, ...reads: Array<{ records: any[]; note?: string }>): T | null => (reads.some(refused) ? null : value);
   return {
     summary: {
       agents: rows.length,
-      with_own_execute_acl: rows.filter((r) => r.execute_acl === 'own').length,
-      wildcard_only: rows.filter((r) => r.execute_acl === 'wildcard only').length,
-      without_execute_acl: rows.filter((r) => r.execute_acl === 'none').length,
-      open_to_any_signed_in_user: rows.filter((r) => (r as any).open_to_any_signed_in_user).length,
-      with_missing_roles: rows.filter((r) => (r as any).missing_roles).length,
-      a2a_exposed: rows.filter((r) => r.a2a_exposed).length,
-      with_role_masking: rows.filter((r) => r.role_masking).length,
+      agents_total: total,
+      with_own_execute_acl: known(rows.filter((r) => r.execute_acl === 'own').length, acls),
+      wildcard_only: known(rows.filter((r) => r.execute_acl === 'wildcard only').length, acls),
+      without_execute_acl: known(rows.filter((r) => r.execute_acl === 'none').length, acls),
+      open_to_any_signed_in_user: known(rows.filter((r) => (r as any).open_to_any_signed_in_user).length, acls, roleRead),
+      with_missing_roles: known(rows.filter((r) => (r as any).missing_roles).length, acls, roleRead),
+      a2a_exposed: known(rows.filter((r) => r.a2a_exposed).length, configs),
+      with_role_masking: known(rows.filter((r) => r.role_masking).length, masking),
     },
     agents: listed,
     note: 'Agents without their own execute ACL fall back to the "*" gen_ai_agent rule. From Brazil, AI agent access is deny-by-default, so agents without a matching ACL stop working for their users.',
@@ -576,8 +588,9 @@ export async function executeAiPlatformToolCall(client: ServiceNowClient, name: 
       const ids = teams.records.map((t: any) => String(val(t.sys_id)));
       const [members, runs] = ids.length
         ? await Promise.all([
-            soft(client, { table: 'sn_aia_team_member', query: `teamIN${ids.join(',')}`, fields: 'team,agent,memory_scope', limit: 1000, displayValue: 'all' }),
-            stats(client, 'sn_aia_execution_plan', { query: `teamIN${ids.join(',')}`, groupBy: 'team' }),
+            softIn(client, { table: 'sn_aia_team_member', fields: 'team,agent,memory_scope', displayValue: 'all' }, 'team', ids, 10_000),
+            Promise.all(inQueries('team', ids).map((query) => stats(client, 'sn_aia_execution_plan', { query, groupBy: 'team' })))
+              .then((parts) => ({ rows: parts.flatMap((p) => p.rows), note: parts.map((p) => p.note).find(Boolean) })),
           ])
         : [{ records: [] as any[] }, { rows: [] as any[] }];
       const runsBy = new Map(runs.rows.map((r: any) => [String(r.team), r.count]));
@@ -590,11 +603,12 @@ export async function executeAiPlatformToolCall(client: ServiceNowClient, name: 
           name,
           description: String(disp(t.description) ?? '').slice(0, 240),
           members: m.map((x: any) => ({ agent: disp(x.agent), memory_scope: disp(x.memory_scope) || null })),
-          runs: runsBy.get(name) ?? 0,
+          runs: (runs as any).note ? null : runsBy.get(name) ?? 0,
           record_url: url(client, 'sn_aia_team', id),
         };
       });
-      return { count: out.length, teams: out, ...((members as any).note ? { notes: [(members as any).note] } : {}) };
+      const notes = [(members as any).note, (runs as any).note].filter(Boolean);
+      return { count: out.length, ...more(teams), teams: out, ...(notes.length ? { notes } : {}) };
     }
     case 'list_agent_strategies': {
       const [strategies, byStrategy, byType] = await Promise.all([
@@ -606,10 +620,12 @@ export async function executeAiPlatformToolCall(client: ServiceNowClient, name: 
       const used = new Map(byStrategy.rows.map((r: any) => [String(r.strategy), r.count]));
       return {
         strategies: strategies.records.map((s: any) => ({
-          sys_id: val(s.sys_id), name: disp(s.name), type: disp(s.type), published: val(s.publish) === 'true', topic: disp(s.topic) || null, agents: used.get(String(disp(s.name))) ?? 0, record_url: url(client, 'sn_aia_strategy', s.sys_id),
+          sys_id: val(s.sys_id), name: disp(s.name), type: disp(s.type), published: val(s.publish) === 'true', topic: disp(s.topic) || null, agents: byStrategy.note ? null : used.get(String(disp(s.name))) ?? 0, record_url: url(client, 'sn_aia_strategy', s.sys_id),
         })),
-        agents_without_strategy: used.get('') ?? 0,
+        agents_without_strategy: byStrategy.note ? null : used.get('') ?? 0,
         agents_by_type: byType.rows.map((r: any) => ({ agent_type: r.agent_type || '(empty)', agents: r.count })),
+        ...more(strategies),
+        ...(byStrategy.note || byType.note || strategies.note ? { notes: [...new Set([strategies.note, byStrategy.note, byType.note].filter(Boolean))] } : {}),
       };
     }
     case 'list_external_agent_runs': {
@@ -632,7 +648,8 @@ export async function executeAiPlatformToolCall(client: ServiceNowClient, name: 
       return {
         window_days: days,
         totals: totals.rows,
-        count: runs.records.length,
+        ...(totals.note ? { totals_note: totals.note } : {}),
+        count: runs.records.length, ...more(runs),
         runs: runs.records.map((r: any) => ({
           direction: disp(r.direction), protocol: disp(r.protocol) || null, method: disp(r.method) || null, type: disp(r.type) || null, mode: disp(r.mode) || null, state: disp(r.state) || null,
           related: r.associated_table && val(r.associated_record) ? { table: val(r.associated_table), sys_id: val(r.associated_record), record_url: url(client, String(val(r.associated_table)), r.associated_record) } : null,

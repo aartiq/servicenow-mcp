@@ -16,6 +16,7 @@ import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { getToolCall } from '../utils/call-context.js';
 import { VERSION } from '../utils/version.js';
+import { more, queryAll } from '../utils/counts.js';
 
 const SYS_ID = /^[0-9a-f]{32}$/i;
 const SERVER_NAME = /^[a-z0-9_.-]{1,100}$/i;
@@ -605,7 +606,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
           endpoint: `${client.instanceUrl}/sncapps/mcp-server/mcp/${mcpEndpointName(val(r, 'name'))}`,
         }));
         const active = out.servers.filter((s: any) => s.status === 'active');
-        add('Active MCP servers', active.length > 0, `${active.length} of ${out.servers.length} active`, 'Activate a server with sn_mcp_activate_server (or in MCP Server Console).');
+        add('Active MCP servers', active.length > 0, reg.has_more ? `${active.length} of the first ${out.servers.length} active` : `${active.length} of ${out.servers.length} active`, 'Activate a server with sn_mcp_activate_server (or in MCP Server Console).');
         const empty = active.filter((s: any) => !s.tools);
         if (empty.length) add('Tools attached', false, `${empty.map((s: any) => s.name).join(', ')} has no tools`, 'Attach tools with sn_mcp_activate_server add_tools, or in MCP Server Console.');
       } catch (e) {
@@ -630,7 +631,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
         const byId = Object.fromEntries((tools.records as any[]).map((t) => [val(t, 'sys_id'), { name: val(t, 'name'), type: val(t, 'sys_class_name').replace(/^sn_mcp_|_tool_definition$/g, '') }]));
         for (const s of servers as any[]) s.tools = s.tool_sys_ids.map((id: string) => byId[id] || { sys_id: id });
       }
-      return { count: servers.length, servers: servers.map(({ tool_sys_ids: _ids, ...s }) => s) };
+      return { count: servers.length, ...more(reg), servers: servers.map(({ tool_sys_ids: _ids, ...s }) => s) };
     }
 
     case 'sn_mcp_list_tools': {
@@ -690,25 +691,26 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
       const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 200);
       // sn_aia_agent has no active flag; activity and A2A exposure live on sn_aia_agent_config.
       const q = args.search ? `nameLIKE${String(args.search).replace(/[\^\n]/g, ' ')}^ORDERBYname` : 'ORDERBYname';
-      const agents = await client.queryRecords({ table: 'sn_aia_agent', query: q, fields: 'sys_id,name,description', limit: 500 });
+      const agents = await queryAll(client, { table: 'sn_aia_agent', query: q, fields: 'sys_id,name,description' }, 5000);
+      let configRead = true;
       let exposed = new Set<string>();
       let inactive = new Set<string>();
       try {
-        const cfg = await client.queryRecords({ table: 'sn_aia_agent_config', fields: 'agent,public,active', limit: 1000 });
+        const cfg = await queryAll(client, { table: 'sn_aia_agent_config', fields: 'agent,public,active' }, 10_000);
         exposed = new Set((cfg.records as any[]).filter((r) => val(r, 'public') === 'true').map((r) => val(r, 'agent')));
         inactive = new Set((cfg.records as any[]).filter((r) => val(r, 'active') === 'false').map((r) => val(r, 'agent')));
-      } catch { /* config table restricted: report exposure as unknown */ }
+      } catch { configRead = false; }
       const rows = (agents.records as any[])
         .filter((a) => !inactive.has(val(a, 'sys_id')))
         .map((a) => ({
           sys_id: val(a, 'sys_id'), name: val(a, 'name'), description: val(a, 'description').slice(0, 300),
-          a2a_exposed: exposed.has(val(a, 'sys_id')),
+          a2a_exposed: configRead ? exposed.has(val(a, 'sys_id')) : null,
           agent_card_url: `${client.instanceUrl}/api/sn_aia/a2a/v2/agent_card/id/${val(a, 'sys_id')}`,
         }))
         .filter((a) => !args.exposed_only || a.a2a_exposed);
       return {
-        count: Math.min(rows.length, limit), exposed: rows.filter((a) => a.a2a_exposed).length, agents: rows.slice(0, limit),
-        note: rows.some((a) => a.a2a_exposed) ? undefined : 'No agent is exposed to A2A yet. Use sn_a2a_expose_agent, and make sure sn_aia.external_agents.enabled is true.',
+        count: Math.min(rows.length, limit), total: rows.length, exposed: configRead ? rows.filter((a) => a.a2a_exposed).length : null, agents: rows.slice(0, limit),
+        note: !configRead ? 'The agent settings (sn_aia_agent_config) could not be read, so it is not known which agents are active or exposed to A2A.' : rows.some((a) => a.a2a_exposed) ? undefined : 'No agent is exposed to A2A yet. Use sn_a2a_expose_agent, and make sure sn_aia.external_agents.enabled is true.',
       };
     }
 
@@ -1059,7 +1061,8 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
 
     case 'sn_mcp_list_registry': {
       const query = args.search ? `nameLIKE${q(args.search)}^ORDERBYname` : 'ORDERBYname';
-      const servers = (await client.queryRecords({ table: 'sn_mcp_server', query, fields: 'sys_id,name,connection_alias,sys_created_on', limit: 200 })).records as any[];
+      const registry = await client.queryRecords({ table: 'sn_mcp_server', query, fields: 'sys_id,name,connection_alias,sys_created_on', limit: 200 });
+      const servers = registry.records as any[];
       const aliasIds = [...new Set(servers.map((s) => val(s, 'connection_alias')).filter(Boolean))];
       const conns = aliasIds.length
         ? ((await client.queryRecords({
@@ -1079,7 +1082,7 @@ export async function executeActionFabricToolCall(client: ServiceNowClient, name
         enabled = val(p.records[0], 'value') || undefined;
       } catch { /* property not readable */ }
       return {
-        count: servers.length,
+        count: servers.length, ...more(registry),
         mcp_tools_enabled_for_agents: enabled === undefined ? 'unknown' : enabled === 'true',
         servers: servers.map((s) => {
           const c = conns.find((x) => val(x, 'connection_alias') === val(s, 'connection_alias'));

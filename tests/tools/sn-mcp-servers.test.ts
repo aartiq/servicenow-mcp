@@ -166,11 +166,14 @@ describe('AI Gateway', () => {
       ];
       return [];
     });
+    const call = (status: string, count: string) => ({ stats: { count }, groupby_fields: [{ field: 'execution_status', value: status }, { field: 'mcp_server', value: 'x', display_value: 'jira' }] });
+    (client as any).runStats = vi.fn(async () => [call('success', '4000'), call('error', '12')]);
     const out = await executeAiGatewayToolCall(client, 'ai_gateway_activity', { days: 500 });
     expect(out.days).toBe(90);
     expect(out.gateway_requests.per_day).toEqual({ '2026-12-19': 5, '2026-12-20': 4 });
     expect(out.gateway_requests.total).toBe(9);
-    expect(out.mcp_client_calls.by_server.jira).toEqual({ success: 1, error: 1 });
+    expect(out.mcp_client_calls.by_server.jira).toEqual({ success: 4000, error: 12 });
+    expect(out.mcp_client_calls.total).toBe(4012);
     expect(out.mcp_client_calls.recent_errors[0].error).toBe('timeout');
   });
 });

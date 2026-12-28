@@ -13,6 +13,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { RELEASE_FAMILIES, parseBuildTag, readBuildTag } from '../servicenow/release.js';
 import { actionFabricBearer, mcpEndpointName } from './action-fabric.js';
+import { laneCount } from '../utils/counts.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true };
 
@@ -98,10 +99,10 @@ export function rankTools<T extends { name: string; label?: string; description?
 }
 
 /** Query that returns empty instead of throwing when the table is missing or access is denied. */
-async function soft(client: ServiceNowClient, table: string, query: string, fields: string, limit = 100): Promise<{ rows: any[]; note?: string }> {
+async function soft(client: ServiceNowClient, table: string, query: string, fields: string, limit = 100): Promise<{ rows: any[]; has_more?: boolean; note?: string }> {
   try {
     const r = await client.queryRecords({ table, query, fields, limit });
-    return { rows: r.records as any[] };
+    return { rows: r.records as any[], has_more: r.has_more };
   } catch (e) {
     const code = (e as ServiceNowError).code;
     if (code === 'INSUFFICIENT_PRIVILEGES') return { rows: [], note: `no read access to ${table}` };
@@ -116,7 +117,7 @@ export interface DomainServer {
   app_version: string;
   covers?: string;
   servers: Array<{ name: string; label: string; status: string; tools_attached: number; endpoint: string }>;
-  tool_definitions: number;
+  tool_definitions: number | string;
   ready: boolean;
   checks: Array<{ check: string; ok: boolean; detail: string; fix?: string }>;
 }
@@ -153,6 +154,9 @@ export async function discoverDomainServers(client: ServiceNowClient): Promise<{
     const known = KNOWN_DOMAINS[domain];
     const reg = await soft(client, 'sn_mcp_server_registry', `sys_scope.scope=${qv(scope)}`, 'sys_id,name,label,status,tools', 20);
     const defs = await soft(client, 'sn_mcp_tool_definition', `sys_scope.scope=${qv(scope)}^active=true`, 'sys_id', 500);
+    const defQuery = `sys_scope.scope=${qv(scope)}^active=true`;
+    const defCount = await laneCount(client, 'sn_mcp_tool_definition', defQuery, { ...defs, records: defs.rows }, 500);
+    for (const n of [reg.note, defs.note]) if (n && !notes.includes(n)) notes.push(n);
     const servers = reg.rows.map((r) => ({
       name: val(r, 'name'), label: val(r, 'label'), status: val(r, 'status').toLowerCase(),
       tools_attached: val(r, 'tools') ? val(r, 'tools').split(',').filter(Boolean).length : 0,
@@ -161,17 +165,17 @@ export async function discoverDomainServers(client: ServiceNowClient): Promise<{
     const checks: DomainServer['checks'] = [];
     const add = (check: string, ok: boolean, detail: string, fix?: string) => checks.push({ check, ok, detail, ...(fix && !ok ? { fix } : {}) });
     add('App installed', true, `${val(s, 'name')} ${val(s, 'version')}`);
-    add('Server record', servers.length > 0, servers.length ? servers.map((x) => `${x.name} (${x.status})`).join(', ') : 'no server record in MCP Server Console', 'Open MCP Server Console and create the server from this app, or reinstall the app.');
+    add('Server record', servers.length > 0, servers.length ? servers.map((x) => `${x.name} (${x.status})`).join(', ') : reg.note ?? 'no server record in MCP Server Console', 'Open MCP Server Console and create the server from this app, or reinstall the app.');
     const active = servers.filter((x) => x.status === 'active');
     add('Server active', active.length > 0, active.length ? `${active.length} active` : 'server is not active', 'Activate it in MCP Server Console, or with sn_mcp_activate_server (needs WRITE_ENABLED and sn_mcp_server.admin).');
     const withTools = active.filter((x) => x.tools_attached > 0);
-    add('Tools attached', withTools.length > 0, withTools.length ? withTools.map((x) => `${x.name}: ${x.tools_attached}`).join(', ') : `${defs.rows.length} tool definitions ship with the app but none are attached to an active server`, 'Attach the tools in MCP Server Console, or with sn_mcp_activate_server add_tools.');
+    add('Tools attached', withTools.length > 0, withTools.length ? withTools.map((x) => `${x.name}: ${x.tools_attached}`).join(', ') : `${defCount} tool definitions ship with the app but none are attached to an active server`, 'Attach the tools in MCP Server Console, or with sn_mcp_activate_server add_tools.');
     if (rel.ok !== undefined) add('Release', rel.ok, rel.detail, 'MCP Server Console needs Zurich Patch 9, Australia Patch 2 or a later family. Upgrade the instance.');
     add('OAuth (JWT) sign-in', auth.ok, auth.detail, auth.fix);
     add('MCP endpoint', endpoint.ok, endpoint.detail, 'Install or activate the MCP Server Console app (sn_mcp_server).');
     domains.push({
       domain, label: known?.label ?? val(s, 'name'), scope, app_version: val(s, 'version'), covers: known?.covers,
-      servers, tool_definitions: defs.rows.length, ready: checks.every((c) => c.ok), checks,
+      servers, tool_definitions: defCount, ready: checks.every((c) => c.ok), checks,
     });
   }
   return {

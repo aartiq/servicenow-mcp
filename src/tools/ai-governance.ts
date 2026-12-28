@@ -18,6 +18,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { countRecords, laneCount, more, softAll } from '../utils/counts.js';
 
 const ACT_PLUGIN = 'AI Control Tower (sn_ai_governance, "AI Control Tower Core")';
 const GENAI_PLUGIN = 'Generative AI Controller (sn_generative_ai) / Otto (Now Assist)';
@@ -66,10 +67,10 @@ async function optionalQuery(
   client: ServiceNowClient,
   params: Parameters<ServiceNowClient['queryRecords']>[0],
   plugin: string
-): Promise<{ available: boolean; records: any[]; note?: string }> {
+): Promise<{ available: boolean; records: any[]; has_more?: boolean; note?: string }> {
   try {
     const r = await client.queryRecords(params);
-    return { available: true, records: r.records };
+    return { available: true, records: r.records, has_more: r.has_more };
   } catch (err) {
     if (isInvalidTable(err)) return { available: false, records: [], note: `${params.table} not present (needs ${plugin})` };
     const msg = err instanceof Error ? err.message : String(err);
@@ -292,7 +293,7 @@ export async function executeAiGovernanceToolCall(
           install_status: disp(r['asset.install_status']),
           governance: { sys_id: val(r.sys_id), status: disp(r.status), risk_score: disp(r.risk_score), lifecycle_phase: disp(r.lifecycle_phase), deployed_at: disp(r.deployed_at) },
         }));
-        return { count: assets.length, assets };
+        return { count: assets.length, ...more(res), assets };
       }
 
       const parts: string[] = [];
@@ -324,7 +325,7 @@ export async function executeAiGovernanceToolCall(
           governance: g ? { sys_id: val(g.sys_id), status: disp(g.status), risk_score: disp(g.risk_score), lifecycle_phase: disp(g.lifecycle_phase), deployed_at: disp(g.deployed_at) } : null,
         };
       });
-      return { count: assets.length, assets, ...(gov.note ? { governance_note: gov.note } : {}) };
+      return { count: assets.length, ...more(res), assets, ...(gov.note ? { governance_note: gov.note } : {}) };
     }
 
     case 'get_ai_asset': {
@@ -399,7 +400,7 @@ export async function executeAiGovernanceToolCall(
       } catch (err) {
         needsPlugin(err, 'sn_ai_governance_assessment_request', ACT_PLUGIN);
       }
-      const out: Record<string, any> = { count: res.count, requests: res.records };
+      const out: Record<string, any> = { count: res.count, ...more(res), requests: res.records };
       if (args.include_tasks !== false && res.records.length) {
         const ids = res.records.map((r: any) => r.sys_id);
         const tasks = await optionalQuery(client, {
@@ -499,7 +500,7 @@ export async function executeAiGovernanceToolCall(
           ...r,
           fields_updated_by_ai: typeof r.fields_updated_by_ai === 'string' && r.fields_updated_by_ai ? r.fields_updated_by_ai.split(',').map((s: string) => s.trim()) : [],
         }));
-        return { count: res.count, records, ...(res.count === 0 ? { note: 'No AI-modified records logged for this filter.' } : {}) };
+        return { count: res.count, ...more(res), records, ...(res.count === 0 ? { note: 'No AI-modified records logged for this filter.' } : {}) };
       } catch (err) {
         needsPlugin(err, 'sys_ai_record_activity', GENAI_PLUGIN);
       }
@@ -524,7 +525,12 @@ export async function executeAiGovernanceToolCall(
       }
       const notes = [graphs, contexts, dataMaps, useCases].map((x) => x.note).filter(Boolean);
       return {
-        summary: { graphs: graphs.records.length, context_configs: contexts.records.length, related_data_maps: dataMaps.records.length, use_case_mappings: useCases.records.length },
+        summary: {
+          graphs: await laneCount(client, 'sys_meta_graph', '', graphs, max),
+          context_configs: await laneCount(client, 'sn_kg_context_config', '', contexts, max),
+          related_data_maps: await laneCount(client, 'sn_kg_related_data_map', '', dataMaps, max),
+          use_case_mappings: await laneCount(client, 'knowledge_graph_use_case_mapping', '', useCases, max),
+        },
         graphs: graphs.records,
         context_configs: contexts.records,
         related_data_maps: dataMaps.records,
@@ -552,8 +558,8 @@ export async function executeAiGovernanceToolCall(
       const graph: any = res.records[0];
       if (!graph) throw new ServiceNowError(`Graph "${g}" not found in sys_meta_graph. Use list_kg_context_configs to see graphs.`, 'NOT_FOUND');
       const [nodesQ, edgesQ] = await Promise.all([
-        optionalQuery(client, { table: 'sys_meta_graph_node', query: `graph=${graph.sys_id}^ORDERBYnode_type`, fields: 'sys_id,node_type,label,table,description,hidden,all_properties,encoded_query,synonyms', limit: 1000, displayValue: true }, KG_PLUGIN),
-        optionalQuery(client, { table: 'sys_meta_graph_edge', query: `graph=${graph.sys_id}`, fields: 'sys_id,edge_type,label,source_node,target_node,source_key_field,target_key_field,mapping_table,description', limit: 2000, displayValue: true }, KG_PLUGIN),
+        softAll(client, { table: 'sys_meta_graph_node', query: `graph=${graph.sys_id}^ORDERBYnode_type`, fields: 'sys_id,node_type,label,table,description,hidden,all_properties,encoded_query,synonyms', displayValue: true }, 10_000),
+        softAll(client, { table: 'sys_meta_graph_edge', query: `graph=${graph.sys_id}`, fields: 'sys_id,edge_type,label,source_node,target_node,source_key_field,target_key_field,mapping_table,description', displayValue: true }, 10_000),
       ]);
       let schema: any = null;
       if (graph.schema_json) {
@@ -600,6 +606,7 @@ export async function executeAiGovernanceToolCall(
         edge_count: outEdges.length,
         nodes: outNodes,
         edges: outEdges,
+        ...(nodesQ.note || edgesQ.note ? { notes: [nodesQ.note, edgesQ.note].filter(Boolean) } : {}),
         ...(nodes.length ? {} : { note: 'This graph has no explicit nodes. Graphs with model "Extension" or the Global Graph derive nodes from the table dictionary.' }),
       };
     }
@@ -655,7 +662,8 @@ export async function executeAiGovernanceToolCall(
       const byScope = new Map(apps.map((a) => [a.scope, a]));
       const flag = (scope: string) => {
         const a = byScope.get(scope);
-        return a ? { installed: true, active: a.active, version: a.version, name: a.name } : { installed: false };
+        if (a) return { installed: true, active: a.active, version: a.version, name: a.name };
+        return { installed: scopes.note ? 'unknown' : false };
       };
       const propMap: Record<string, string | null> = {};
       for (const p of KEY_PROPERTIES) propMap[p] = null;
@@ -663,8 +671,7 @@ export async function executeAiGovernanceToolCall(
 
       const countOf = async (table: string, query = '') => {
         try {
-          const rows = await client.runStats(table, { query });
-          return Number(rows[0]?.stats?.count ?? 0);
+          return await countRecords(client, table, query);
         } catch (err) {
           return isInvalidTable(err) ? 'not installed' : 'no access';
         }
@@ -691,7 +698,7 @@ export async function executeAiGovernanceToolCall(
           ai_control_tower: flag('sn_ai_governance'),
           external_agents_enabled: propMap['sn_aia.external_agents.enabled'] === 'true',
           mcp_tools_in_agents_enabled: propMap['sn_aia.enable_mcp_tool'] === 'true',
-          otto_app_count: otto.length,
+          otto_app_count: scopes.note ? null : otto.length,
         },
         counts: {
           ai_agents: agents,
