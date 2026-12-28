@@ -3,8 +3,10 @@
 ServiceNow has **no supported REST endpoint** for running arbitrary background scripts. NowAIKit works
 around this **by default, with no install**: `execute_script` / `execute_background_script` /
 `run_fix_script` create a one-time, self-terminating **scheduled job** (`sysauto_script`) via the Table
-API — the scheduler is a separate execution path — capture the result to a temp property, then the job
-deactivates and deletes itself. Expect a short delay (scheduler latency, typically a few to ~60s). If
+API (the scheduler is a separate execution path). The result comes back through a temporary user preference
+of the person who runs it, which is deleted right after, and the job deactivates and deletes itself. No
+system property is written, so the instance cache is not cleared, and nothing lands in an update set.
+A result can be up to 64,000 characters. Expect a short delay (scheduler latency, typically a few to ~60s). If
 the job record can't be created (e.g. a hardened instance), it fails with a clear `SCRIPT_EXEC_UNAVAILABLE`.
 
 ## Optional faster/synchronous helper

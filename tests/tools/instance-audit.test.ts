@@ -23,6 +23,15 @@ describe('get_instance_audit', () => {
     const at = async (e: number, n: number) => (await run(base({ runStats: vi.fn(async () => [row(e, ['type', 'emergency']), row(n, ['type', 'normal'])]) }), 'get_instance_audit', { checks: ['emergency_changes'] })).checks[0].status;
     expect(await at(1, 5)).toBe('ok'); expect(await at(3, 12)).toBe('attention'); expect(await at(1, 30)).toBe('ok');
   });
+  it('ranks slow work by total cost and flags only what is slow and frequent', async () => {
+    const f = (value: string) => ({ value, display_value: value });
+    const c = base({ queryRecords: vi.fn(async (q: any) => ({ records: q.table === 'sys_script_pattern'
+      ? [{ sys_id: f('a'), label: f('sys_script:Slow rule'), script_source: { value: 'x', display_value: 'Business Rule: Slow rule' }, average: f('2000'), count: f('50') }, { sys_id: f('b'), label: f('Rare'), average: f('9000'), count: f('2') }]
+      : q.table === 'sys_transaction_pattern' ? [{ sys_id: f('c'), url: f('/incident_list.do'), average: f('3000'), count: f('400') }] : [] })) });
+    const r = (await run(c, 'get_instance_audit', { checks: ['slow_work'] })).checks[0];
+    expect(r.status).toBe('attention');
+    expect(r.items.map((x: any) => x.what)).toEqual(['/incident_list.do', 'Business Rule: Slow rule']);
+  });
   it('refuses an unknown check', async () => { await expect(run(base(), 'get_instance_audit', { checks: ['x'] })).rejects.toThrow('Unknown check'); });
 });
 

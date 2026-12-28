@@ -2,7 +2,7 @@
  * Two read-only looks at a whole instance.
  *
  * get_instance_audit: flows that stopped moving, certificates about to expire, public pages, people
- * with more access than they need, and how many changes go in as emergencies.
+ * with more access than they need, how many changes go in as emergencies, and what runs slowly.
  *
  * get_product_usage: what is subscribed, what is used, and what nobody touched.
  *
@@ -22,14 +22,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 type Status = 'ok' | 'attention' | 'not_available';
 interface Section { check: string; title: string; status: Status; summary: string; items?: unknown[]; url?: string; next_step?: string }
 
-export const AUDIT_CHECKS = ['stalled_flows', 'failed_flows', 'certificates', 'public_pages', 'role_sprawl', 'dormant_admins', 'emergency_changes'] as const;
+export const AUDIT_CHECKS = ['stalled_flows', 'failed_flows', 'certificates', 'public_pages', 'role_sprawl', 'dormant_admins', 'emergency_changes', 'slow_work'] as const;
 type Check = typeof AUDIT_CHECKS[number];
 
 export function getInstanceAuditToolDefinitions() {
   return [
     {
       name: 'get_instance_audit',
-      description: 'Audit an instance for things that go wrong quietly: flows that stopped moving or keep failing, certificates that expired or are about to, public pages added after install, people given many roles directly, admins who have not signed in for months, and the share of emergency changes. Each check says ok, attention or not_available, with the records behind it. For code quality use run_instance_scan, for ACLs get_acl_posture. Read-only.',
+      description: 'Audit an instance for things that go wrong quietly: flows that stopped moving or keep failing, certificates that expired or are about to, public pages added after install, people given many roles directly, admins who have not signed in for months, and the share of emergency changes, and slow pages, scripts and queries. Each check says ok, attention or not_available, with the records behind it. For code quality use run_instance_scan, for ACLs get_acl_posture. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -154,6 +154,25 @@ const CHECKS: Record<Check, { title: string; run: (c: ServiceNowClient, o: Opts)
       const em = by.filter((g) => /emergency/i.test(g.keys[0] ?? '')).reduce((n, g) => n + g.count, 0);
       const share = total ? Math.round((em / total) * 1000) / 10 : 0;
       return { status: total >= 10 && share > 10 ? 'attention' : 'ok', summary: total ? `${em} of ${plural(total, 'change')} in the last ${o.change} days ${em === 1 ? 'was an emergency' : 'were emergencies'} (${share}%).${total < 10 ? ' Too few changes to draw a conclusion.' : share > 10 ? ' Above 10% usually means normal changes are planned too late or take too long to approve.' : ''}` : `No changes were created in the last ${o.change} days.`, items: by.map((g) => ({ type: g.keys[0] || '(empty)', changes: g.count })), url: listUrl(c, 'change_request', `type=emergency^sys_created_on>=javascript:gs.daysAgoStart(${o.change})`) };
+    },
+  },
+  slow_work: {
+    title: 'Slow pages, scripts and queries',
+    async run(c, o) {
+      // ServiceNow groups slow work by itself (System Diagnostics > Slow Scripts, Slow Queries, Slow Transactions).
+      const recent = 'last>=javascript:gs.daysAgoStart(30)^ORDERBYDESCtotal';
+      const read = async (table: string, kind: string, fields: string, extra = '') => (await c.queryRecords({ table, query: `${extra}${recent}`, fields: `sys_id,label,url,average,count,last${fields}`, limit: o.limit, displayValue: 'all' })).records
+        .map((r: any) => ({ kind, what: (disp(r.script_source) || disp(r.label) || disp(r.url)).replace(/\s+/g, ' ').slice(0, 160), table: val(r.table) || undefined, average_ms: Math.round(Number(val(r.average)) || 0), times: Number(val(r.count)) || 0, last_seen: val(r.last), url: c.recordUrl(table, val(r.sys_id)) }));
+      const all = (await Promise.all([read('sys_transaction_pattern', 'page or request', ',table', 'type!=scheduler^'), read('sys_script_pattern', 'script', ',script_source'), read('sys_query_pattern', 'database query', '')])).flat();
+      const bad = all.filter((x) => x.average_ms >= 1000 && x.times >= 10);
+      const rank = (x: { average_ms: number; times: number }) => x.average_ms * x.times;
+      return {
+        status: bad.length ? 'attention' : 'ok',
+        summary: bad.length ? `${plural(bad.length, 'pattern')} ${bad.length === 1 ? 'takes' : 'take'} a second or more on average and ran at least 10 times. The list starts with what costs the most time in total.`
+          : all.length ? 'Nothing that runs often takes a second or more on average.' : 'ServiceNow logged no slow work in the last 30 days.',
+        items: (bad.length ? bad : all).sort((a, b) => rank(b) - rank(a)).slice(0, o.limit),
+        next_step: bad.length ? 'Open the script behind it, or use trace_table_operation on its table to see everything that runs there.' : undefined,
+      };
     },
   },
 };

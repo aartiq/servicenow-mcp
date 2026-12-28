@@ -113,7 +113,7 @@ export const DATA_PLANS: Record<string, PlanStep[]> = {
     { key: 'email_last_24h_by_state', stats: { table: 'sys_email', query: recent(1, 'sys_created_on'), groupBy: 'type' } },
     { key: 'mid_servers', tool: 'list_mid_servers', args: () => ({}), limit: 3000 },
     { key: 'ai_runtime_7d', tool: 'get_ai_runtime_metrics', args: () => ({ days: 7, limit: 8 }), limit: 5000 },
-    { key: 'instance_audit', tool: 'get_instance_audit', args: () => ({ checks: ['stalled_flows', 'failed_flows', 'certificates', 'emergency_changes'], limit: 6 }), limit: 9000 },
+    { key: 'instance_audit', tool: 'get_instance_audit', args: () => ({ checks: ['stalled_flows', 'failed_flows', 'certificates', 'emergency_changes', 'slow_work'], limit: 6 }), limit: 9000 },
   ],
   'scan-security': [
     step.aclPosture(false),

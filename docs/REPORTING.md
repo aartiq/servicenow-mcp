@@ -102,7 +102,8 @@ run_aggregate_query:
 ### Instance audit
 
 `get_instance_audit` runs seven checks: flows that stopped moving, flows that keep failing, certificates, public
-pages, people with many roles given directly, admins who no longer sign in, and the share of emergency changes. Each
+pages, people with many roles given directly, admins who no longer sign in, the share of emergency
+changes, and slow pages, scripts and queries. Each
 one says `ok`, `attention` or `not_available`, with the records behind it. A table the account can't read is reported
 as not available, never as fine.
 

@@ -692,19 +692,59 @@ export async function executeScriptToolCall(
       if (args.condition) data.condition = args.condition;
       if (args.security_attribute) data.security_attribute = await resolveSecurityAttribute(client, String(args.security_attribute));
       if (args.description) data.description = args.description;
-      const result = await client.createRecord('sys_security_acl', data);
-      const aclId = String((result as any).sys_id ?? '');
-      const linked: string[] = [];
-      for (const r of roles) {
-        const roleId = found.get(r);
-        if (!roleId || !aclId) continue;
-        await client.createRecord('sys_security_acl_role', { sys_security_acl: aclId, sys_user_role: roleId });
-        linked.push(r);
+      // ServiceNow opens an ACL without a role to every internal user (it adds snc_internal). So an ACL that
+      // should have roles is created inactive, and only switched on once its roles are really linked.
+      const holdBack = roles.length > 0 && data.active === true;
+      let result: any;
+      try {
+        result = await client.createRecord('sys_security_acl', holdBack ? { ...data, active: false } : data);
+      } catch (e) {
+        const why = (e instanceof Error ? e.message : String(e)).split('\n')[0];
+        if (!/ACL Exception|security constraints|403|not authorized/i.test(why)) throw e;
+        throw new ServiceNowError(
+          `Nothing was created. ServiceNow only takes a new ACL from a session with the elevated security_admin role, and an API session cannot elevate itself (${why}). ` +
+          'Create it in ServiceNow after elevating (profile menu > Elevate role), or bring it over in an update set.', 'SECURITY_ADMIN_REQUIRED');
       }
+      const aclId = String((result as any).sys_id ?? '');
+      const wanted = roles.filter((r) => found.has(r));
+      let problem = '';
+      for (const r of wanted) {
+        try {
+          await client.createRecord('sys_security_acl_role', { sys_security_acl: aclId, sys_user_role: found.get(r) });
+        } catch (e) {
+          problem = `role ${r} could not be linked: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`;
+          break;
+        }
+      }
+      let links: Awaited<ReturnType<typeof aclRoleLinks>> | undefined;
+      try { links = await aclRoleLinks(client, aclId); } catch { /* the ACL role table may not be readable */ }
+      const linked = links ? links.filter((l) => l.name).map((l) => l.name as string) : problem ? [] : wanted;
+      const notLinked = wanted.filter((r) => !linked.includes(r));
+      if (!problem && notLinked.length) problem = `ServiceNow did not keep the link to ${notLinked.join(', ')}`;
+      let active = data.active === true;
+      if (holdBack) {
+        active = false;
+        if (!problem) {
+          try {
+            await client.updateRecord('sys_security_acl', aclId, { active: true });
+            active = true;
+          } catch (e) {
+            problem = `it could not be activated: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`;
+          }
+        }
+      }
+      if (problem) {
+        throw new ServiceNowError(
+          `The ACL "${args.name}" was created but ${problem}. ${active ? 'It is active, so check it now' : 'It was left inactive, so it opens nothing'}: ${client.recordUrl('sys_security_acl', aclId)}. ` +
+          'Writing ACLs needs the elevated security_admin role, which an API session often cannot take. Finish it in ServiceNow after elevating.', 'ACL_INCOMPLETE');
+      }
+      const openToAll = linked.includes('snc_internal') && !roles.includes('snc_internal');
       return {
         ...result,
-        ...(roles.length ? { roles_linked: linked } : {}),
+        active: active ? 'true' : 'false',
+        ...(roles.length || linked.length ? { roles_linked: linked } : {}),
         ...(missing.length ? { roles_missing: missing } : {}),
+        ...(openToAll ? { warning: 'ServiceNow added the snc_internal role, so this ACL applies to every internal user. Name the roles it should require, or use a script.' } : {}),
         summary: `Created ${decision === 'deny' ? 'Deny Unless' : 'Allow If'} ACL "${args.name}" for operation "${args.operation}"${linked.length ? ` with roles ${linked.join(', ')}` : ''}`,
       };
     }
@@ -737,16 +777,17 @@ export async function executeScriptToolCall(
         const have = new Set(links.filter((l) => l.name).map((l) => l.name as string));
         const added: string[] = [];
         const removed: string[] = [];
-        for (const l of links) {
-          if (!l.name || !want.has(l.name)) {
-            await client.deleteRecord('sys_security_acl_role', l.link_id);
-            removed.push(l.name ?? `${l.role_id} (missing role)`);
-          }
-        }
+        // New roles first: an ACL that loses its last role is opened to every internal user.
         for (const r of want) {
           if (!have.has(r)) {
             await client.createRecord('sys_security_acl_role', { sys_security_acl: args.sys_id, sys_user_role: resolved.found.get(r) });
             added.push(r);
+          }
+        }
+        for (const l of links) {
+          if (!l.name || !want.has(l.name)) {
+            await client.deleteRecord('sys_security_acl_role', l.link_id);
+            removed.push(l.name ?? `${l.role_id} (missing role)`);
           }
         }
         out.roles_added = added;

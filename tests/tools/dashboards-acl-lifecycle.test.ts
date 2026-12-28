@@ -126,16 +126,42 @@ describe('ACL tools: deny-unless and role checks', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('creates a Deny Unless ACL with its roles linked and the script switched on', async () => {
-    q.mockImplementation(async (p: any) => p.table === 'sys_user_role'
-      ? { count: 1, records: [{ sys_id: 'r1', name: 'itil' }] }
-      : { count: 1, records: [{ element: 'decision_type' }] });
+  const aclMock = (links: any[]) => q.mockImplementation(async (p: any) => {
+    if (p.table === 'sys_user_role') return { count: 1, records: [{ sys_id: 'r1', name: 'itil' }] };
+    if (p.table === 'sys_security_acl_role') return { count: links.length, records: links };
+    return { count: 1, records: [{ element: 'decision_type' }] };
+  });
+
+  it('creates a Deny Unless ACL inactive, links its roles, then switches it on', async () => {
+    aclMock([{ sys_id: 'l1', sys_user_role: 'r1', 'sys_user_role.name': 'itil' }]);
     create.mockImplementation(async (table: string) => (table === 'sys_security_acl' ? { sys_id: ID } : { sys_id: 'link' }));
+    update.mockResolvedValue({});
     const r = await executeScriptToolCall(client, 'create_acl', { name: 'x.*', operation: 'read', decision_type: 'deny', roles: 'itil', script: 'answer = true;' });
-    expect(create.mock.calls[0][1]).toMatchObject({ decision_type: 'deny', advanced: true, script: 'answer = true;' });
+    expect(create.mock.calls[0][1]).toMatchObject({ decision_type: 'deny', advanced: true, script: 'answer = true;', active: false });
     expect(create.mock.calls[1]).toEqual(['sys_security_acl_role', { sys_security_acl: ID, sys_user_role: 'r1' }]);
-    expect(r.roles_linked).toEqual(['itil']);
+    expect(update).toHaveBeenCalledWith('sys_security_acl', ID, { active: true });
+    expect(r).toMatchObject({ roles_linked: ['itil'], active: 'true' });
     expect(r.summary).toMatch(/Deny Unless/);
+  });
+
+  it('never leaves an open ACL behind when the role cannot be linked', async () => {
+    aclMock([{ sys_id: 'l0', sys_user_role: 'rx', 'sys_user_role.name': 'snc_internal' }]);
+    create.mockImplementation(async (table: string) => { if (table === 'sys_security_acl') return { sys_id: ID }; throw new Error('403 ACL Exception Insert Failed'); });
+    await expect(executeScriptToolCall(client, 'create_acl', { name: 'x.*', operation: 'read', roles: 'itil' })).rejects.toThrow(/role itil could not be linked.*left inactive/s);
+    expect(create.mock.calls[0][1].active).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('names the security_admin role when ServiceNow refuses the ACL', async () => {
+    aclMock([]);
+    create.mockRejectedValue(new Error('Operation Failed: ACL Exception Insert Failed due to security constraints'));
+    await expect(executeScriptToolCall(client, 'create_acl', { name: 'x.*', operation: 'read', roles: 'itil' })).rejects.toThrow(/Nothing was created.*security_admin/);
+  });
+
+  it('warns when ServiceNow opened a role-less ACL to every internal user', async () => {
+    aclMock([{ sys_id: 'l0', sys_user_role: 'rx', 'sys_user_role.name': 'snc_internal' }]);
+    create.mockResolvedValue({ sys_id: ID });
+    expect((await executeScriptToolCall(client, 'create_acl', { name: 'x.*', operation: 'read' })).warning).toMatch(/every internal user/);
   });
 
   it('keeps the old create payload when no new arguments are given', async () => {

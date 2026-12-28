@@ -240,6 +240,9 @@ function tableHintFor(url: string): string | undefined {
   return m ? TABLE_HINTS[m[1].toLowerCase()] : undefined;
 }
 
+/** ServiceNow keeps at most 65,000 characters in a user preference. */
+const MAX_SCRIPT_RESULT = 64_000;
+
 export class ServiceNowClient {
   private baseUrl: string;
   private authMethod: 'oauth' | 'basic';
@@ -1971,25 +1974,33 @@ export class ServiceNowClient {
 
     // 2) Default (no install): run via a one-time, self-terminating scheduled job. ServiceNow has no
     // REST endpoint to run background scripts, but the SCHEDULER is a separate path — and the job record
-    // is created with the Table API, which works. The wrapper captures the result to a temp property,
-    // then deactivates and deletes the job.
+    // is created with the Table API, which works. The wrapper leaves the result in a temporary user
+    // preference, then deactivates and deletes the job.
     return await this.executeViaScheduledJob(script);
   }
 
   private async executeViaScheduledJob(script: string): Promise<any> {
     const runId = `nwk_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e9).toString(36)}`;
     const jobName = `NowAIKit exec ${runId}`;
-    const prop = `nowaikit.exec.${runId}`;
+    const pref = `nowaikit.exec.${runId}`;
+    // The result travels in a user preference of the person who runs the script. Not in a system property:
+    // adding or deleting one clears the cache on every node and lands in the current update set.
     const wrapper =
       `var __r, __e = null;\n` +
       `try { __r = (function(){\n${script}\n})(); } catch (e) { __e = '' + e; }\n` +
-      `try { gs.setProperty(${JSON.stringify(prop)}, JSON.stringify({ ok: __e === null, result: (__r === undefined ? null : __r), error: __e })); } catch (ig) {}\n` +
-      `try { var __j = new GlideRecord('sysauto_script'); if (__j.get('name', ${JSON.stringify(jobName)})) { __j.active = false; __j.deleteRecord(); } } catch (ig) {}\n`;
+      `var __j = new GlideRecord('sysauto_script'); var __has = __j.get('name', ${JSON.stringify(jobName)});\n` +
+      `try {\n` +
+      `  var __v = JSON.stringify({ ok: __e === null, result: (__r === undefined ? null : __r), error: __e });\n` +
+      `  if (__v.length > ${MAX_SCRIPT_RESULT}) __v = JSON.stringify({ ok: false, result: null, error: 'The script ran, but its result is too long to return (' + __v.length + ' characters, the limit is ${MAX_SCRIPT_RESULT}). Return less, for example a count or the first rows.' });\n` +
+      `  var __u = new GlideRecord('sys_user'); var __owner = (__has && __u.get('user_name', '' + __j.sys_created_by)) ? '' + __u.sys_id : gs.getUserID();\n` +
+      `  var __p = new GlideRecord('sys_user_preference'); __p.initialize(); __p.name = ${JSON.stringify(pref)}; __p.user = __owner; __p.type = 'string'; __p.value = __v; __p.insert();\n` +
+      `} catch (ig) {}\n` +
+      `try { if (__has) { __j.active = false; __j.deleteRecord(); } } catch (ig) {}\n`;
     const nowGmt = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
     let jobSysId: string | undefined;
     try {
-      // The job and its result property are this server's own plumbing, so the operator's table
+      // The job and its result are this server's own plumbing, so the operator's table
       // guardrails (which describe what an agent may touch) do not apply to them. The tier does.
       const job = await withInternalWrites(() => this.createRecord('sysauto_script', {
         name: jobName, script: wrapper, active: 'true', run_type: 'once', run_start: nowGmt, next_action: nowGmt,
@@ -2005,14 +2016,14 @@ export class ServiceNowClient {
       );
     }
 
-    // Poll for the result property (scheduler latency is typically a few to ~60s).
+    // Poll for the result (scheduler latency is typically a few to ~60s).
     const deadline = Date.now() + 90_000;
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 3000));
-      const res = await this.queryRecords({ table: 'sys_properties', query: `name=${prop}`, fields: 'sys_id,value', limit: 1 });
+      const res = await this.queryRecords({ table: 'sys_user_preference', query: `name=${pref}`, fields: 'sys_id,value', limit: 1 });
       if (res.count > 0) {
         const rec = res.records[0] as any;
-        try { await withInternalWrites(() => this.deleteRecord('sys_properties', rec.sys_id)); } catch { /* leave it */ }
+        try { await withInternalWrites(() => this.deleteRecord('sys_user_preference', rec.sys_id)); } catch { /* leave it */ }
         let parsed: any;
         try { parsed = JSON.parse(rec.value); } catch { parsed = { ok: true, result: rec.value }; }
         return { status: 200, ...parsed, via: 'scheduled-job' };
