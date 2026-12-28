@@ -172,14 +172,14 @@ Set `SN_PERSONA` (or `--persona`) to a short name, or `MCP_TOOL_PACKAGE` to the 
 | `change` | `change_coordinator` | 21 |
 | `knowledge` | `knowledge_author` | 14 |
 | `catalog` | `catalog_builder` | 18 |
-| `admin` | `system_administrator` | 105 |
-| `developer` | `platform_developer` | 91 |
+| `admin` | `system_administrator` | 104 |
+| `developer` | `platform_developer` | 90 |
 | `itom` | `itom_engineer` | 28 |
 | `agile` | `agile_manager` | 14 |
 | `ai` | `ai_developer` | 95 |
 | `portal` | `portal_developer` | 38 |
 | `integration` | `integration_engineer` | 35 |
-| `devops` | `devops_engineer` | 37 |
+| `devops` | `devops_engineer` | 36 |
 | `itam` | `itam_analyst` | 13 |
 
 ---

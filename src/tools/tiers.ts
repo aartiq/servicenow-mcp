@@ -75,7 +75,7 @@ const SCRIPTING_TOOLS = [
   'update_portal_widget', 'run_transform_map', 'register_event', 'create_update_set', 'switch_update_set',
   'complete_update_set', 'export_update_set', 'ensure_active_update_set', 'create_uib_component',
   'update_uib_component', 'create_uib_data_broker', 'clone_artifact', 'execute_background_script', 'execute_script',
-  'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+  'retrieve_update_set', 'preview_retrieved_update_set', 'commit_retrieved_update_set', 'back_out_update_set',
 ];
 
 /** Tools that write configuration items or relationships: WRITE_ENABLED=true and CMDB_WRITE_ENABLED=true. */

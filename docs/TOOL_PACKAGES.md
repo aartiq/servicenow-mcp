@@ -37,19 +37,19 @@ picks the package for you.
 
 | Package | `SN_PERSONA` | Target role | Tools |
 |---------|--------------|-------------|------:|
-| `full` | `full` | All roles (default) | 612 |
+| `full` | `full` | All roles (default) | 611 |
 | `service_desk` | `itsm` | IT help desk agent | 27 |
 | `change_coordinator` | `change` | Change manager | 21 |
 | `knowledge_author` | `knowledge` | KB content creator | 14 |
 | `catalog_builder` | `catalog` | Catalog administrator | 18 |
-| `system_administrator` | `admin` | System administrator | 105 |
-| `platform_developer` | `developer` | Platform developer | 91 |
+| `system_administrator` | `admin` | System administrator | 104 |
+| `platform_developer` | `developer` | Platform developer | 90 |
 | `itom_engineer` | `itom` | ITOM and CMDB engineer | 28 |
 | `agile_manager` | `agile` | Agile team lead | 14 |
 | `ai_developer` | `ai` | Otto (Now Assist) and AI agent developer | 95 |
 | `portal_developer` | `portal` | Service Portal and UI Builder developer | 38 |
 | `integration_engineer` | `integration` | Integration specialist | 35 |
-| `devops_engineer` | `devops` | DevOps and pipeline engineer | 37 |
+| `devops_engineer` | `devops` | DevOps and pipeline engineer | 36 |
 | `itam_analyst` | `itam` | IT Asset Management analyst | 13 |
 
 The package name itself also works as a persona (`SN_PERSONA=service_desk`). A few older persona names

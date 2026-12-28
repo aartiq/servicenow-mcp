@@ -9,8 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
-- **Move an update set between instances.** Retrieve it, preview it, settle each preview problem, commit it, and back
-  it out when needed. A commit is refused while a problem is open. See `docs/UPDATE_SETS.md`.
+- **Move an update set between instances.** Retrieve it, preview it with every problem explained, commit it, and
+  back it out when needed. A commit is refused while a problem is open. See `docs/UPDATE_SETS.md`.
 - **Write ATF tests.** Describe what should happen and get a test with its steps and inputs, checked against the step
   types on your instance before anything is saved.
 - **Team standards.** Put your naming and coding rules in one file. Builds and reviews follow them and quote the rule,

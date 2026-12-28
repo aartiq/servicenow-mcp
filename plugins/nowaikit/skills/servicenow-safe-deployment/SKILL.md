@@ -17,7 +17,7 @@ Orchestrate build, verify and promote through NowAIKit MCP tools. Use `search_to
 4. **Review the set.** `preview_update_set` lists the changes and `validate_deployment` looks for conflicts. Run `check_team_standards` with the update set when the team has standards. Then close it with `complete_update_set`.
 5. **Promote.** Go to the target with `switch_instance` and confirm it with `get_current_instance`. All of these run on the target:
    - `retrieve_update_set` with the sys_id from the source instance. It needs an Update Source on the target. If there is none, give the user the steps from the answer and stop. Never ask for the password.
-   - Read the preview it returns, or `get_update_set_preview`. Go through each open problem with the user and record the decision with `resolve_preview_problem`. When the suggestion is "fix first", fix the cause and run `preview_retrieved_update_set` again.
+   - Read the preview it returns, or `get_update_set_preview`. Go through each open problem with the user. They click Accept or Skip in ServiceNow on the link that comes with it, then read the preview again. When the suggestion is "fix first", fix the cause and run `preview_retrieved_update_set` again.
    - **Get a clear yes that names the instance and the update set**, then `commit_retrieved_update_set`. Keep the `local_update_set_id` it returns.
    - If the change turns out wrong, `back_out_update_set` with that id undoes it. Ask first.
 6. **Report.** Artifacts created, ATF pass/fail, update set name, the promotion path, the decision on each preview problem, and how to undo the commit.

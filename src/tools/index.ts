@@ -152,7 +152,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'get_change_request', 'create_change_request', 'list_change_requests',
     'get_job', 'list_jobs', 'cancel_job',
     // Moving an update set between instances
-    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'commit_retrieved_update_set', 'back_out_update_set',
     // The team's own naming and coding rules
     'get_team_standards', 'check_team_standards',
   ],
@@ -258,7 +258,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     // Background jobs for long-running tools
     'get_job', 'list_jobs', 'cancel_job',
     // Moving an update set between instances
-    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'commit_retrieved_update_set', 'back_out_update_set',
     // A look at the whole instance, and what is used
     'get_instance_audit', 'get_product_usage',
   ],
@@ -292,7 +292,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     // Background jobs for long-running tools (ATF runs, SDK builds and CI/CD)
     'get_job', 'list_jobs', 'cancel_job',
     // Moving an update set between instances
-    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'resolve_preview_problem', 'commit_retrieved_update_set', 'back_out_update_set',
+    'list_retrieved_update_sets', 'get_update_set_preview', 'retrieve_update_set', 'preview_retrieved_update_set', 'commit_retrieved_update_set', 'back_out_update_set',
     // The team's own naming and coding rules
     'get_team_standards', 'check_team_standards',
     // Writing ATF tests, and trying a catalog item
