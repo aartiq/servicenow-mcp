@@ -7,6 +7,8 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting } from '../utils/permissions.js';
+import { softIn } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
 
 export function getIntegrationToolDefinitions() {
   return [
@@ -116,7 +118,7 @@ export function getIntegrationToolDefinitions() {
     // ── Import Sets ─────────────────────────────────────────────────────────
     {
       name: 'list_import_sets',
-      description: 'List import sets (sys_import_set), the loads of staged data, with state, staging table and row and error counts. For one load use get_import_set, for the field mapping list_transform_maps, and for where the data comes from list_data_sources. Read-only.',
+      description: 'List import sets (sys_import_set), the loads of staged data, with state, staging table and the row and error counts of the last transform run. For one load use get_import_set, for the field mapping list_transform_maps, and for where the data comes from list_data_sources. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -275,12 +277,13 @@ export async function executeIntegrationToolCall(
     case 'list_rest_messages': {
       const parts: string[] = [];
       if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sys_rest_message',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
-        fields: 'sys_id,name,endpoint,description,authentication_type,sys_updated_on',
+        fields: 'sys_id,name,rest_endpoint,description,authentication_type,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { endpoint: 'rest_endpoint' }) };
     }
     case 'get_rest_message': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -297,12 +300,13 @@ export async function executeIntegrationToolCall(
     }
     case 'list_rest_message_functions': {
       if (!args.rest_message_sys_id) throw new ServiceNowError('rest_message_sys_id is required', 'INVALID_REQUEST');
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sys_rest_message_fn',
         query: `rest_message=${qv(args.rest_message_sys_id)}`,
         limit: args.limit ?? 25,
-        fields: 'sys_id,name,http_method,relative_path,rest_message,sys_updated_on',
+        fields: 'sys_id,function_name,http_method,rest_endpoint,rest_message,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { name: 'function_name', relative_path: 'rest_endpoint' }) };
     }
     case 'create_rest_message': {
       requireWrite();
@@ -356,12 +360,22 @@ export async function executeIntegrationToolCall(
       const parts: string[] = [];
       if (args.state) parts.push(`state=${qv(args.state)}`);
       if (args.query) parts.push(args.query);
-      return await client.queryRecords({
+      const resp = await client.queryRecords({
         table: 'sys_import_set',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 25,
-        fields: 'sys_id,label,state,table_name,import_count,error_count,sys_created_on',
+        fields: 'sys_id,number,short_description,state,table_name,sys_created_on',
       });
+      // The counts are kept per transform run. A set that was never transformed has none.
+      const ids = resp.records.map((r: any) => String(r.sys_id));
+      const runs = ids.length ? await softIn(client, { table: 'sys_import_set_run', fields: 'set,total,errors,sys_created_on' }, 'set', ids, 2000) : { records: [] as any[], note: undefined };
+      const latest = new Map<string, any>();
+      for (const run of runs.records) if (!latest.has(String(run.set)) || String(run.sys_created_on) > String(latest.get(String(run.set)).sys_created_on)) latest.set(String(run.set), run);
+      return {
+        ...resp,
+        records: resp.records.map((r: any) => ({ ...r, label: r.short_description || r.number || null, import_count: latest.get(String(r.sys_id))?.total ?? null, error_count: latest.get(String(r.sys_id))?.errors ?? null })),
+        ...(runs.note ? { note: `Row and error counts could not be read. ${runs.note}` } : {}),
+      };
     }
     case 'get_import_set': {
       if (!args.sys_id) throw new ServiceNowError('sys_id is required', 'INVALID_REQUEST');
@@ -423,13 +437,14 @@ export async function executeIntegrationToolCall(
     // ── Event Registry ──────────────────────────────────────────────────────
     case 'list_event_registry': {
       const parts: string[] = [];
-      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({
+      if (args.query) parts.push(`event_nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}`);
+      const resp = await client.queryRecords({
         table: 'sysevent_register',
         query: parts.join('^') || undefined,
         limit: args.limit ?? 50,
-        fields: 'sys_id,name,table,description,sys_updated_on',
+        fields: 'sys_id,event_name,table,description,sys_updated_on',
       });
+      return { ...resp, records: named(resp.records, { name: 'event_name' }) };
     }
     case 'get_event_registry_entry': {
       if (!args.name_or_sysid) throw new ServiceNowError('name_or_sysid is required', 'INVALID_REQUEST');

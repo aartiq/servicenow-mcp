@@ -71,7 +71,7 @@ export function getHrsdToolDefinitions() {
         properties: {
           sys_id: { type: 'string', description: 'System ID of the HR case' },
           close_notes: { type: 'string', description: 'Resolution or closure notes' },
-          close_code: { type: 'string', description: 'Closure code (e.g., "Resolved", "Withdrawn")' },
+          close_code: { type: 'string', description: 'Closure code, e.g. Resolved or Withdrawn. An HR case has no code field, so it is written at the start of the close notes' },
         },
         required: ['sys_id', 'close_notes'],
       },
@@ -314,10 +314,9 @@ export async function executeHrsdToolCall(
       if (!args.sys_id || !args.close_notes) throw new ServiceNowError('sys_id and close_notes are required', 'INVALID_REQUEST');
       const result = await client.updateRecord('sn_hr_core_case', args.sys_id, {
         state: '3', // Closed Complete (sn_hr_core_case.state is an integer choice)
-        close_notes: args.close_notes,
-        ...(args.close_code ? { close_code: args.close_code } : {}),
+        close_notes: args.close_code ? `${args.close_code}: ${args.close_notes}` : args.close_notes,
       });
-      return { ...result, summary: `Closed HR case ${args.sys_id}` };
+      return { ...result, summary: `Closed HR case ${args.sys_id}`, ...(args.close_code ? { note: 'An HR case has no closure code field, so the code was written at the start of the close notes.' } : {}) };
     }
     case 'list_hr_services': {
       const q = args.query ? `nameCONTAINS${qv(args.query)}^ORdescriptionCONTAINS${qv(args.query)}` : '';

@@ -6,6 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite, requireScripting, isScriptingEnabled } from '../utils/permissions.js';
+import { named } from '../utils/columns.js';
 
 /** sys_flow_context.state values by the words people use for them. */
 const RUN_STATES: Record<string, string> = {
@@ -118,7 +119,7 @@ export function getFlowToolDefinitions() {
         type: 'object',
         properties: {
           flow_id: { type: 'string', description: 'Parent flow sys_id (sys_hub_flow). Returns only that flow\'s action instances.' },
-          query: { type: 'string', description: 'Search actions by name or category' },
+          query: { type: 'string', description: 'Text to find in the step label, comment, action name or category' },
           category: { type: 'string', description: 'Filter by action category (e.g., "ServiceNow Core", "Integrations")' },
           limit: { type: 'number', description: 'Max records to return (default 50)' },
         },
@@ -375,9 +376,14 @@ export async function executeFlowToolCall(
     case 'list_action_instances': {
       const parts: string[] = [];
       if (args.flow_id) parts.push(`flow=${qv(args.flow_id)}`);
-      if (args.category) parts.push(`category=${qv(args.category)}`);
-      if (args.query) parts.push(`nameCONTAINS${qv(args.query)}`);
-      return await client.queryRecords({ table: 'sys_hub_action_instance', query: parts.join('^') || '', limit: args.limit ?? 50, orderBy: 'order' });
+      // The name and category belong to the action, not to the step that uses it.
+      if (args.category) parts.push(`action_type_parent.category.name=${qv(args.category)}`);
+      if (args.query) parts.push(['display_text', 'comment', 'action_type_parent.name', 'action_type_parent.category.name'].map((c) => `${c}CONTAINS${qv(args.query)}`).join('^OR'));
+      const resp = await client.queryRecords({
+        table: 'sys_hub_action_instance', query: parts.join('^') || '', limit: args.limit ?? 50, orderBy: 'order',
+        fields: 'sys_id,flow,order,display_text,comment,action_type,action_type_parent,action_type_parent.name,action_type_parent.category.name,action_inputs,attributes,compiled_snapshot,generation_source,updation_source,parent_ui_id,ui_id,sys_class_name,sys_scope,sys_created_on,sys_created_by,sys_updated_on,sys_updated_by',
+      });
+      return { ...resp, records: named(resp.records, { name: 'action_type_parent.name', category: 'action_type_parent.category.name' }) };
     }
     case 'get_process_automation': {
       if (!args.name_or_sysid) throw new ServiceNowError('name_or_sysid is required', 'INVALID_REQUEST');

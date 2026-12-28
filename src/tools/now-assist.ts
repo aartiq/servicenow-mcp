@@ -19,6 +19,7 @@ import { qv } from '../utils/query.js';
 import { requireNowAssist } from '../utils/permissions.js';
 import { listTopics } from './va.js';
 import { more } from '../utils/counts.js';
+import { named } from '../utils/columns.js';
 
 export function getNowAssistToolDefinitions() {
   return [
@@ -236,8 +237,8 @@ export async function executeNowAssistToolCall(
       };
     }
     case 'get_pi_models': {
-      const resp = await client.queryRecords({ table: 'ml_solution', query: 'active=true', limit: 20, fields: 'sys_id,name,table_name,type,active,sys_updated_on' });
-      return { count: resp.count, ...more(resp), models: resp.records };
+      const resp = await client.queryRecords({ table: 'ml_solution', query: 'active=true', limit: 20, fields: 'sys_id,solution_name,table,capability,active,sys_updated_on' });
+      return { count: resp.count, ...more(resp), models: named(resp.records, { name: 'solution_name', table_name: 'table', type: 'capability' }) };
     }
     default:
       return null;

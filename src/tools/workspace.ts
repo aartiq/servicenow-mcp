@@ -236,7 +236,7 @@ export async function executeWorkspaceToolCall(
       return { action: 'deleted', sys_id: args.sys_id, also_deleted: deleted };
     }
     case 'list_uib_components': {
-      const resp = await client.queryRecords({ table: 'sys_ux_macroponent', query: args.scope ? `sys_scope=${qv(args.scope)}` : undefined, limit: args.limit || 50, fields: 'sys_id,name,label,category,sys_scope,sys_updated_on' });
+      const resp = await client.queryRecords({ table: 'sys_ux_macroponent', query: args.scope ? `sys_scope=${qv(args.scope)}` : undefined, limit: args.limit || 50, fields: 'sys_id,name,category,sys_scope,sys_updated_on' });
       return { count: resp.count, ...more(resp), components: resp.records };
     }
     case 'create_uib_component': {

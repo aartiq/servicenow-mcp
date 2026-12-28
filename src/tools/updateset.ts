@@ -73,7 +73,7 @@ export function getUpdateSetToolDefinitions() {
     },
     {
       name: 'list_update_sets',
-      description: 'List update sets (sys_update_set) filtered by state (in progress, complete, ignore) and an optional encoded query. Returns sys_id, name, state, description, release and last update for each. Use get_current_update_set to see which update set your changes are captured in now, preview_update_set to see what one contains, and get_changeset to look one up by name. list_changesets returns the same records with fewer filters. Read-only.',
+      description: 'List update sets (sys_update_set) filtered by state (in progress, complete, ignore) and an optional encoded query. Returns sys_id, name, state, description, release date and last update for each. Use get_current_update_set to see which update set your changes are captured in now, preview_update_set to see what one contains, and get_changeset to look one up by name. list_changesets returns the same records with fewer filters. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -92,7 +92,7 @@ export function getUpdateSetToolDefinitions() {
         properties: {
           name: { type: 'string', description: 'Update set name' },
           description: { type: 'string', description: 'What the changes are for' },
-          release: { type: 'string', description: 'Target release, stored in the release field' },
+          release: { type: 'string', description: 'Target release. An update set has no release field, so it is added to the description' },
           scope: { type: 'string', description: 'Application the set belongs to: a scope name such as x_acme_app, or a sys_id (default: your current application)' },
           switch_to: { type: 'boolean', description: 'Make it your current update set (default true)' },
         },
@@ -166,7 +166,7 @@ export async function executeUpdateSetToolCall(
   switch (name) {
     case 'get_current_update_set': {
       // The caller's actual current update set is their user preference, not "some in-progress set".
-      const fields = 'sys_id,name,description,state,is_default,release,sys_updated_on,sys_updated_by';
+      const fields = 'sys_id,name,description,state,is_default,release_date,sys_updated_on,sys_updated_by';
       const curId = await readCurrentUpdateSetId(client);
       if (curId) {
         const current = await client.getRecord('sys_update_set', curId, fields);
@@ -185,7 +185,7 @@ export async function executeUpdateSetToolCall(
         table: 'sys_update_set',
         query: query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,name,state,description,release,sys_updated_on,sys_updated_by',
+        fields: 'sys_id,name,state,description,release_date,sys_updated_on,sys_updated_by',
       });
       return { count: resp.count, ...more(resp), update_sets: resp.records };
     }
@@ -194,8 +194,8 @@ export async function executeUpdateSetToolCall(
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       requireScripting();
       const payload: Record<string, any> = { name: args.name, state: 'in progress' };
-      if (args.description) payload.description = args.description;
-      if (args.release) payload.release = args.release;
+      const about = [args.description, args.release ? `Release: ${args.release}` : ''].filter(Boolean).join('\n');
+      if (about) payload.description = about;
       if (args.scope) payload.application = await client.resolveScopeSysId(String(args.scope));
       const result = await client.createRecord('sys_update_set', payload);
       const newId = String((result as any).sys_id || (result as any).result?.sys_id || '');

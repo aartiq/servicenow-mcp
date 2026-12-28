@@ -373,7 +373,7 @@ export async function executeCatalogToolCall(
       return { count: resp.count, ...more(resp), slas: resp.records };
     }
     case 'list_active_slas': {
-      let query = 'stage!=complete^has_breached=false';
+      let query = 'active=true^has_breached=false';
       if (args.query) query = `${args.query}^${query}`;
       const resp = await client.queryRecords({ table: 'task_sla', query, limit: args.limit || 10 });
       return { count: resp.count, ...more(resp), slas: resp.records };
@@ -406,7 +406,7 @@ export async function executeCatalogToolCall(
       const result = await client.createRecord('catalog_ui_policy', {
         catalog_item: args.cat_item_id,
         short_description: args.short_description,
-        applies_to: 'catalog_item',
+        applies_to: 'item',
         catalog_conditions: args.conditions || '',
         reverse_if_false: args.reverse_if_false ? 'true' : 'false',
         active: 'true',

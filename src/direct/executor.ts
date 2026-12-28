@@ -277,7 +277,7 @@ async function gatherData(
           const flows = await client.queryRecords({
             table: 'sys_hub_flow',
             query: 'active=true',
-            fields: 'sys_id,name,trigger_type,active,description',
+            fields: 'sys_id,name,type,active,description',
             limit: 50,
           });
           results['flows'] = withUrls(client, 'sys_hub_flow', flows);
@@ -296,7 +296,7 @@ async function gatherData(
         case 'list_scheduled_jobs': {
           const jobs = await client.queryRecords({
             table: 'sysauto_script',
-            fields: 'sys_id,name,active,run_as,next_action',
+            fields: 'sys_id,name,active,run_as,run_type,run_start',
             limit: 50,
           });
           results['scheduled_jobs'] = withUrls(client, 'sysauto_script', jobs);
@@ -341,7 +341,6 @@ async function gatherData(
         case 'list_portal_widgets': {
           const widgets = await client.queryRecords({
             table: 'sp_widget',
-            query: 'active=true',
             fields: 'sys_id,name,id,template',
             limit: 30,
           });

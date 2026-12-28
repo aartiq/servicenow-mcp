@@ -215,9 +215,9 @@ describe('executeOttoToolCall', () => {
   });
 
   describe('list_ai_policies', () => {
-    it('collects filters and properties and notes missing tables', async () => {
+    it('collects filters and properties, notes missing tables and asks for no table ServiceNow does not have', async () => {
       q.mockImplementation(async (p: any) => {
-        if (p.table.startsWith('sn_ai_governance_') || p.table === 'sn_aia_guardrail') throw new Error('Invalid table ' + p.table);
+        if (p.table === 'sys_gen_ai_guardian_provider') throw new Error('Invalid table ' + p.table);
         if (p.table === 'sys_gen_ai_filter') return { count: 1, records: [{ sys_id: ACL, filter_name: 'Personal issues', active: 'true', filter_type: 'Sensitive' }] };
         if (p.table === 'sys_properties') return { count: 1, records: [{ name: 'sn_aia.external_agent_guardian_check', value: 'true' }] };
         return { count: 0, records: [] };
@@ -225,7 +225,8 @@ describe('executeOttoToolCall', () => {
       const r = await executeOttoToolCall(mockClient, 'list_ai_policies', {});
       expect(r.sensitive_topic_filters.rows[0]).toMatchObject({ name: 'Personal issues', active: true });
       expect(r.guardrail_properties['sn_aia.external_agent_guardian_check']).toBe('true');
-      expect(r.notes).toContain('sn_ai_governance_policy is not on this instance');
+      expect(r.notes).toContain('sys_gen_ai_guardian_provider is not on this instance');
+      expect(q.mock.calls.map((c) => c[0].table).filter((t: string) => /governance|sn_aia_guardrail/.test(t))).toEqual([]);
     });
   });
 

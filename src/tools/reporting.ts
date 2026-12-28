@@ -9,7 +9,8 @@ import { fld, qv } from '../utils/query.js';
 import { isScriptingEnabled, requireWrite } from '../utils/permissions.js';
 import { buildPaIndicatorPayload } from './performance.js';
 import { contextFor } from './gate.js';
-import { more } from '../utils/counts.js';
+import { more, softIn } from '../utils/counts.js';
+import { notUsed } from '../utils/columns.js';
 
 export function getReportingToolDefinitions() {
   return [
@@ -20,7 +21,7 @@ export function getReportingToolDefinitions() {
         type: 'object',
         properties: {
           search: { type: 'string', description: 'Search reports by name (uses sysparm_contains)' },
-          category: { type: 'string', description: 'Filter by report category' },
+          category: { type: 'string', description: 'Not used: ServiceNow reports have no category. Use search instead' },
           limit: { type: 'number', description: 'Max results (default: 20)' },
         },
         required: [],
@@ -110,7 +111,7 @@ export function getReportingToolDefinitions() {
     },
     {
       name: 'list_scheduled_jobs',
-      description: 'List scheduled jobs and their run schedules',
+      description: 'List scheduled jobs and their run schedules, with the next run',
       inputSchema: {
         type: 'object',
         properties: {
@@ -318,9 +319,8 @@ export async function executeReportingToolCall(
       // Latest release: /api/now/reporting supports sysparm_contains for name search
       let query = '';
       if (args.search) query = `nameLIKE${qv(args.search)}`;
-      if (args.category) query = query ? `${query}^categoryLIKE${qv(args.category)}` : `categoryLIKE${qv(args.category)}`;
-      const resp = await client.queryRecords({ table: 'sys_report', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,title,table,type,category,sys_updated_on,user' });
-      return { count: resp.count, ...more(resp), reports: resp.records };
+      const resp = await client.queryRecords({ table: 'sys_report', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,title,table,type,sys_updated_on,user' });
+      return { count: resp.count, ...more(resp), reports: resp.records, ...notUsed(args, { category: 'ServiceNow reports have no category. Use search, or list_pa_dashboards for dashboards.' }) };
     }
     case 'get_report': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');
@@ -387,8 +387,16 @@ export async function executeReportingToolCall(
     case 'list_scheduled_jobs': {
       let query = args.active !== false ? 'active=true' : '';
       if (args.query) query = query ? `${query}^${args.query}` : args.query;
-      const resp = await client.queryRecords({ table: 'sysauto', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,run_type,run_time,next_action,active,last_run_time' });
-      return { count: resp.count, ...more(resp), jobs: resp.records };
+      const resp = await client.queryRecords({ table: 'sysauto', query: query || undefined, limit: args.limit || 20, fields: 'sys_id,name,run_type,run_time,active,sys_class_name' });
+      // The next run is on the trigger that ServiceNow keeps for the job, not on the job.
+      const ids = resp.records.map((r: any) => String(r.sys_id));
+      const triggers = ids.length ? await softIn(client, { table: 'sys_trigger', fields: 'document_key,next_action' }, 'document_key', ids, 2000) : { records: [] as any[], note: undefined };
+      const next = new Map<string, string>();
+      for (const t of triggers.records) if (t.next_action && (!next.has(String(t.document_key)) || String(t.next_action) < next.get(String(t.document_key))!)) next.set(String(t.document_key), String(t.next_action));
+      return {
+        count: resp.count, ...more(resp), jobs: resp.records.map((r: any) => ({ ...r, next_action: next.get(String(r.sys_id)) ?? null })),
+        note: `For past runs use list_job_run_history.${triggers.note ? ` The next run could not be read. ${triggers.note}` : ''}`,
+      };
     }
     case 'get_scheduled_job': {
       if (!args.sys_id_or_name) throw new ServiceNowError('sys_id_or_name is required', 'INVALID_REQUEST');

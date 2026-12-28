@@ -240,8 +240,8 @@ const WATCHERS: Record<string, Watcher> = {
     }
     if (ctx.signal.aborted) return undefined;
     for (;;) {
-      const rec: any = await client.getRecord('sys_flow_context', id, 'sys_id,state,status,name,error_message,run_time');
-      const state = String(rec?.state || rec?.status || '').toUpperCase();
+      const rec: any = await client.getRecord('sys_flow_context', id, 'sys_id,state,name,error_message,run_time');
+      const state = String(rec?.state || '').toUpperCase();
       ctx.progress({ message: `Flow ${state.toLowerCase() || 'queued'}` });
       if (['COMPLETE', 'CANCELLED', 'ERROR'].includes(state)) {
         return { status: state.toLowerCase(), error_message: rec.error_message || undefined, run_time: rec.run_time || undefined };

@@ -12,6 +12,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
+import { notUsed } from '../utils/columns.js';
 
 export function getOnCallToolDefinitions() {
   return [
@@ -47,7 +48,7 @@ export function getOnCallToolDefinitions() {
         properties: {
           name: { type: 'string', description: 'Rotation name' },
           group: { type: 'string', description: 'Group sys_id or exact name' },
-          time_zone: { type: 'string', description: 'Time zone, e.g. "US/Eastern"' },
+          time_zone: { type: 'string', description: 'Not saved: the time zone belongs to the schedule of a roster (cmn_schedule), not to the rotation' },
           fields: { type: 'object', description: 'Other cmn_rota columns as {column: value}' },
         },
         required: ['name', 'group'],
@@ -156,9 +157,8 @@ export async function executeOnCallToolCall(
       if (!args.name || !args.group) throw new ServiceNowError('name and group are required', 'INVALID_REQUEST');
       const group = await resolveGroup(client, args.group);
       const payload: Record<string, any> = { name: args.name, group, ...(args.fields ?? {}) };
-      if (args.time_zone) payload.time_zone = args.time_zone;
       const result = await client.createRecord('cmn_rota', payload);
-      return { ...result, summary: `Created rotation "${args.name}"` };
+      return { ...result, summary: `Created rotation "${args.name}"`, ...notUsed(args, { time_zone: 'a rotation has no time zone. Set it on the schedule (cmn_schedule) of the roster.' }) };
     }
     case 'add_roster_member': {
       requireWrite();

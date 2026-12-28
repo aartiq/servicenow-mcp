@@ -9,7 +9,7 @@ import { notSupported } from '../utils/not-supported.js';
 import { inList, qv } from '../utils/query.js';
 import { requireWrite } from '../utils/permissions.js';
 import { RISK_RATINGS, SIR_STATES, VIT_STATES, checkSirMove, classifyVulnRef, mapChoice } from './vr-helpers.js';
-import { countRecords, queryAll, totalBehind } from '../utils/counts.js';
+import { countRecords, queryAll, queryIn, totalBehind } from '../utils/counts.js';
 
 export function getSecurityToolDefinitions() {
   return [
@@ -266,7 +266,7 @@ export function getSecurityToolDefinitions() {
     },
     {
       name: 'get_compliance_assessment',
-      description: 'Get compliance assessment results for a policy or control',
+      description: 'Get the compliance of a GRC policy or control: the status of each control and its attestations (asmt_assessment_instance). For the list of policies use list_compliance_policies. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -487,7 +487,7 @@ export async function executeSecurityToolCall(
       const ref = classifyVulnRef(String(args.sys_id));
       let table = '';
       let id = '';
-      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id,number,state', limit: 1 }).catch(() => ({ records: [] as any[] }))).records[0];
+      const find = async (t: string, q: string) => (await client.queryRecords({ table: t, query: q, fields: 'sys_id', limit: 1 }).catch(() => ({ records: [] as any[] }))).records[0];
       if (ref.kind === 'vit' || ref.kind === 'vul') {
         table = ref.kind === 'vit' ? 'sn_vul_vulnerable_item' : 'sn_vul_vulnerability';
         const r = await find(table, `number=${ref.value}`);
@@ -720,8 +720,29 @@ export async function executeSecurityToolCall(
     }
     case 'get_compliance_assessment': {
       if (!args.policy_sys_id && !args.control_sys_id) throw new ServiceNowError('policy_sys_id or control_sys_id is required', 'INVALID_REQUEST');
-      const query = args.policy_sys_id ? `policy=${qv(args.policy_sys_id)}` : `control=${qv(args.control_sys_id)}`;
-      return await client.queryRecords({ table: 'sn_compliance_assessment', query, limit: 50 });
+      const max = 200;
+      return await withPlugin('GRC: Policy and Compliance Management (com.sn_compliance)', async () => {
+        // A policy holds control objectives, and each control answers to one objective.
+        let policy: any;
+        let scope = args.policy_sys_id ? '' : `sys_id=${qv(args.control_sys_id)}`;
+        if (args.policy_sys_id) {
+          policy = await client.getRecord('sn_compliance_policy', args.policy_sys_id, 'sys_id,name,state,compliance_score');
+          const links = await queryAll(client, { table: 'sn_compliance_m2m_policy_policy_statement', query: `document=${qv(args.policy_sys_id)}`, fields: 'content' }, 1000);
+          const objectives = [...new Set(links.records.map((l) => String(l.content || '')).filter(Boolean))];
+          if (!objectives.length) return { policy, count: 0, records: [], controls: [], note: 'This policy has no control objectives, so there is nothing to attest.' };
+          const found = await queryIn(client, { table: 'sn_compliance_control', fields: 'sys_id' }, 'content', objectives, max);
+          if (!found.records.length) return { policy, count: 0, records: [], controls: [], note: 'No control exists yet for the control objectives of this policy.' };
+          scope = inList('sys_id', found.records.slice(0, 100).map((c) => c.sys_id));
+        }
+        const controls = await client.queryRecords({ table: 'sn_compliance_control', query: scope, fields: 'sys_id,number,name,state,status', limit: 100 });
+        const attestations = controls.records.length ? await queryIn(client, {
+          table: 'asmt_assessment_instance', fields: 'sys_id,number,sn_grc_item,state,user,due_date,taken_on,percent_answered,sys_updated_on',
+        }, 'sn_grc_item', controls.records.map((c: any) => String(c.sys_id)), max) : { records: [] as any[], truncated: false };
+        return {
+          ...(policy ? { policy } : {}), count: attestations.records.length, has_more: attestations.truncated, records: attestations.records, controls: controls.records,
+          note: `records are the attestations. The result of a control is its status: compliant, non_compliant or not_applicable.${controls.records.length >= 100 ? ' Only the first 100 controls are included.' : ''}`,
+        };
+      });
     }
     case 'list_audit_results': {
       // GRC Audit Management stores audit work as engagements (sn_audit_engagement, a planned task).

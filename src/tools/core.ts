@@ -326,12 +326,12 @@ export function getCoreToolDefinitions() {
     },
     {
       name: 'run_discovery_scan',
-      description: 'Start a Discovery run for an existing Discovery schedule by creating a discovery_status record, optionally on a named MID server. Returns the status record to track. Use list_discovery_schedules to find the schedule sys_id and list_mid_servers to pick a MID server. Requires WRITE_ENABLED=true.',
+      description: 'Ask for a Discovery run of an existing schedule by creating its discovery_status record. Returns the record: check with get_record that its started count goes up, and if not use Discover now on the schedule in ServiceNow. The MID server is set on the schedule. Find the schedule with list_discovery_schedules. Requires WRITE_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {
           schedule_id: { type: 'string', description: 'Discovery schedule sys_id to run' },
-          mid_server: { type: 'string', description: 'Optional MID server name' },
+          mid_server: { type: 'string', description: 'Not supported per run: the MID server is set on the schedule. Passing it stops the call before anything is written' },
         },
         required: ['schedule_id'],
       },
@@ -709,13 +709,13 @@ export async function executeCoreToolCall(
     case 'run_discovery_scan': {
       requireWrite();
       if (!args.schedule_id) throw new ServiceNowError('schedule_id is required', 'INVALID_REQUEST');
+      if (args.mid_server) throw new ServiceNowError('A Discovery run has no MID server of its own: ServiceNow takes it from the schedule. Set mid_server on the discovery_schedule record, or leave it out here. Nothing was started.', 'INVALID_REQUEST');
       const data: Record<string, any> = {
         dscheduler: args.schedule_id,
-        state: 'active',
+        state: 'Active',
       };
-      if (args.mid_server) data.mid_server = args.mid_server;
       const result = await client.createRecord('discovery_status', data);
-      return { ...result, summary: `Triggered discovery scan for schedule ${args.schedule_id}` };
+      return { ...result, summary: `Created a Discovery status record for schedule ${args.schedule_id}. Check that its started count goes up: if it stays at 0, use Discover now on the schedule in ServiceNow.` };
     }
 
     default:

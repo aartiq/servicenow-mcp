@@ -246,6 +246,6 @@ describe('CMDB: CSDM life cycle', () => {
     expect(q.mock.calls[0][0].fields).toContain('life_cycle_stage_status');
     q.mockClear();
     await executeCmdbReconciliationToolCall(client, 'cmdb_find_stale', {});
-    expect(q.mock.calls[0][0].query).toContain('^operational_status=1^active=true');
+    expect(q.mock.calls[0][0].query).toContain('^operational_status=1^install_status!=7');
   });
 });
