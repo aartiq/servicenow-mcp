@@ -9,11 +9,15 @@ move. Reading needs no flag. The tools marked Scripting need `WRITE_ENABLED=true
 | Tool | Permission | What it does |
 |------|-----------|--------------|
 | `ensure_active_update_set` | Scripting | Make sure your changes land in a named update set |
+| `create_update_set`, `switch_update_set` | Scripting | Start a new set, or move to an existing one |
 | `list_update_sets`, `get_current_update_set` | Read | Find the set you are working in |
 | `preview_update_set` | Read | List every change inside the set |
 | `validate_deployment` | Read | Look for conflicts and missing dependencies before you move it |
 | `check_team_standards` | Read | Test the set against your own rules, see [Team standards](TEAM_STANDARDS.md) |
 | `complete_update_set` | Scripting | Mark the set complete, so another instance can retrieve it |
+
+To have NowAIKit refuse configuration changes while you are in a Default set, turn on
+`NOWAIKIT_UPDATE_SET_GUARD`, see [How the update set guard works](CONFIGURATION.md#how-the-update-set-guard-works).
 
 `commit_changeset` and `publish_changeset` also mark a set complete on the instance you are on. They don't
 move it anywhere. The next section does that.

@@ -173,7 +173,7 @@ function checkBatch(body: unknown, writes: ObservedWrite[], internal: boolean): 
  * Gate an outgoing request. Call before sending; call `done(status, sysId)` on the returned handle
  * once the response is in. No-op (undefined) for reads and outside a tool call.
  */
-export function gateOutgoing(method: string, url: string, body?: unknown): { done(status: number, sysId?: string): void } | undefined {
+export function gateOutgoing(method: string, url: string, body?: unknown): { writes: ObservedWrite[]; done(status: number, sysId?: string): void } | undefined {
   const ctx = getToolCall();
   if (!ctx) return undefined;
   const m = (method || 'GET').toUpperCase();
@@ -185,12 +185,13 @@ export function gateOutgoing(method: string, url: string, body?: unknown): { don
     const before = ctx.writes.length;
     checkBatch(body, ctx.writes, internal);
     const mine = ctx.writes.slice(before);
-    return { done: (status) => { for (const w of mine) w.status = status; } };
+    return { writes: mine, done: (status) => { for (const w of mine) w.status = status; } };
   }
 
   const record = checkOne({ method: m, path: target.path, search: target.search, body }, ctx.writes, internal);
   if (!record) return undefined;
   return {
+    writes: [record],
     done: (status, sysId) => {
       record.status = status;
       if (sysId && !record.sys_id) record.sys_id = sysId;

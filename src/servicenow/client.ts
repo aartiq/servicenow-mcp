@@ -16,6 +16,8 @@ import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { readLocalUploadFile } from '../utils/local-files.js';
 import { gateOutgoing } from '../utils/write-gate.js';
+import { enforceUpdateSet } from '../utils/update-set-guard.js';
+import { JOURNAL_FIELDS, unsavedValuesWarning } from './write-check.js';
 import { getToolCall, withInternalWrites } from '../utils/call-context.js';
 import { requireScripting } from '../utils/permissions.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
@@ -222,8 +224,6 @@ function limitNote(returned: number): { truncated?: true; note?: string } {
     : {};
 }
 
-/** Journal fields always read back empty after a write, so they can't be verified from the response. */
-const JOURNAL_FIELDS = new Set(['work_notes', 'comments', 'comments_and_work_notes']);
 
 /**
  * Tables whose obvious name is not where the data lives on current releases. When a read of one of
@@ -598,6 +598,8 @@ export class ServiceNowClient {
     // Central write gate: inside a tool call, every non-GET request is checked against the target
     // instance's permission tiers and the table and field guardrails before it leaves the process.
     const gate = gateOutgoing(options.method || 'GET', url, options.body);
+    // Opt-in: a configuration write must not land in a Default update set (NOWAIKIT_UPDATE_SET_GUARD).
+    if (gate) await enforceUpdateSet(this, gate.writes);
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
       let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -1394,6 +1396,7 @@ export class ServiceNowClient {
         method: 'POST',
         body: JSON.stringify(data),
       });
+      await this.noteUnsavedValues(table, data, response.result, 'create');
       return this.attachRecordUrl(table, response.result);
     } catch (error) {
       if (error instanceof ServiceNowError) throw error;
@@ -1411,6 +1414,18 @@ export class ServiceNowClient {
   }
 
   /**
+   * ACLs and data policies can drop values while the Table API still answers with success. Compare
+   * what was sent with what came back, and say so on the record and in the reply of the tool.
+   */
+  private async noteUnsavedValues(table: string, data: Record<string, any>, result: Record<string, any> | undefined, action: 'create' | 'update'): Promise<void> {
+    const warning = await unsavedValuesWarning(this, table, data, result, action);
+    if (!warning || !result) return;
+    result._write_warning = warning;
+    const call = getToolCall();
+    if (call && call.internal === 0) (call.writeWarnings ??= []).push(`${table}: ${warning}`);
+  }
+
+  /**
    * Update a record in any ServiceNow table
    */
   async updateRecord(table: string, sysId: string, data: Record<string, any>): Promise<ServiceNowRecord> {
@@ -1425,27 +1440,7 @@ export class ServiceNowClient {
         body: JSON.stringify(data),
       });
       const result = response.result as Record<string, any>;
-      // Detect silently-discarded writes: ACLs or data policies can drop field updates
-      // while the Table API still returns HTTP 200 with the record body, so a blind
-      // pass-through reads as success. Compare the requested values against what came back.
-      const unapplied: string[] = [];
-      for (const [field, requested] of Object.entries(data)) {
-        const returned = result?.[field];
-        if (returned === undefined) continue; // field not in response, can't verify
-        // Journal fields are write-only on the Table API: the note is saved to the activity stream and
-        // the field always reads back empty, so comparing would flag every work note as discarded.
-        if (JOURNAL_FIELDS.has(field)) continue;
-        const returnedVal = returned && typeof returned === 'object'
-          ? (returned.value ?? returned.display_value ?? '')
-          : returned;
-        if (String(returnedVal ?? '').trim() !== String(requested ?? '').trim()) unapplied.push(field);
-      }
-      if (unapplied.length > 0) {
-        result._write_warning =
-          `Requested value(s) not reflected after the write for: ${unapplied.join(', ')}. ` +
-          `ACLs or a data policy may have silently discarded them (the Table API still returns 200), ` +
-          `or a business rule transformed them. Verify the change took effect.`;
-      }
+      await this.noteUnsavedValues(table, data, result, 'update');
       return this.attachRecordUrl(table, result as ServiceNowRecord);
     } catch (error) {
       if (error instanceof ServiceNowError) throw error;
@@ -1523,6 +1518,23 @@ export class ServiceNowClient {
       method: method.toUpperCase(),
       body: body === undefined ? undefined : JSON.stringify(body),
       headers,
+    });
+  }
+
+  /**
+   * One GET whose status matters more than its rows: no retry, and an error status is an answer, not
+   * an exception. `total` is the X-Total-Count header. Used by check_visibility.
+   */
+  async probe(path: string): Promise<{ status: number; total?: number; body: any }> {
+    await this.authenticate();
+    const impersonate = this.getImpersonateHeader();
+    return fetchWithTimeout(`${this.baseUrl}${path}`, {
+      headers: { Accept: 'application/json', Authorization: this.getAuthHeader(), ...(impersonate ? { 'X-Sn-Impersonate': impersonate } : {}) },
+    }, this.requestTimeoutMs, async (res) => {
+      const body = await res.text().then((t) => (t ? JSON.parse(t) : undefined)).catch(() => undefined);
+      if (res.status === 401) throw new ServiceNowError(`Not signed in to the instance (HTTP 401).${this.authMethod === 'basic' ? `\n\n${basicAuthDiagnostic()}` : ''}`, 'AUTHENTICATION_FAILED');
+      const total = res.headers.get('x-total-count');
+      return { status: res.status, total: total !== null && /^\d+$/.test(total) ? Number(total) : undefined, body };
     });
   }
 
@@ -1776,6 +1788,7 @@ export class ServiceNowClient {
 
     // Same write gate as request(): tier and table guardrails for the record being attached to.
     const gate = gateOutgoing('POST', url);
+    if (gate) await enforceUpdateSet(this, gate.writes);
     try {
      return await fetchWithTimeout(url, {
         method: 'POST',

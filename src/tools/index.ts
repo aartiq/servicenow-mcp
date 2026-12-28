@@ -17,6 +17,7 @@ import { getDelegatedAuth, strictDelegationViolation } from '../utils/request-co
 
 // Core (existing 15 tools)
 import { getCoreToolDefinitions, executeCoreToolCall } from './core.js';
+import { getVisibilityToolDefinitions, executeVisibilityToolCall } from './visibility.js';
 import { getGovernanceToolDefinitions, executeGovernanceToolCall } from './governance.js';
 // ITSM
 import { getIncidentToolDefinitions, executeIncidentToolCall } from './incident.js';
@@ -144,7 +145,7 @@ import { getCspToolDefinitions, executeCspToolCall } from './csp.js';
 
 const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
   devops_engineer: [
-    'query_records', 'get_record', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
     'list_devops_pipelines', 'get_devops_pipeline', 'list_deployments', 'get_deployment',
     'create_devops_change', 'track_deployment', 'get_devops_insights',
     'create_update_set', 'switch_update_set', 'get_current_update_set', 'list_update_sets',
@@ -163,7 +164,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'track_asset_lifecycle', 'get_license_optimization',
   ],
   portal_developer: [
-    'query_records', 'get_record', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
     'list_portals', 'get_portal', 'create_portal', 'list_portal_pages', 'get_portal_page', 'create_portal_page',
     'list_portal_widgets', 'get_portal_widget', 'create_portal_widget', 'update_portal_widget',
     'list_widget_instances',
@@ -175,7 +176,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'list_changesets', 'get_changeset', 'commit_changeset', 'publish_changeset',
   ],
   integration_engineer: [
-    'query_records', 'get_record', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
     'get_integration_auth_posture', 'get_mcp_exposure',
     'list_rest_messages', 'get_rest_message', 'list_rest_message_functions', 'create_rest_message',
     'list_transform_maps', 'get_transform_map', 'run_transform_map', 'list_transform_field_maps',
@@ -230,7 +231,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'test_catalog_order',
   ],
   system_administrator: [
-    'query_records', 'get_record', 'get_user', 'get_group', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'get_user', 'get_group', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
     'list_users', 'create_user', 'update_user', 'list_groups', 'create_group', 'update_group', 'add_user_to_group', 'remove_user_from_group',
     'list_reports', 'get_report', 'create_report', 'update_report', 'run_aggregate_query', 'trend_query', 'export_report_data', 'get_sys_log',
     'list_scheduled_jobs', 'get_scheduled_job', 'create_scheduled_job', 'update_scheduled_job', 'trigger_scheduled_job', 'list_job_run_history',
@@ -263,7 +264,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'get_instance_audit', 'get_product_usage',
   ],
   platform_developer: [
-    'query_records', 'get_record', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'get_table_schema', 'create_record', 'update_record', 'delete_record',
     'list_scoped_apps', 'get_scoped_app', 'create_scoped_app', 'update_scoped_app',
     'list_business_rules', 'get_business_rule', 'create_business_rule', 'update_business_rule',
     'list_script_includes', 'get_script_include', 'create_script_include', 'update_script_include',
@@ -299,7 +300,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     'list_atf_step_types', 'create_atf_test', 'add_atf_steps', 'test_catalog_order',
   ],
   itom_engineer: [
-    'query_records', 'get_record', 'get_table_schema',
+    'query_records', 'get_record', 'check_visibility', 'get_table_schema',
     'search_cmdb_ci', 'get_cmdb_ci', 'list_relationships', 'cmdb_health_dashboard', 'service_mapping_summary',
     'list_discovery_schedules', 'list_mid_servers', 'list_active_events',
     'run_aggregate_query', 'trend_query',
@@ -338,7 +339,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
     // AI Control Tower: assets, approvals, usage, changes made by AI, knowledge graph and Otto channels
     'list_ai_assets', 'get_ai_asset', 'list_ai_approval_requests', 'get_ai_usage', 'list_ai_modified_records',
     'list_kg_context_configs', 'describe_kg_schema', 'list_otto_channels', 'get_otto_status',
-    'query_records', 'get_record', 'natural_language_search', 'create_record', 'update_record', 'delete_record',
+    'query_records', 'get_record', 'check_visibility', 'natural_language_search', 'create_record', 'update_record', 'delete_record',
     'nlq_query', 'ai_search', 'categorize_incident',
     'get_virtual_agent_topics', 'get_ms_copilot_topics', 'get_pi_models',
     'search_knowledge', 'get_knowledge_article',
@@ -361,6 +362,7 @@ const PACKAGE_TOOL_NAMES: Record<string, string[]> = {
 
 const ALL_TOOLS = withDescriptions([
   ...getCoreToolDefinitions(),
+  ...getVisibilityToolDefinitions(),
   ...getGovernanceToolDefinitions(),
   ...getIncidentToolDefinitions(),
   ...getProblemToolDefinitions(),
@@ -515,6 +517,10 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   licences: ['license', 'usage'],
   'zero-day': ['threat', 'vulnerability'],
   zeroday: ['threat', 'vulnerability'],
+  visible: ['visibility'],
+  readable: ['visibility'],
+  empty: ['visibility'],
+  preflight: ['visibility'],
   exploit: ['vulnerability', 'security'],
   tickets: ['incident', 'task', 'request'],
   rfc: ['change'],
@@ -905,6 +911,7 @@ async function dispatchTool(
   const handlers = [
     () => executeJobToolCall(client, name, args),
     () => executeCoreToolCall(client, name, args),
+    () => executeVisibilityToolCall(client, name, args),
     () => executeGovernanceToolCall(client, name, args),
     () => executeIncidentToolCall(client, name, args),
     () => executeProblemToolCall(client, name, args),

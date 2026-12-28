@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   document you can edit, with the same cover, scores, findings and links as the PDF, and your own branding.
 - **Reports in every language.** Japanese, Chinese, Korean, Thai, Hindi, Arabic and Hebrew work in PDF, Word and
   PowerPoint reports, with nothing to install.
+- **Keep changes out of the Default update set.** Turn on `NOWAIKIT_UPDATE_SET_GUARD` and configuration changes wait for
+  a named update set. See `docs/CONFIGURATION.md`.
+- **Know what your connection can see.** `check_visibility` tells an empty table from one you can't read.
 
 Minor fixes and enhancements.
 

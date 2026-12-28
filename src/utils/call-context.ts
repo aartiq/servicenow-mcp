@@ -52,6 +52,23 @@ export interface ToolCallContext {
   via?: string;
   /** Set when the call carried a valid confirm_token (NOWAIKIT_CONFIRM_WRITES / NOWAIKIT_PROTECTED_TABLES). */
   confirmed?: boolean;
+  /** Set when the call carried skip_update_set: true (NOWAIKIT_UPDATE_SET_GUARD). */
+  skipUpdateSet?: boolean;
+  /** What the update set guard found during this call. */
+  updateSet?: UpdateSetState;
+  /** Values that writes in this call did not save (servicenow/write-check.ts). */
+  writeWarnings?: string[];
+}
+
+export interface UpdateSetState {
+  /** The current update set was checked and is fine until this time. */
+  okUntil: number;
+  /** Tables answered from the built-in list, because this user cannot read the dictionary. */
+  fallback: Map<string, boolean>;
+  /** Said in the reply when the chosen set had to be made current again. */
+  note?: string;
+  /** The refusal, kept in case a tool catches it. */
+  refused?: Error;
 }
 
 const store = new AsyncLocalStorage<ToolCallContext>();

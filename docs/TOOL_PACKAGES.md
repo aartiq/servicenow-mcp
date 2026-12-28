@@ -136,7 +136,7 @@ Includes:
 - Instance Scan (suites, findings, summary, running a scan)
 - Instance audit and product usage (`get_instance_audit`, `get_product_usage`)
 - System log
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 
 ### platform_developer
 Tools for platform developers managing scripts, automations, and security rules.
@@ -152,7 +152,7 @@ Includes:
 - Fluent and ServiceNow SDK tools (`fluent_init`, `fluent_build`, `fluent_install`, `fluent_pack`, `fluent_move` for global apps and the rest)
 - ServiceNow documentation search
 - Instance Scan (suites, findings, summary, running a scan)
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 - Requires: `SCRIPTING_ENABLED=true` for script changes (script reads need nothing),
   `ATF_ENABLED=true` to run tests, `FLUENT_ENABLED=true` for SDK commands
 
@@ -166,7 +166,7 @@ Includes:
 - UI Policies and UI Actions
 - Client script management
 - Changeset management
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 - Requires: `SCRIPTING_ENABLED=true` (for write tools)
 
 ### integration_engineer
@@ -179,7 +179,7 @@ Includes:
 - Event registry and event firing
 - OAuth and credential alias read tools, integration authentication posture (Basic auth restriction) and MCP exposure
 - Changeset management
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 - Requires: `WRITE_ENABLED=true`, `SCRIPTING_ENABLED=true` (for register_event)
 
 ### itom_engineer
@@ -191,7 +191,7 @@ Includes:
 - Event management tools
 - Service Mapping
 - CSDM health, ServiceNow Data Foundations scores and AI and MCP CIs (`get_csdm_health`, `get_cmdb_data_foundations`, `list_ai_inventory_cis`)
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 
 ### agile_manager
 Tools for agile team leads managing sprints and backlogs.
@@ -216,7 +216,7 @@ Includes:
 - Predictive Intelligence tools
 - Fluent query and batch tools, ServiceNow documentation search
 - Knowledge read tools
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 - Requires: `NOW_ASSIST_ENABLED=true` for generative tools, OAuth sign-in with JWT tokens for Action Fabric
 
 ### devops_engineer
@@ -227,7 +227,7 @@ Includes:
 - Update Set management (create, switch, complete, preview, export, and moving a set between instances)
 - Team standards (`get_team_standards`, `check_team_standards`)
 - Change request tools (create, get, list)
-- Core read tools
+- Core read tools, and `check_visibility` for what this connection can see
 
 ### itam_analyst
 Tools for IT Asset Management analysts tracking hardware and software assets.

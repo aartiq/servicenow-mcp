@@ -28,7 +28,7 @@ const SYSTEM_FIELDS = new Set([
 ]);
 
 /** Walk the super_class chain so an inherited data policy (e.g. on task) can apply to incident. */
-async function tableHierarchy(client: MinimalClient, table: string): Promise<string[]> {
+export async function tableHierarchy(client: MinimalClient, table: string): Promise<string[]> {
   const chain: string[] = [];
   let t: string | undefined = table;
   for (let i = 0; i < 8 && t; i++) {
