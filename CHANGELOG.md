@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-28
+
+### Changed
+- **Reports have a new look.** PDF and PowerPoint reports carry the new NowAIKit design, with clearer
+  covers, charts and tables.
+- **The desktop app has the new design**, in dark and light, and its tool list covers every tool in the engine.
+
+Minor fixes and enhancements.
+
 ## [5.5.1] - 2026-12-27
 
 Minor fixes and enhancements.
