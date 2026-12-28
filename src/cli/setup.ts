@@ -38,7 +38,7 @@ const navy    = chalk.hex('#0F4C81');        // deep navy: secondary brand
 const bright  = chalk.hex('#00B899');        // darker teal: visible on light bg too
 const mint    = chalk.hex('#00997F');        // mint: code/light accent (dark-safe)
 const brand   = teal;                        // primary brand color
-const brandBg = chalk.bgHex('#00D4AA').black.bold; // teal badge bg (black text = always visible)
+const brandBg = chalk.bgHex('#00D4AA').hex('#0A1628').bold; // teal badge bg, navy text (bold black turns grey in many terminals)
 const accent  = teal;                        // accent (AI highlight)
 const success = chalk.hex('#10B981');        // emerald-500
 const warn    = chalk.hex('#FF6B35');        // amber/orange
@@ -381,8 +381,8 @@ async function fetchOpenAIModels(apiKey: string): Promise<string[]> {
 
 /**
  * Print the exact steps to register the NowAIKit OAuth app on the instance. For the CLI the redirect
- * is the local loopback the login listens on; the gateway path uses one HTTPS redirect instead
- * (see AUTH-MODES.md). Kept as concrete, do-able steps so setup never assumes an app that isn't there.
+ * is the local loopback the login listens on.
+ * Kept as concrete, do-able steps so setup never assumes an app that isn't there.
  */
 function printOAuthAppSteps(instanceUrl: string): void {
   console.log('');
@@ -436,28 +436,28 @@ async function findExistingOAuthApp(
  * masked secret) so the caller can fall back to the manual steps.
  */
 /**
- * Detect whether the instance supports modern OAuth (public client + PKCE, and CIMD) by probing the
- * dictionary for the oauth_entity fields present on Australia+ releases. Returns all-false on any error
+ * Detect whether the instance supports modern OAuth (public client + PKCE) by probing the
+ * dictionary for the oauth_entity fields present on Australia+ releases. Returns false on any error
  * so setup safely uses the older confidential-client path on instances that predate this.
  */
 async function detectModernOAuth(
   instanceUrl: string,
   user: string,
   pass: string,
-): Promise<{ publicPkce: boolean; cimd: boolean }> {
+): Promise<boolean> {
   const authz = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
   try {
-    const q = encodeURIComponent('name=oauth_entity^elementINuse_pkce,public_client,auth_cimd_client');
+    const q = encodeURIComponent('name=oauth_entity^elementINuse_pkce,public_client');
     const resp = await fetch(
       `${instanceUrl}/api/now/table/sys_dictionary?sysparm_query=${q}&sysparm_fields=element&sysparm_limit=5`,
       { headers: { Authorization: authz, Accept: 'application/json' } },
     );
-    if (!resp.ok) return { publicPkce: false, cimd: false };
+    if (!resp.ok) return false;
     const data = await resp.json() as { result?: Array<{ element?: string }> };
     const els = new Set((data.result || []).map(r => r.element));
-    return { publicPkce: els.has('use_pkce') && els.has('public_client'), cimd: els.has('auth_cimd_client') };
+    return els.has('use_pkce') && els.has('public_client');
   } catch {
-    return { publicPkce: false, cimd: false };
+    return false;
   }
 }
 
@@ -661,8 +661,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   let authMethod = await select<'basic' | 'oauth'>({
     message: brand('?') + ' Auth method' + brand(':'),
     choices: [
-      { name: `${brand('🔑')} Basic ${dim('(username + password): good for dev/PDI')}`, value: 'basic' },
-      { name: `${accent('🔒')} OAuth 2.0 ${dim('- recommended for production')}`,       value: 'oauth' },
+      { name: `Basic ${dim('(username + password): good for dev/PDI')}`, value: 'basic' },
+      { name: `OAuth 2.0 ${dim('- recommended for production')}`,       value: 'oauth' },
     ],
   });
 
@@ -670,15 +670,15 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     message: brand('?') + ' Execution context' + brand(':'),
     choices: [
       {
-        name: `${brand('👤')} Service account ${dim('- one shared account (default)')}`,
+        name: `Service account ${dim('- one shared account (default)')}`,
         value: 'service-account',
       },
       {
-        name: `${accent('👥')} Per-user ${dim('- each user authenticates individually (enterprise)')}`,
+        name: `Per-user ${dim('- each user authenticates individually (enterprise)')}`,
         value: 'per-user',
       },
       {
-        name: `${subtle('🎭')} Impersonation ${dim('- service account + X-Sn-Impersonate per user')}`,
+        name: `Impersonation ${dim('- service account + X-Sn-Impersonate per user')}`,
         value: 'impersonation',
       },
     ],
@@ -714,23 +714,35 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
     // Detection-first: sign in once, then look for an existing app. This sign-in doubles as the
     // setup connection-test account and, if the account is an admin, is used to create the app.
-    const signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':') });
-    const signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•' });
+    let signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':') });
+    let signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•' });
 
-    // Detect modern OAuth (public client + PKCE, CIMD) so we can provision a secret-less client where
-    // supported, and point the customer at the zero-registration CIMD path on newer releases.
-    const caps = await detectModernOAuth(instanceUrl, signInUser, signInPass);
-    if (caps.cimd) {
-      console.log('  ' + dim('This instance supports CIMD (zero-registration OAuth). See OAUTH-ARCHITECTURE.md for the gateway path.'));
-    }
-
-    const detect = ora('  Checking the instance for an OAuth app…').start();
+    let detect = ora('  Checking the instance for an OAuth app…').start();
     let found: { clientId: string; clientSecret: string } | 'forbidden' | null = null;
-    try {
-      found = await findExistingOAuthApp(instanceUrl, signInUser, signInPass);
-    } catch (e) {
-      detect.fail(err('  ' + (e instanceof Error ? e.message : String(e))));
+    let signedIn = true;
+    for (;;) {
+      try {
+        found = await findExistingOAuthApp(instanceUrl, signInUser, signInPass);
+        break;
+      } catch (e) {
+        detect.fail(err('  ' + extractFetchError(e)));
+        console.log('');
+        const next = await select<'retry' | 'continue'>({
+          message: brand('?') + ' What would you like to do' + brand('?'),
+          choices: [
+            { name: 'Enter the username and password again', value: 'retry' },
+            { name: `Continue without this sign-in ${dim('- for example when your company uses SSO')}`, value: 'continue' },
+          ],
+        });
+        if (next === 'continue') { signedIn = false; break; }
+        signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':'), default: signInUser });
+        signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•' });
+        detect = ora('  Checking the instance for an OAuth app…').start();
+      }
     }
+
+    // A release with public clients and PKCE needs no client secret.
+    const publicPkce = signedIn && await detectModernOAuth(instanceUrl, signInUser, signInPass);
 
     if (found && found !== 'forbidden' && found.clientId) {
       clientId = found.clientId;
@@ -740,7 +752,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       connectionVerified = true; // findExistingOAuthApp already made an authenticated call with these creds
       if (clientSecret) {
         detect.succeed(success('  Found an existing OAuth app: using it ') + dim(`(Client ID ${clientId})`));
-      } else if (caps.publicPkce) {
+      } else if (publicPkce) {
         detect.succeed(success('  Found a public OAuth app: using it with PKCE ') + dim(`(Client ID ${clientId})`));
       } else {
         detect.succeed(success('  Found an OAuth app ') + dim(`(Client ID ${clientId})`));
@@ -748,7 +760,9 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
         clientSecret = await password({ message: brand('?') + ' Client Secret (blank = PKCE)' + brand(':'), mask: '•' });
       }
     } else {
-      if (found === 'forbidden') {
+      if (!signedIn) {
+        console.log('  ' + dim('Use the Client ID and Secret of an OAuth app on your instance. Your ServiceNow admin can give you them.'));
+      } else if (found === 'forbidden') {
         detect.info(dim('  This account cannot list OAuth apps (not an admin), so auto-detection is off.'));
       } else {
         detect.info(dim('  No OAuth app found on the instance.'));
@@ -757,20 +771,20 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       const how = await select<'auto' | 'have' | 'manual' | 'basic'>({
         message: brand('?') + ' How do you want to set up OAuth' + brand('?'),
         choices: [
-          { name: `${success('✨')} Create it for me ${dim('- needs the sign-in above to be an ADMIN')}`, value: 'auto' },
-          { name: `${accent('🔑')} I have the Client ID and Secret ${dim('- enter them')}`, value: 'have' },
-          { name: `${accent('🔧')} Show me the manual steps ${dim('(needs an admin)')}`, value: 'manual' },
-          { name: `${brand('🔒')} Skip OAuth: username/password ${dim('(no app, any user)')}`, value: 'basic' },
+          ...(signedIn ? [{ name: `Create it for me ${dim('- needs the sign-in above to be an ADMIN')}`, value: 'auto' as const }] : []),
+          { name: `I have the Client ID and Secret ${dim('- enter them')}`, value: 'have' },
+          { name: `Show me the manual steps ${dim('(needs an admin)')}`, value: 'manual' },
+          ...(signedIn ? [{ name: `Skip OAuth: username/password ${dim('(no app, any user)')}`, value: 'basic' as const }] : []),
         ],
       });
 
       if (how === 'auto') {
         const spin = ora('  Creating the OAuth app on the instance…').start();
         try {
-          const app = await provisionOAuthApp(instanceUrl, signInUser, signInPass, 'http://localhost:8765/callback', { publicPkce: caps.publicPkce });
+          const app = await provisionOAuthApp(instanceUrl, signInUser, signInPass, 'http://localhost:8765/callback', { publicPkce });
           clientId = app.clientId;
           clientSecret = app.clientSecret;
-          spin.succeed(success('  OAuth app created: Client ID ') + accent(clientId) + (caps.publicPkce ? dim(' (public client, PKCE)') : ''));
+          spin.succeed(success('  OAuth app created: Client ID ') + accent(clientId) + (publicPkce ? dim(' (public client, PKCE)') : ''));
           username = signInUser;
           userPassword = signInPass;
           connectionVerified = true; // the create call itself proved the instance + admin creds work
@@ -786,7 +800,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
         console.log('');
         box([
           warn('Skipping OAuth, using username/password (works without an app).'),
-          dim('On SSO-only instances you will need the OAuth app or Entra instead: see AUTH-MODES.md.'),
+          dim('If your company signs in with SSO, you will need the OAuth app instead.'),
         ], warn);
         console.log('');
         authMethod = 'basic';
@@ -802,7 +816,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
         clientSecret = await password({ message: brand('?') + ' Client Secret' + brand(':'), mask: '•' });
       }
       // The sign-in above already serves as the setup-test / service account for per-user mode.
-      if (!username) {
+      if (!username && signedIn) {
         username = signInUser;
         userPassword = signInPass;
       }
@@ -847,7 +861,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       choices: [
         { name: `${brand('↻')} Retry connection`,                                                    value: 'retry' },
         { name: `${accent('✏')} Re-enter credentials`,                                               value: 'creds' },
-        { name: `${subtle('💾')} Save config anyway ${dim('(fix later)')}`,                          value: 'save' },
+        { name: `Save config anyway ${dim('(fix later)')}`,                          value: 'save' },
         { name: `${err('✕')} Cancel setup`,                                                          value: 'cancel' },
       ],
     });
