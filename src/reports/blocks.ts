@@ -2,7 +2,11 @@
 import type { ReportData, ReportSection, ReportTable } from './types.js';
 import { plainMarks } from './brand.js';
 
-export type ProseBlock = { type: 'p'; text: string } | { type: 'ul' | 'ol'; items: string[] };
+/** `start` is the number of the first item, for a numbered list that goes on after something else. */
+export type ProseBlock = { type: 'p'; text: string } | { type: 'ul' | 'ol'; items: string[]; start?: number };
+
+/** What a section shows, in the order it was written. Its findings are one table, at the place of the first. */
+export type FlowBlock = ProseBlock | { type: 'table'; table: ReportTable } | { type: 'findings' };
 
 /** Shown where a finding states no impact or recommendation. */
 export const NOT_STATED = 'Not stated';
@@ -11,7 +15,7 @@ export const NOT_STATED = 'Not stated';
 export function markdownBlocks(markdown: string): ProseBlock[] {
   const out: ProseBlock[] = [];
   let para: string[] = [];
-  let list: { type: 'ul' | 'ol'; items: string[] } | null = null;
+  let list: { type: 'ul' | 'ol'; items: string[]; start?: number } | null = null;
   const flush = () => {
     if (para.length) out.push({ type: 'p', text: para.join(' ') });
     if (list) out.push(list);
@@ -28,7 +32,7 @@ export function markdownBlocks(markdown: string): ProseBlock[] {
     if (item) {
       const type = item[1] ? 'ol' : 'ul';
       if (para.length || (list && list.type !== type)) flush();
-      list ??= { type, items: [] };
+      list ??= { type, items: [], ...(Number(item[1]) > 1 ? { start: Number(item[1]) } : {}) };
       list.items.push(item[2]!);
     } else if (list && /^\s{2,}\S/.test(raw)) {
       list.items[list.items.length - 1] += ` ${line}`;
@@ -41,11 +45,32 @@ export function markdownBlocks(markdown: string): ProseBlock[] {
   return out;
 }
 
-/** The sections with something to show, each with its prose. The executive summary has its own page. */
-export function reportSections(data: ReportData): Array<{ section: ReportSection; prose: ProseBlock[] }> {
+function sectionFlow(section: ReportSection): FlowBlock[] {
+  const end = section.content.length;
+  const placed: Array<{ at: number; block: FlowBlock }> = section.tables.map((table) => ({ at: table.at ?? end, block: { type: 'table', table } }));
+  if (section.findings.length) placed.push({ at: section.findingsAt ?? 0, block: { type: 'findings' } });
+  placed.sort((a, b) => a.at - b.at);
+  const flow: FlowBlock[] = [];
+  let from = 0;
+  for (const { at, block } of placed) {
+    flow.push(...markdownBlocks(section.content.slice(from, at)), block);
+    from = Math.max(from, at);
+  }
+  return [...flow, ...markdownBlocks(section.content.slice(from))];
+}
+
+const SUMMARY_TITLE = /^(?:\d+[.)]\s*)?(?:executive\s+)?(?:summary|headline)/i;
+
+/** A table of how many findings there are per severity. The report counts them itself. */
+const isSeverityCount = (t: ReportTable): boolean =>
+  t.rows.length > 0 && t.rows.every((row) => /^\W*(?:critical|high|medium|moderate|low|info|informational|total)\b/i.test(row[0] ?? '') && /^\W*\d+\W*$/.test(row[1] ?? ''));
+
+/** The sections with something to show, each with its prose. The summary has its own page: only its tables come here. */
+export function reportSections(data: ReportData): Array<{ section: ReportSection; prose: ProseBlock[]; flow: FlowBlock[] }> {
+  const summary = data.executiveSummary ? data.sections.find((s) => SUMMARY_TITLE.test(s.title)) : undefined;
   return data.sections
-    .filter((s) => !(/^executive summary/i.test(s.title) && data.executiveSummary))
-    .map((section) => ({ section, prose: markdownBlocks(section.content) }))
+    .map((s) => (s === summary ? { ...s, content: '', findings: [], tables: s.tables.filter((t) => !isSeverityCount(t)) } : s))
+    .map((section) => ({ section, prose: markdownBlocks(section.content), flow: sectionFlow(section) }))
     .filter(({ section, prose }) => section.findings.length > 0 || section.tables.length > 0 || prose.length > 0);
 }
 

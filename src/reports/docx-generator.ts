@@ -73,11 +73,11 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
   };
   const styled = (style: string, runs: string, more = ''): string => para(runs, `<w:pStyle w:val="${style}"/>${more}`);
 
-  let orderedLists = 0;
+  const listStarts: number[] = [];
   const prose = (blocks: ProseBlock[]): string => blocks.map((b) => {
     if (b.type === 'p') return para(rich(b.text));
-    // Every numbered list gets its own number, so it starts at 1 again.
-    const num = b.type === 'ul' ? 1 : 1 + ++orderedLists;
+    // Every numbered list gets its own number, so it starts where it was written to start.
+    const num = b.type === 'ul' ? 1 : 1 + listStarts.push(b.start ?? 1);
     return b.items.map((item) => styled('ListParagraph', rich(item), `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${num}"/></w:numPr>`)).join('');
   }).join('');
 
@@ -169,14 +169,17 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
     line(f.recommendation || NOT_STATED) + (f.effort ? line(`Effort: ${f.effort}`, { size: 8, color: BRAND.textLight }) : ''),
   ].map((content, i) => cell(findingWidths[i]!, content)).join(''));
 
-  reportSections(data).forEach(({ section, prose: blocks }) => {
+  reportSections(data).forEach(({ section, flow }) => {
     const count = section.findings.length;
     body.push(styled('Heading1', rich(section.title) + (count ? run(`  (${findingCount(count)})`, { size: 11, color: BRAND.textLight }) : '')));
-    body.push(prose(blocks));
-    if (count) body.push(table(findingWidths, headerRow(['Severity', 'Finding', 'Impact', 'Recommendation'], findingWidths) + section.findings.map(findingRow).join('')));
-    for (const t of section.tables) {
-      const widths = split(columnShares(t, 100));
-      body.push(table(widths, headerRow(t.headers, widths) + t.rows.map((r) => row(r.map((c, i) => cell(widths[i]!, line(c))).join(''))).join('')));
+    for (const block of flow) {
+      if (block.type === 'findings') body.push(table(findingWidths, headerRow(['Severity', 'Finding', 'Impact', 'Recommendation'], findingWidths) + section.findings.map(findingRow).join('')));
+      else if (block.type !== 'table') body.push(prose([block]));
+      else {
+        const t = block.table;
+        const widths = split(columnShares(t, 100));
+        body.push(table(widths, headerRow(t.headers, widths) + t.rows.map((r) => row(r.map((c, i) => cell(widths[i]!, line(c))).join(''))).join('')));
+      }
     }
   });
 
@@ -202,7 +205,7 @@ export async function generateDocx(data: ReportData, outputPath: string): Promis
 
   const level = (format: string, text: string): string => `<w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="500" w:hanging="300"/></w:pPr></w:lvl>`;
   const numbering = `<w:numbering ${W_NS}><w:abstractNum w:abstractNumId="0">${level('bullet', '\u2022')}</w:abstractNum><w:abstractNum w:abstractNumId="1">${level('decimal', '%1.')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>`
-    + Array.from({ length: orderedLists }, (_, i) => `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`).join('') + '</w:numbering>';
+    + listStarts.map((start, i) => `<w:num w:numId="${i + 2}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="${start}"/></w:lvlOverride></w:num>`).join('') + '</w:numbering>';
 
   // No footer on the cover: the first page has its own, empty one.
   const section = `<w:sectPr><w:footerReference w:type="default" r:id="footer"/><w:pgSz w:w="${PAGE.width}" w:h="${PAGE.height}"/><w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="600" w:footer="500" w:gutter="0"/><w:titlePg/></w:sectPr>`;

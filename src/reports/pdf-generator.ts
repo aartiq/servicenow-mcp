@@ -2,7 +2,7 @@
  * PDF report generator using pdfmake.
  * Produces branded, multi-page PDF with charts, tables, and ServiceNow links.
  */
-import type { ReportData, ReportResult, Severity } from './types.js';
+import type { ReportData, ReportResult, ReportTable, Severity } from './types.js';
 import { BRAND, FONT_SIZES, severityColor, severityLabel, buildRecordLink, linkifyTextPdf as linkifyPdf, reportPalette, reportLinkColor } from './brand.js';
 import { LOGO_ON_LIGHT } from './logo.js';
 import { NOT_STATED, columnShares, findingCount, markdownBlocks, reportSections, type ProseBlock } from './blocks.js';
@@ -162,7 +162,7 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
   }
 
   // ─── Findings by Section ───────────────────────────────────────────────
-  for (const { section, prose } of reportSections(data)) {
+  for (const { section, flow } of reportSections(data)) {
     content.push({
       text: [
         { text: section.title, style: 'sectionHeader' },
@@ -174,11 +174,8 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
       headlineLevel: 1,
     });
 
-    // The section's own text (paragraphs and bullet lists), with clickable links.
-    content.push(...pdfBlocks(prose, data.instanceUrl, linkColor));
-
-    // Findings table
-    if (section.findings.length > 0) {
+    // Text, tables and findings in the order they were written.
+    const addFindings = (): void => {
       const tableBody: any[][] = [
         [
           { text: 'Severity', style: 'tableHeader' },
@@ -242,10 +239,9 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
         },
         margin: [0, 0, 0, 10],
       });
-    }
+    };
 
-    // Data tables from markdown
-    for (const table of section.tables) {
+    const addTable = (table: ReportTable): void => {
       const tableBody: any[][] = [
         table.headers.map(h => ({ text: h, style: 'tableHeader' })),
         ...table.rows.map(row => row.map(cell => ({ text: linkifyTextPdf(cell, data.instanceUrl, { fontSize: 9 }) }))),
@@ -271,6 +267,12 @@ export async function generatePdf(data: ReportData, outputPath: string): Promise
         },
         margin: [0, 5, 0, 10],
       });
+    };
+
+    for (const block of flow) {
+      if (block.type === 'table') addTable(block.table);
+      else if (block.type === 'findings') addFindings();
+      else content.push(...pdfBlocks([block], data.instanceUrl, linkColor));
     }
   }
 
@@ -324,7 +326,7 @@ function pdfBlocks(blocks: ProseBlock[], instanceUrl: string, linkColor: string)
   const text = (t: string) => ({ text: linkifyPdf(t, instanceUrl, { fontSize: FONT_SIZES.body, color: BRAND.text }, linkColor) });
   return blocks.map((block) => block.type === 'p'
     ? { ...text(block.text), margin: [0, 0, 0, 6] }
-    : { [block.type]: block.items.map(text), margin: [0, 0, 0, 6] });
+    : { [block.type]: block.items.map(text), ...(block.start ? { start: block.start } : {}), margin: [0, 0, 0, 6] });
 }
 
 /** Markdown prose (paragraphs, bullet and numbered lists) as pdfmake blocks with clickable links. */

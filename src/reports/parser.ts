@@ -72,6 +72,9 @@ function parseFinding(line: string, category: string): ReportFinding | null {
   };
 }
 
+/** Start with a capital, unless the first word is a name such as sys_user or glide.war. */
+const sentence = (text: string): string => text.trim().replace(/^[a-z]+(?=[\s,'])/, (word) => word[0]!.toUpperCase() + word.slice(1));
+
 /** Parse evidence, impact, recommendation from indented lines following a finding. */
 function enrichFinding(finding: ReportFinding, lines: string[]): void {
   for (const line of lines) {
@@ -87,7 +90,7 @@ function enrichFinding(finding: ReportFinding, lines: string[]): void {
     }
     const impactMatch = trimmed.match(/^(?:[-*]\s*)?(?:\*\*)?Impact:(?:\*\*)?\s*(.+)/i);
     if (impactMatch) {
-      finding.impact = impactMatch[1].trim();
+      finding.impact = sentence(impactMatch[1]);
       continue;
     }
     const effortMatch = trimmed.match(/^(?:[-*]\s*)?(?:\*\*)?Effort:(?:\*\*)?\s*(.+)/i);
@@ -97,7 +100,7 @@ function enrichFinding(finding: ReportFinding, lines: string[]): void {
     }
     const recMatch = trimmed.match(/^(?:[-*]\s*)?(?:\*\*)?Recommendation:(?:\*\*)?\s*(.+)/i);
     if (recMatch) {
-      finding.recommendation = recMatch[1].trim();
+      finding.recommendation = sentence(recMatch[1]);
       continue;
     }
   }
@@ -131,7 +134,9 @@ function parseTable(lines: string[]): ReportTable | null {
 /** Extract the executive summary from markdown. */
 function extractExecutiveSummary(markdown: string): string {
   // Code fences and "=====" rules are layout from a text template, not summary text.
-  const clean = (t: string) => t.split('\n').filter((l) => l.trim() && !/^\s*```/.test(l) && !/^\s*[=-]{3,}\s*$/.test(l)).join('\n');
+  // Tables have their own place, and the overall health is a badge. Blank lines stay: they separate paragraphs.
+  const layout = /^\s*(?:```|\||[=-]{3,}\s*$|(?:[-*]\s+)?\**overall\s+(?:\w+\s+)?health\**\s*:\**\s*\**(?:healthy|degraded|critical)\**\.?\s*$)/i;
+  const clean = (t: string) => t.split('\n').filter((l) => !layout.test(l)).join('\n').replace(/\n\s*\n+/g, '\n\n').trim();
   const raw = extractSummaryRaw(markdown);
   const cleaned = clean(raw);
   if (cleaned) return cleaned;
@@ -145,7 +150,7 @@ function extractSummaryRaw(markdown: string): string {
   const pattern = /(?:^|\n)#+\s*(?:\d+[.)]\s*)?(?:EXECUTIVE\s+SUMMARY|Executive\s+Summary|Summary|Headline)[^\n]*\n([\s\S]*?)(?=\n#|\n---|\n\*{3}|$)/i;
   const match = markdown.match(pattern);
   if (match) {
-    return match[1].trim().split('\n').filter(l => l.trim() && !/^\s*(?:[-*]\s*)?(?:\*\*)?(?:area\s+)?score\b/i.test(l)).slice(0, 10).join('\n');
+    return match[1].trim().split('\n').filter(l => !/^\s*(?:[-*]\s*)?(?:\*\*)?(?:area\s+)?score\b/i.test(l)).join('\n');
   }
 
   // The same heading in plain capitals, without Markdown.
@@ -163,7 +168,7 @@ function extractSummaryRaw(markdown: string): string {
 
 /** Detect overall health from markdown content. */
 function detectOverallHealth(markdown: string): 'healthy' | 'degraded' | 'critical' | undefined {
-  const healthMatch = markdown.match(/Overall\s+health:\s*(Healthy|Degraded|Critical)/i);
+  const healthMatch = markdown.match(/Overall\s+(?:\w+\s+)?health\**\s*:\**\s*\**\s*(Healthy|Degraded|Critical)/i);
   if (healthMatch) {
     return healthMatch[1].toLowerCase() as 'healthy' | 'degraded' | 'critical';
   }
@@ -199,7 +204,7 @@ export function parseMarkdown(
   const flushTable = () => {
     if (inTable && tableLines.length > 0 && currentSection) {
       const table = parseTable(tableLines);
-      if (table) currentSection.tables.push(table);
+      if (table) currentSection.tables.push({ ...table, at: currentSection.content.length });
       tableLines = [];
       inTable = false;
     }
@@ -227,6 +232,7 @@ export function parseMarkdown(
       }
       headingFinding = headed;
       allFindings.push(headed);
+      currentSection.findingsAt ??= currentSection.content.length;
       currentSection.findings.push(headed);
       continue;
     }
@@ -284,7 +290,10 @@ export function parseMarkdown(
       flushFindingContext();
       lastFinding = finding;
       allFindings.push(finding);
-      if (currentSection) currentSection.findings.push(finding);
+      if (currentSection) {
+        currentSection.findingsAt ??= currentSection.content.length;
+        currentSection.findings.push(finding);
+      }
       continue;
     }
 
@@ -311,7 +320,7 @@ export function parseMarkdown(
   const [first] = sections;
   const onlyTopHeading = /^#\s/.test(lines.find((l) => l.trim()) ?? '') && lines.filter((l) => /^#\s/.test(l)).length === 1;
   if (first && sections.length > 1 && onlyTopHeading && !first.findings.length && !first.tables.length
-    && first.content.split('\n').every((l) => !l.trim() || /^-{3,}$/.test(l.trim()) || COVER_LINE.test(l.trim()))) sections.shift();
+    && first.content.split('\n').every((l) => !l.trim() || /^-{3,}$/.test(l.trim()) || COVER_LINE.test(l.trim()) || /^(?:position )?as (?:of|at) [\w ,/-]{4,30}\.?$/i.test(l.trim()))) sections.shift();
 
   // Build metrics
   const severityCounts: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };

@@ -463,7 +463,7 @@ export async function executeScriptToolCall(
       // NOTE: ServiceNow stamps application-file records (script includes) with the CALLER'S current
       // application, NOT any sys_scope in the payload. So we do not send sys_scope (it is silently
       // ignored). To honour `scope` we temporarily switch apps.current_app around the create.
-      const data: Record<string, any> = { name: args.name, script: args.script, api_name: args.api_name || args.name, access: args.access || 'public', active: args.active !== false, client_callable: args.client_callable === true };
+      const data: Record<string, any> = { name: args.name, script: args.script, ...(args.api_name ? { api_name: args.api_name } : {}), access: args.access || 'public', active: args.active !== false, client_callable: args.client_callable === true };
       const doCreate = () => client.createRecord('sys_script_include', data);
       let requestedScopeId: string | undefined;
       let result: any;

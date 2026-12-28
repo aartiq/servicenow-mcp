@@ -18,13 +18,17 @@ const CELL_LIMIT = 700;
 /** The height a text needs, from the average letter width of Arial. Errs on the tall side. */
 export function textHeight(text: string, widthIn: number, fontSize: number): number {
   const perLine = Math.max(4, Math.floor((widthIn * 72) / (fontSize * 0.53)));
-  const lines = text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  const lines = shown(text).split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / perLine)), 0);
   return (lines * fontSize * 1.2) / 72;
 }
 
-/** Cut at a word when a text is longer than the limit. */
+/** The text a reader sees: a Markdown link takes the room of its label, not of its address. */
+const shown = (text: string): string => text.replace(/\[([^\]\n]{1,200})\]\(https?:\/\/[^\s)]+\)/g, '$1');
+
+/** Cut at a word when a text is longer than the limit. A text that was cut keeps its words and loses its Markdown links. */
 function shorten(text: string, limit = CELL_LIMIT): string {
-  return text.length <= limit ? text : `${text.slice(0, limit).replace(/\s+\S*$/, '')} ...`;
+  const seen = shown(text);
+  return seen.length <= limit ? text : `${seen.slice(0, limit).replace(/\s+\S*$/, '')} ...`;
 }
 
 /** Share items over slides, so that each slide's items fit the height. */
@@ -195,7 +199,7 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
     const split = (t: string): string[] => paginate(t.length > 600 ? t.split(/(?<=[.!?])\s+/) : [t], (x) => x.length, 450).map((p) => p.join(' '));
     return blocks.flatMap((b) => b.type === 'p'
       ? split(b.text).map((t) => unit(t))
-      : b.items.map((t, i) => unit(shorten(t, 900), b.type === 'ol' ? { type: 'number', numberStartAt: i + 1 } : true)));
+      : b.items.map((t, i) => unit(shorten(t, 900), b.type === 'ol' ? { type: 'number', numberStartAt: (b.start ?? 1) + i } : true)));
   };
   const addProse = (slide: ReturnType<typeof addSlide>, units: Array<{ parts: any[]; h: number }>, y = BODY.y) =>
     slide.addText(units.flatMap((u) => u.parts), { x: BODY.x, y, w: BODY.w, h: BODY.y + BODY.h - y, fontFace: FONT, fontSize: 12, valign: 'top' });
@@ -352,22 +356,28 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
     ];
   };
 
-  const addDataTable = (title: string, table: ReportTable, firstSlide?: { slide: ReturnType<typeof addSlide>; y: number }) => {
+  type Room = { slide: ReturnType<typeof addSlide>; y: number };
+
+  /** Draws a table and returns the room that is left under it. */
+  const addDataTable = (title: string, table: ReportTable, firstSlide?: Room): Room | undefined => {
+    let left: Room | undefined;
     const widths = columnShares(table, 115).map((share) => 9.4 * share);
     const headers = table.headers.map((h) => plainMarks(h.replace(/\*\*/g, '')));
     const headerHeight = Math.max(HEADER_H, CELL_PAD + Math.max(...headers.map((h, i) => textHeight(h, widths[i]! - 0.2, 10))));
     const heightOf = (row: string[]) => CELL_PAD + Math.max(...row.map((c, i) => textHeight(shorten(c, 300), widths[i]! - 0.2, 9)));
     const pages = paginate(table.rows, heightOf, BODY.h - headerHeight - (firstSlide ? firstSlide.y - BODY.y : 0));
     pages.forEach((rows, i) => {
-      const target = i === 0 && firstSlide ? firstSlide : { slide: addSlide(i || firstSlide ? `${title}, continued` : title, 20), y: BODY.y };
+      const target = i === 0 && firstSlide ? firstSlide : { slide: addSlide(i || firstSlide ? `${title.replace(/, continued$/, '')}, continued` : title, 20), y: BODY.y };
       target.slide.addTable([
         headerRow(headers),
         ...rows.map((row) => row.map((c) => ({ text: linkifyTextPptx(shorten(c, 300), data.instanceUrl, { fontSize: 9, fontFace: FONT, color: text }) }))),
       ], { x: 0.3, y: target.y, w: 9.4, colW: widths, rowH: [headerHeight, ...rows.map(heightOf)], border, fontFace: FONT, autoPage: false });
+      left = { slide: target.slide, y: target.y + headerHeight + rows.reduce((h, row) => h + heightOf(row), 0) + 0.15 };
     });
+    return left;
   };
 
-  for (const { section, prose } of reportSections(data)) {
+  for (const { section, prose, flow } of reportSections(data)) {
     const count = section.findings.length;
     paginate(section.findings, findingHeight, BODY.h - HEADER_H).forEach((page, i) => {
       const slide = addSlide(`${section.title} (${findingCount(count)})${i ? ', continued' : ''}`, 20);
@@ -379,22 +389,39 @@ export async function generatePptx(data: ReportData, outputPath: string): Promis
     });
 
     let continued = count > 0;
-    // The first table follows the text on the same slide when there is room for a few rows.
-    let room: { slide: ReturnType<typeof addSlide>; y: number } | undefined;
-    if (!count) {
-      for (const page of paginate(proseUnits(prose), (u) => u.h, BODY.h)) {
-        const slide = addSlide(`${section.title}${continued ? ', continued' : ''}`, 20);
-        addProse(slide, page);
-        const end = BODY.y + page.reduce((h, u) => h + u.h, 0) + 0.1;
-        room = end < BODY.y + BODY.h / 2 ? { slide, y: end } : undefined;
-        continued = true;
+    // What comes next goes on the same slide when there is room for it.
+    let room: Room | undefined;
+    const title = () => `${section.title}${continued ? ', continued' : ''}`;
+    let units: ReturnType<typeof proseUnits> = [];
+    const heightOf = (list: typeof units) => list.reduce((h, u) => h + u.h, 0);
+    const flush = () => {
+      if (!units.length) return;
+      if (room && room.y + heightOf(units) <= BODY.y + BODY.h) {
+        addProse(room.slide, units, room.y);
+        room = { slide: room.slide, y: room.y + heightOf(units) + 0.1 };
+      } else {
+        for (const page of paginate(units, (u) => u.h, BODY.h)) {
+          const slide = addSlide(title(), 20);
+          addProse(slide, page);
+          room = { slide, y: BODY.y + heightOf(page) + 0.1 };
+          continued = true;
+        }
       }
-    }
-    for (const table of section.tables) {
-      addDataTable(continued && !room ? `${section.title}, continued` : section.title, table, room);
-      room = undefined;
+      units = [];
+    };
+    // Where findings have the slides, the text is in the notes and only the tables follow.
+    for (const block of flow) {
+      if (block.type === 'findings') continue;
+      if (block.type !== 'table') {
+        if (!count) units.push(...proseUnits([block]));
+        continue;
+      }
+      flush();
+      const under = room && room.y < BODY.y + BODY.h / 2 ? room : undefined;
+      room = addDataTable(under ? section.title : title(), block.table, under);
       continued = true;
     }
+    flush();
   }
 
   // ─── Priority Recommendations ──────────────────────────────────────────

@@ -38,11 +38,15 @@ export interface ReportMetrics {
 }
 
 export interface ReportTable {
+  /** How much of the section's text comes before this table. Left out: the table comes last. */
+  at?: number;
   headers: string[];
   rows: string[][];
 }
 
 export interface ReportSection {
+  /** How much of the section's text comes before its first finding. */
+  findingsAt?: number;
   title: string;
   content: string;
   findings: ReportFinding[];

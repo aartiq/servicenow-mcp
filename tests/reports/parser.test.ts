@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseMarkdown } from '../../src/reports/parser.js';
+import { findAllEntityMatches } from '../../src/reports/brand.js';
+import { markdownBlocks, reportSections } from '../../src/reports/blocks.js';
 
 const SAMPLE_MARKDOWN = `# Instance Health Scan
 
@@ -202,7 +204,7 @@ describe('scores in the text', () => {
   it('shows a score once, in its own place', async () => {
     const { parseMarkdown } = await import('../../src/reports/parser.js');
     const d = parseMarkdown('# Scan\n\nScore: 62/100\n\n## Executive Summary\n\nAll fine.\n\n- Area score: Jobs 48/100\n- Fix the jobs\n', options);
-    expect(d.executiveSummary).toBe('All fine.\n- Fix the jobs');
+    expect(d.executiveSummary).toBe('All fine.\n\n- Fix the jobs');
     expect(d.sections.map((x) => x.title)).toEqual(['Executive Summary']);
     expect(d.sections.some((x) => x.content.includes('62/100') || x.content.includes('48/100'))).toBe(false);
     expect(d.metrics).toMatchObject({ score: 62, areaScores: [{ area: 'Jobs', score: 48 }] });
@@ -222,5 +224,43 @@ describe('column widths of data tables', () => {
     expect(shares[2]).toBeGreaterThan(shares[0]! * 2);
     expect(shares[1]! * 100).toBeGreaterThanOrEqual(10);
     expect(columnShares({ headers: ['A', 'B'], rows: [['1', '2']] }, 100)).toEqual([0.5, 0.5]);
+  });
+});
+
+describe('a summary with a table and a long list', () => {
+  const options = { title: 't', capability: 'c', instanceName: 'i', instanceUrl: 'https://x.service-now.com' };
+  const md = ['# Scan', '', '## Executive Summary', '', '**Overall health:** Degraded', '', '| Severity | Count |', '|---|---|', '| High | 5 |', '| Low | 6 |', '',
+    'The instance is up.', '', 'Fix these first:', '', ...Array.from({ length: 12 }, (_, i) => `${i + 1}. Thing ${i + 1}`), '', '| Area | Owner |', '|---|---|', '| Jobs | Platform |', '', '## Detail', '', 'Text.'].join('\n');
+
+  it('keeps the paragraphs and the whole list, and leaves the table and the health badge out of the text', () => {
+    const d = parseMarkdown(md, options);
+    expect(d.metrics.overallHealth).toBe('degraded');
+    expect(d.executiveSummary).not.toMatch(/\||Overall health/);
+    const blocks = markdownBlocks(d.executiveSummary);
+    expect(blocks.map((b) => b.type)).toEqual(['p', 'p', ...blocks.slice(2).map(() => 'ol')]);
+    expect(blocks.flatMap((b) => ('items' in b ? b.items : []))).toHaveLength(12);
+  });
+
+  it('shows a table of the summary, except the severity counts the report draws itself', () => {
+    const sections = reportSections(parseMarkdown(md, options));
+    expect(sections.flatMap((s) => s.section.tables.map((t) => t.headers.join()))).toEqual(['Area,Owner']);
+  });
+});
+
+
+describe('links to tables', () => {
+  it('links table names, not ordinary words or system columns', () => {
+    const text = 'Two tasks, three incidents and problematic problems by sys_id and sys_created_on in incident_task, sys_user, cmdb_ci and change_request.';
+    expect(findAllEntityMatches(text, 'https://x.service-now.com').map((m) => m.text)).toEqual(['incident_task', 'sys_user', 'cmdb_ci', 'change_request']);
+  });
+});
+
+describe('the order of a section', () => {
+  const options = { title: 't', capability: 'c', instanceName: 'i', instanceUrl: 'https://x.service-now.com' };
+  it('keeps text, tables and findings where they were written, and goes on with a numbered list', () => {
+    const md = ['# R', '## 1. A', 'Totals:', '', '| K | V |', '|---|---|', '| a | 1 |', '', 'After the table.', '', '- [HIGH] Broken thing - it broke', '', '1. One', '2. Two', '- sub', '3. Three'].join('\n');
+    const flow = reportSections(parseMarkdown(md, options)).find((s) => s.section.title === 'A')!.flow;
+    expect(flow.map((b) => b.type)).toEqual(['p', 'table', 'p', 'findings', 'ol', 'ul', 'ol']);
+    expect(flow.at(-1)).toEqual({ type: 'ol', items: ['Three'], start: 3 });
   });
 });

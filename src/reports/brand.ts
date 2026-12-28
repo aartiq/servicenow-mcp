@@ -146,8 +146,8 @@ const SN_PROPERTY_RE = /\b(sn_\w+\.\w+(?:\.\w+)*)\b/g;
 /** Regex matching plugin IDs like com.snc.cmdb, com.glide.email. */
 const PLUGIN_ID_RE = /\b(com\.(?:snc|glide|service_now|servicenow)\.\w+(?:\.\w+)*)\b/g;
 
-/** Regex matching known ServiceNow table prefixes (conservative to avoid false positives). */
-const TABLE_NAME_RE = /\b((?:cmdb_ci|sys_|sc_|sn_|task|incident|change_request|problem|kb_|alm_|ast_|pm_|rm_)\w+)\b/g;
+/** Table names by their prefix. Words such as "tasks" and columns such as sys_id are not tables. */
+const TABLE_NAME_RE = /\b(?!sys_(?:ids?|created_(?:on|by)|updated_(?:on|by)|mod_count|class_name|domain|domain_path|tags)\b)((?:cmdb_ci|sys_|sc_|sn_|task_|incident_|problem_|kb_|alm_|ast_|pm_|rm_)\w+|cmdb_ci|change_request(?:_\w+)?)\b/g;
 
 /** Build a link to a ServiceNow record by its number (uses sysparm_query lookup). */
 export function buildRecordNumberLink(instanceUrl: string, recordNumber: string): string | null {

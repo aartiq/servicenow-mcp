@@ -6,7 +6,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from './errors.js';
 import { inList } from './query.js';
 
-const plain = (v: unknown): string => String(v ?? '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+const plain = (v: unknown): string => String(v ?? '').trim().toLowerCase().replace(/[\s_\u2010-\u2015-]+/g, ' ');
 
 /**
  * The stored value for `given`, which may already be one. `tables` is the table and, for an inherited field,
