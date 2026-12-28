@@ -97,7 +97,7 @@ export interface DirectExecutionOptions {
   /** Progress messages for long steps (for example a fresh Instance Scan). */
   onProgress?: (message: string) => void;
   /** Findings of the previous run of the same report, so the ones that are still there keep their title. */
-  previousFindings?: Array<{ title: string; severity: string; record_url?: string }>;
+  previousFindings?: Array<{ id?: string; title: string; severity: string; record_url?: string }>;
 }
 
 export interface DirectExecutionResult {
@@ -107,6 +107,21 @@ export interface DirectExecutionResult {
   dataGathered: number;
   /** Links to the instance that were not in the gathered data and were turned back into plain text. */
   linksRemoved?: number;
+}
+
+/**
+ * A repeated report: the same problem has to keep its name, or nobody can see what changed.
+ * This comes last, after the data, where a model follows it best.
+ */
+function sameNames(previous: NonNullable<DirectExecutionOptions['previousFindings']>): string[] {
+  if (!previous.length) return [];
+  return [
+    '',
+    'IMPORTANT: this report runs on a schedule. These findings were in the previous one, each with its ID, severity and title:',
+    ...previous.slice(0, 80).map((f) => `- [${f.severity.toUpperCase()}] ${/^[A-Z][A-Z0-9]{1,6}-\d{1,4}$/.test(f.id ?? '') ? `${f.id} ` : ''}${f.title}${f.record_url ? ` (${f.record_url})` : ''}`),
+    'Judge the new data on its own. When a finding from this list is still true, copy its ID and its title word for word, also when you would now put it differently: new numbers and details go in the text under it. Leave out every one that the new data no longer shows. A finding that is not on the list gets its own title and an ID that is not on the list.',
+    'Do not mention the previous report or this list.',
+  ];
 }
 
 /**
@@ -458,20 +473,6 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
     ].join('\n'),
   });
 
-  // A repeated report: the same problem has to keep its name, or nobody can see what changed.
-  if (options.previousFindings?.length) {
-    messages.push({
-      role: 'user',
-      content: [
-        'This report runs on a schedule. These findings were in the previous one:',
-        ...options.previousFindings.slice(0, 80).map((f) => `- [${f.severity.toUpperCase()}] ${f.title}${f.record_url ? ` (${f.record_url})` : ''}`),
-        '',
-        'Judge the new data on its own. When a finding from this list is still there, use exactly the same title. Leave out every one that the new data no longer shows, and add what is new with its own title.',
-        'Do not mention the previous report or this list.',
-      ].join('\n'),
-    });
-  }
-
   // User message with gathered data
   const dataContext = Object.entries(data)
     .map(([key, value]) => `### ${key}\n\`\`\`json\n${JSON.stringify(value).substring(0, sectionLimit(key, limits))}\n\`\`\``)
@@ -493,6 +494,7 @@ export async function executeDirectly(options: DirectExecutionOptions): Promise<
       ...(cap?.category === 'scan' || cap?.category === 'review' ? ['Start every finding on its own line with its severity in square brackets and a short title, for example "- [HIGH] Expired certificate for outgoing mail". Use only [CRITICAL], [HIGH], [MEDIUM], [LOW] and [INFO]. Put area names in headings, never in square brackets.'] : []),
       `If a list was cut short or a section is missing, say which one in the "Data coverage" note.`,
       `Use plain punctuation: commas, colons and full stops, no em dashes or en dashes.`,
+      ...sameNames(options.previousFindings ?? []),
     ].join('\n'),
   });
 

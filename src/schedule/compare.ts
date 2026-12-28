@@ -15,6 +15,8 @@ export function likeness(a: Finding, b: Finding): number {
   const x = words(a.title); const y = words(b.title);
   if (!x.size || !y.size) return a.title === b.title ? 1 : 0;
   const both = [...x].filter((w) => y.has(w)).length;
+  // The report is asked to keep the ID of a finding that is still there. With a word in common, that is the same finding.
+  if (a.id && a.id === b.id && both) return 0.95;
   return both / Math.min(x.size, y.size) * 0.7 + both / new Set([...x, ...y]).size * 0.3 + (a.category && a.category === b.category ? 0.05 : 0);
 }
 

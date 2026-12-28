@@ -95,6 +95,22 @@ describe('the tools', () => {
     expect(r).toMatchObject({ result: 'rules broken', broken_rules: 3, records_checked: 3 });
     expect(r.judge_yourself).toEqual([{ id: 'TST-01', rule: 'Every new business rule comes with an ATF test.' }]);
   });
+  it('checks a large update set completely, in small groups and once per record', async () => {
+    write();
+    const hex = (n: number) => n.toString(16).padStart(32, '0');
+    const names = Array.from({ length: 1300 }, (_, i) => ({ name: `sys_script_${hex(i % 1200)}` }));
+    const c = client();
+    c.queryRecords = vi.fn(async (q: any) => {
+      if (q.table === 'sys_update_xml') return { records: names.slice(q.offset, q.offset + q.limit) };
+      const ids = q.query.replace('sys_idIN', '').split(',');
+      expect(ids.length).toBeLessThanOrEqual(50);
+      return { records: ids.filter((x: string) => x !== hex(7)).map((x: string) => ({ sys_id: x, name: 'BR', script: 'ok' })) };
+    });
+    const r = await executeStandardsToolCall(c, 'check_team_standards', { update_set_id: U });
+    expect(r.records_checked).toBe(1200);
+    expect(r.notes).toEqual([expect.stringContaining('1 record is in the update set but could not be found')]);
+    expect(r.note).toBeUndefined();
+  });
   it('says which table it could not read instead of passing it', async () => {
     write();
     expect((await executeStandardsToolCall(client({ denied: true }), 'check_team_standards', { update_set_id: U })).notes[0]).toContain('sys_script could not be read');

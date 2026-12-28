@@ -220,7 +220,7 @@ auth
 
 // Interactive commands print their own output; keep the request logging out of the way unless asked for.
 program.hook('preAction', (_cmd, action) => {
-  if (['doctor', 'run', 'report', 'capabilities'].includes(action.name()) && !process.env.NOWAIKIT_LOG_LEVEL) {
+  if ((['doctor', 'run', 'report', 'capabilities'].includes(action.name()) || ['standards', 'schedule'].includes(action.parent?.name() ?? '')) && !process.env.NOWAIKIT_LOG_LEVEL) {
     process.env.NOWAIKIT_LOG_LEVEL = 'warn';
   }
 });

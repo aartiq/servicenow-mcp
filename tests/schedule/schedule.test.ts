@@ -81,6 +81,12 @@ describe('what changed since last time', () => {
     const c = compareRegisters({ findings: [f('Table incident has no active owner')] }, { findings: [f('Table change_request misses an index')] });
     expect(c).toMatchObject({ still_open: 0 }); expect(c.new).toHaveLength(1);
   });
+  it('matches a reworded finding that kept its ID, and not two that share only a number', () => {
+    const g = (id: string, title: string) => ({ ...f(title), id });
+    const c = compareRegisters({ findings: [g('KEV-01', 'All KEV deadlines missed'), g('SEC-02', 'Orphaned roles')] }, { findings: [g('KEV-01', 'Every KEV item missed its CISA due date'), g('SEC-02', 'Expired certificate')] });
+    expect(c.still_open).toBe(1);
+    expect(c.new.map((x) => x.title)).toEqual(['Expired certificate']);
+  });
   it('says so on the first run', () => expect(changesMarkdown(null)).toContain('first run'));
   it('keeps a report without headings out of the changes section', () => expect(withChanges('[HIGH] Something', null)).toContain('## Report\n\n[HIGH] Something'));
   it('puts the changes after the title', () => expect(withChanges('# Health\n\n## Summary\ntext', null)).toMatch(/^# Health\n\n## What changed since last time[\s\S]*## Summary/));
