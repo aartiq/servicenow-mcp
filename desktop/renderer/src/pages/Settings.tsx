@@ -3,6 +3,7 @@ import type { AppSettings, AiProviderId, ThemeMode, ThemeAccent, AppInstance, Pa
 import { useTheme } from '../App.js';
 import { PROVIDER_ICONS } from '../components/ProviderIcons.js';
 import { api as unifiedApi } from '../api.js';
+import { installedModels, pickInstalled, type LocalModels, type LocalProvider } from '../local-models';
 
 interface Props {
   settings: AppSettings;
@@ -199,21 +200,9 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string; d
     { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Free' },
     { value: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra', desc: 'Free' },
   ],
-  ollama: [
-    { value: 'qwen3.8:latest', label: 'Qwen 3.8 27B', desc: 'Best local tool use' },
-    { value: 'gemma4:latest', label: 'Gemma 4', desc: 'Google open model' },
-    { value: 'gpt-oss:20b', label: 'gpt-oss 20B', desc: 'OpenAI open model' },
-    { value: 'deepseek-v4.1-flash:latest', label: 'DeepSeek V4.1 Flash', desc: 'Fast reasoning' },
-    { value: 'llama3.3:latest', label: 'Llama 3.3 70B', desc: 'Proven general model' },
-  ],
-  lmstudio: [
-    { value: 'llama-3.3-70b',         label: 'Llama 3.3 70B',    desc: 'Best quality open model' },
-    { value: 'qwen3.8-27b',              label: 'Qwen 3.8 27B',        desc: 'Strong multilingual reasoning' },
-    { value: 'deepseek-r1-distill',   label: 'DeepSeek R1 Distill', desc: 'Reasoning distilled model' },
-    { value: 'gemma-4-12b',            label: 'Gemma 4 12B',       desc: 'Google open model' },
-    { value: 'phi-4',                 label: 'Phi-4',            desc: 'Microsoft compact model' },
-    { value: 'mistral-7b',            label: 'Mistral 7B',       desc: 'Efficient general-purpose' },
-  ],
+  // Filled with what is installed on this computer (local-models.ts).
+  ollama: [],
+  lmstudio: [],
 };
 
 const ACCENTS: { id: ThemeAccent; color: string; label: string }[] = [
@@ -247,6 +236,10 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
   // Local provider state (Ollama, LM Studio)
   const [detectedModels, setDetectedModels] = useState<{ value: string; label: string }[]>([]);
   const [detecting,      setDetecting]      = useState(false);
+  const [local,          setLocal]          = useState<Partial<Record<AiProviderId, LocalModels>>>({});
+  React.useEffect(() => {
+    for (const id of LOCAL_PROVIDERS) void installedModels(id as LocalProvider, settings.providers[id]?.baseUrl).then(found => setLocal(l => ({ ...l, [id]: found })));
+  }, [settings]);
 
   // Reset test result when key or tab changes
   function resetTest() { setTestResult(null); }
@@ -496,7 +489,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12 }}>
           <div style={{ fontSize:'0.7rem', fontWeight:700, color:'var(--dim)', textTransform:'uppercase', letterSpacing:'0.08em' }}>AI Providers</div>
           <div style={{ fontSize:'0.72rem', color:'var(--dim)' }}>
-            {PROVIDERS.filter(p => LOCAL_PROVIDERS.has(p.id) || draft.providers[p.id]?.apiKey).length}/{PROVIDERS.length} connected
+            {PROVIDERS.filter(p => LOCAL_PROVIDERS.has(p.id) ? local[p.id]?.running : draft.providers[p.id]?.apiKey).length}/{PROVIDERS.length} connected
           </div>
         </div>
 
@@ -519,7 +512,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
             const isLocal = LOCAL_PROVIDERS.has(p.id);
             const hasKey = isLocal || Boolean(draft.providers[p.id]?.apiKey);
             const isExpanded = tab === p.id;
-            const providerModels = MODELS_BY_PROVIDER[p.id];
+            const providerModels = isLocal ? (local[p.id]?.models ?? []).map(m => ({ ...m, desc: 'Installed' })) : MODELS_BY_PROVIDER[p.id];
             const prov = draft.providers[p.id];
 
             return (
@@ -534,7 +527,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                     setTab(p.id);
                     setDraft(d => {
                       const updated = { ...d, activeProvider: p.id };
-                      if (!MODELS_BY_PROVIDER[p.id].find(m => m.value === d.model)) updated.model = MODELS_BY_PROVIDER[p.id][0].value;
+                      updated.model = pickInstalled(providerModels, d.model);
                       return updated;
                     });
                     setSignInMode('none'); resetTest(); setShowKey(false); setDetectedModels([]);
@@ -555,7 +548,9 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontWeight:600, fontSize:'0.9rem', color:'var(--text)' }}>{p.label}</div>
                     <div style={{ fontSize:'0.75rem', color:'var(--text2)', marginTop:1 }}>
-                      {hasKey
+                      {isLocal
+                        ? local[p.id]?.running ? `Running · ${local[p.id]?.models.length || 'no'} model${local[p.id]?.models.length === 1 ? '' : 's'} installed` : local[p.id] ? 'Not running' : 'Checking'
+                        : hasKey
                         ? `Connected · ${providerModels.find(m => m.value === (draft.activeProvider === p.id ? draft.model : providerModels[0].value))?.label ?? providerModels[0].label}`
                         : 'Not configured'}
                     </div>

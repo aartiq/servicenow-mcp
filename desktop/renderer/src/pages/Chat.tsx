@@ -4,6 +4,7 @@ import { PROVIDER_ICONS } from '../components/ProviderIcons.js';
 import { api as unifiedApi } from '../api.js';
 import { useTheme } from '../App.js';
 import McpAppFrame, { viewUriOf, isAppOnlyTool } from '../components/McpAppFrame.js';
+import { installedModels, localName, pickInstalled, type LocalModels, type LocalProvider } from '../local-models';
 
 // ── Message types (Anthropic format, used across all providers) ───────────────
 type CPText   = { type: 'text'; text: string };
@@ -212,21 +213,9 @@ const MODELS_BY_PROVIDER: Record<AiProviderId, { value: string; label: string }[
     { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B' },
     { value: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra' },
   ],
-  ollama: [
-    { value: 'qwen3.8:latest', label: 'Qwen 3.8 27B' },
-    { value: 'gemma4:latest', label: 'Gemma 4' },
-    { value: 'gpt-oss:20b', label: 'gpt-oss 20B' },
-    { value: 'deepseek-v4.1-flash:latest', label: 'DeepSeek V4.1 Flash' },
-    { value: 'llama3.3:latest', label: 'Llama 3.3 70B' },
-  ],
-  lmstudio: [
-    { value: 'llama-3.3-70b',         label: 'Llama 3.3 70B' },
-    { value: 'qwen3.8-27b',              label: 'Qwen 3.8 27B' },
-    { value: 'deepseek-r1-distill',   label: 'DeepSeek R1 Distill' },
-    { value: 'gemma-4-12b',            label: 'Gemma 4 12B' },
-    { value: 'phi-4',                 label: 'Phi-4' },
-    { value: 'mistral-7b',            label: 'Mistral 7B' },
-  ],
+  // Filled with what is installed on this computer (local-models.ts).
+  ollama: [],
+  lmstudio: [],
 };
 
 const SUGGESTIONS = [
@@ -518,6 +507,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
   const [input,     setInput]     = useState('');
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState('');
+  const [local,     setLocal]     = useState<Partial<Record<AiProviderId, LocalModels>>>({});
 
   // Slash-command tool picker
   const [allTools,    setAllTools]    = useState<ToolDef[]>([]);
@@ -542,12 +532,24 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
   // Sync model when provider changes: load saved history for that provider
   useEffect(() => {
     const models = MODELS_BY_PROVIDER[provider];
-    const firstModel = models[0].value;
-    if (!models.find(m => m.value === model)) setModel(firstModel);
+    if (!LOCAL_PROVIDERS.has(provider) && !models.find(m => m.value === model)) setModel(models[0].value);
     // Load saved history for this provider (or empty if none)
     setMessages(loadChatHistory(provider));
     setError('');
     prevProviderRef.current = provider;
+  }, [provider]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ask Ollama and LM Studio what they have, at the start and each time one is opened.
+  useEffect(() => {
+    let current = true;
+    for (const id of LOCAL_PROVIDERS) {
+      void installedModels(id as LocalProvider, settings.providers[id]?.baseUrl).then(found => {
+        if (!current) return;
+        setLocal(l => ({ ...l, [id]: found }));
+        if (id === provider) setModel(m => pickInstalled(found.models, m, settings.model));
+      });
+    }
+    return () => { current = false; };
   }, [provider]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
@@ -576,6 +578,8 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
 
   const activeProvider = settings.providers[provider];
   const isLocal  = LOCAL_PROVIDERS.has(provider);
+  const localState = isLocal ? local[provider] : undefined;
+  const choices  = isLocal ? localState?.models ?? [] : MODELS_BY_PROVIDER[provider];
   const hasKey   = isLocal || Boolean(activeProvider?.apiKey) || activeProvider?.authMethod === 'login';
   const active   = instances.find(i => i.active);
   const displayItems = toDisplayItems(messages);
@@ -614,6 +618,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
   async function send(text?: string) {
     const userText = (text ?? input).trim();
     if (!userText || loading) return;
+    if (isLocal && !choices.some(c => c.value === model)) { setError('Choose a model first.'); return; }
     setInput('');
     setError('');
     setSlashOpen(false);
@@ -729,7 +734,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
           {/* Provider selector */}
           <div style={{ display:'flex', border:'1px solid var(--border)', borderRadius:6, overflow:'hidden' }}>
             {PROVIDER_META.map(p => {
-              const hasProviderKey = LOCAL_PROVIDERS.has(p.id) || Boolean(settings.providers[p.id]?.apiKey);
+              const hasProviderKey = LOCAL_PROVIDERS.has(p.id) ? Boolean(local[p.id]?.models.length) : Boolean(settings.providers[p.id]?.apiKey);
               return (
                 <button key={p.id} onClick={() => setProvider(p.id)} style={{
                   padding:'5px 12px', border:'none', fontSize:'0.78rem', cursor:'pointer',
@@ -746,7 +751,8 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
           </div>
           {/* Model selector */}
           <select value={model} onChange={e => setModel(e.target.value)} style={selectStyle}>
-            {MODELS_BY_PROVIDER[provider].map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            {choices.length === 0 && <option value="">{localState ? 'No models' : 'Looking for models'}</option>}
+            {choices.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
           {messages.length > 0 && (<>
             <button className="btn-ghost" onClick={() => { clearChatHistory(provider); setMessages([]); setError(''); }} style={{ padding:'6px 14px', fontSize:'0.8rem' }}>New Chat</button>
@@ -758,6 +764,14 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
       {!hasKey && !isLocal && (
         <div style={{ background:'rgba(251,191,36,0.1)', border:'1px solid rgba(251,191,36,0.3)', borderRadius:8, padding:'12px 16px', marginBottom:16, fontSize:'0.875rem', color:'var(--yellow)' }}>
           No API key for <strong>{PROVIDER_META.find(p => p.id === provider)?.label}</strong>. Go to <strong>Settings → AI Providers</strong> to add your key.
+        </div>
+      )}
+
+      {isLocal && localState && localState.models.length === 0 && (
+        <div style={{ background:'rgba(251,191,36,0.1)', border:'1px solid rgba(251,191,36,0.3)', borderRadius:8, padding:'12px 16px', marginBottom:16, fontSize:'0.875rem', color:'var(--yellow)' }}>
+          {localState.running
+            ? `${localName(provider as LocalProvider)} is running but has no model to chat with. Download one there, then open this tab again.`
+            : `${localName(provider as LocalProvider)} isn't running on this computer. Start it, then open this tab again.`}
         </div>
       )}
 
