@@ -8,9 +8,9 @@
  *
  * Tier 0 (Read):  get_current_update_set, list_update_sets, preview_update_set
  * Tier 3 (Script): create_update_set, switch_update_set, complete_update_set,
- *                   export_update_set, retrieve_remote_update_set
+ *                   export_update_set (moving a set between instances: promote.ts)
  *
- * ServiceNow tables: sys_update_set, sys_update_xml, sys_remote_update_set
+ * ServiceNow tables: sys_update_set, sys_update_xml
  */
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';

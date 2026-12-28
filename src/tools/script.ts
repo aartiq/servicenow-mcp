@@ -168,7 +168,7 @@ export function getScriptToolDefinitions() {
     },
     {
       name: 'commit_changeset',
-      description: 'Mark an update set complete by setting its state to complete on sys_update_set, the same change complete_update_set makes. It does not move the update set to another instance or commit a retrieved update set. Returns the updated record. Use preview_update_set to review it first and export_update_set to get the XML for another instance. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
+      description: 'Mark an update set complete by setting its state to complete on sys_update_set, the same change complete_update_set makes. It does not move the update set to another instance or commit a retrieved update set. Returns the updated record. Use preview_update_set to review it first, and retrieve_update_set on the target instance to move it there. Requires WRITE_ENABLED=true and SCRIPTING_ENABLED=true.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -441,6 +441,13 @@ const ALL_TOOLS = withDescriptions([
 
 // ─── Dynamic tool discovery (search_tools) ──────────────────────────────────────
 
+/**
+ * Claude Code defers MCP tools behind its own tool search. In lean mode these two are the way to every
+ * other tool, so they ask to be loaded upfront. Other clients ignore the key.
+ * https://code.claude.com/docs/en/mcp (Mark a tool to load upfront or stay deferred)
+ */
+const loadUpfront = <T extends object>(tool: T) => ({ ...tool, _meta: { 'anthropic/alwaysLoad': true } });
+
 const SEARCH_TOOLS_DEF = {
   name: 'search_tools',
   description: 'Search the full NowAIKit tool catalog (500+ tools) by keyword to discover the right tool without loading every definition. Returns matching tool names + descriptions ranked by relevance. Use this FIRST when you are unsure which tool to call. Especially useful with MCP_TOOL_DISCOVERY=lean, which exposes only a small core set plus this search.',
@@ -732,7 +739,7 @@ function selectTools() {
   // Lean discovery mode: expose only a small core set + search_tools to keep
   // the tool list small; the model uses search_tools to find the rest.
   if (discovery === 'lean') {
-    return [SEARCH_TOOLS_DEF, RUN_TOOL_DEF, ...ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name))];
+    return [loadUpfront(SEARCH_TOOLS_DEF), loadUpfront(RUN_TOOL_DEF), ...ALL_TOOLS.filter((t) => LEAN_CORE_TOOL_NAMES.has(t.name))];
   }
 
   if (packageName === 'full') {

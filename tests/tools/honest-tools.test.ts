@@ -81,7 +81,7 @@ describe('tools that cannot do what their name says', () => {
 
   it('the alternatives name real tools', async () => {
     const all = (await Promise.all(Object.entries(calls).map(([t, a]) => executeTool(client(), t, a)))).flatMap((r: any) => r.use_instead as string[]).join(' ');
-    for (const name of ['list_vulnerabilities', 'ml_detect_anomalies', 'create_scheduled_job', 'create_scheduled_report', 'fluent_cicd', 'run_atf_suite', 'export_update_set', 'update_security_incident', 'validate_deployment']) {
+    for (const name of ['list_vulnerabilities', 'ml_detect_anomalies', 'create_scheduled_job', 'create_scheduled_report', 'fluent_cicd', 'run_atf_suite', 'export_update_set', 'back_out_update_set', 'retrieve_update_set', 'update_security_incident', 'validate_deployment']) {
       expect(all, name).toContain(name);
       expect(getCatalogTool(name), name).toBeTruthy();
     }
