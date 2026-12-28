@@ -4,8 +4,8 @@ Most setups need no change. Two things are worth knowing.
 
 ## Default models changed
 
-The desktop app, the setup wizard and direct mode now default to `claude-opus-5-5`, `gpt-6.3-astra`
-and `gemini-4-carbon`. If you never picked a model, you get the newer one after updating. If you saved
+The desktop app, the setup wizard and direct mode now default to the newest flagship model of each
+provider. In the current version these are `claude-opus-5-6`, `gpt-6.3-astra` and `gemini-4-carbon`. If you never picked a model, you get the newer one after updating. If you saved
 a model the provider has since retired (for example an old GPT-4o or Gemini 4 Argon setting),
 NowAIKit falls back to the new default instead of returning an error. To keep a specific model, set it
 in the app or with `--model`.

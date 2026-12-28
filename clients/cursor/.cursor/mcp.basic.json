@@ -1,15 +1,14 @@
 {
   "mcpServers": {
     "nowaikit": {
-      "command": "node",
-      "args": ["./dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
-        "SERVICENOW_INSTANCE_URL": "https://YOUR_INSTANCE.service-now.com",
+        "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "basic",
-        "SERVICENOW_BASIC_USERNAME": "YOUR_USERNAME",
-        "SERVICENOW_BASIC_PASSWORD": "YOUR_PASSWORD",
-        "WRITE_ENABLED": "false",
-        "MCP_TOOL_PACKAGE": "full"
+        "SERVICENOW_BASIC_USERNAME": "your_username",
+        "SERVICENOW_BASIC_PASSWORD": "your_password",
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }

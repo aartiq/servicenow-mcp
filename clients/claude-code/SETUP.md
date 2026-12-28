@@ -1,116 +1,86 @@
-# Claude Code Setup Guide
+# Claude Code setup
 
-Set up the ServiceNow MCP server with Claude Code (the CLI).
+Connect Claude Code to ServiceNow with NowAIKit. You need Node.js 20 or later.
 
-## Prerequisites
+## The quick way
 
-- Node.js 20+ (`node --version`)
-- Claude Code installed (`npm install -g @anthropic-ai/claude-code` or via package manager)
-- ServiceNow instance URL and credentials
-
-## Step 1: Build the Server
+Save your instance once, then add NowAIKit. No credentials go in the Claude Code config:
 
 ```bash
-git clone https://github.com/aartiq/nowaikit.git
-cd nowaikit
-npm install
-npm run build
+npm install -g nowaikit
+nowaikit setup
+claude mcp add nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
 ```
 
-## Step 2: Register with Claude Code
+`nowaikit setup` can also add it for you. With OAuth, run `nowaikit auth login` once to sign in as yourself.
 
-### Basic Auth
+Or install the plugin, which brings the skills too:
+
+```
+/plugin marketplace add aartiq/servicenow-mcp
+/plugin install nowaikit@nowaikit
+```
+
+## Pass the settings yourself
+
+Everything after `--` is the command Claude Code runs. Add `--scope user` before `-e` to use NowAIKit in every
+project.
+
+Basic auth:
 
 ```bash
-claude mcp add servicenow \
-  --command "node" \
-  --args "/absolute/path/to/nowaikit/dist/server.js" \
-  --env SERVICENOW_INSTANCE_URL="https://yourinstance.service-now.com" \
-  --env SERVICENOW_AUTH_METHOD="basic" \
-  --env SERVICENOW_BASIC_USERNAME="your_username" \
-  --env SERVICENOW_BASIC_PASSWORD="your_password" \
-  --env WRITE_ENABLED="false"
+claude mcp add nowaikit \
+  -e SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com \
+  -e SERVICENOW_AUTH_METHOD=basic \
+  -e SERVICENOW_BASIC_USERNAME=your_username \
+  -e SERVICENOW_BASIC_PASSWORD=your_password \
+  -e MCP_TOOL_DISCOVERY=lean \
+  -- npx -y nowaikit
 ```
 
-### OAuth (Recommended for Production)
+OAuth with a service account:
 
 ```bash
-claude mcp add servicenow \
-  --command "node" \
-  --args "/absolute/path/to/nowaikit/dist/server.js" \
-  --env SERVICENOW_INSTANCE_URL="https://yourinstance.service-now.com" \
-  --env SERVICENOW_AUTH_METHOD="oauth" \
-  --env SERVICENOW_OAUTH_CLIENT_ID="your_client_id" \
-  --env SERVICENOW_OAUTH_CLIENT_SECRET="your_client_secret" \
-  --env SERVICENOW_OAUTH_USERNAME="your_username" \
-  --env SERVICENOW_OAUTH_PASSWORD="your_password" \
-  --env WRITE_ENABLED="false"
+claude mcp add nowaikit \
+  -e SERVICENOW_INSTANCE_URL=https://yourinstance.service-now.com \
+  -e SERVICENOW_AUTH_METHOD=oauth \
+  -e SERVICENOW_OAUTH_CLIENT_ID=your_client_id \
+  -e SERVICENOW_OAUTH_CLIENT_SECRET=your_client_secret \
+  -e SERVICENOW_OAUTH_USERNAME=your_username \
+  -e SERVICENOW_OAUTH_PASSWORD=your_password \
+  -e MCP_TOOL_DISCOVERY=lean \
+  -- npx -y nowaikit
 ```
 
-## Step 3: Verify
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+instead, use `-e MCP_TOOL_PACKAGE=service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
+
+## Allow changes
+
+NowAIKit starts read-only. To let it create and update records, add it again with `--allow-write` at the end:
 
 ```bash
-claude mcp list
-# Should show: servicenow — node dist/server.js
+claude mcp remove nowaikit
+claude mcp add nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit --allow-write
 ```
 
-## Step 4: Test in a Session
+## Check it
 
-Start Claude Code in a directory and try:
+`claude mcp list` should show `nowaikit` as connected. Then ask in a session:
 
 ```
 List my 5 most recent open incidents
 ```
 
-```
-Search the knowledge base for "password reset"
-```
+## Run a build from this repository
 
-```
-Show me all active P1 and P2 incidents
-```
-
-## Enable Write Operations
-
-To create and update records:
-
-```bash
-claude mcp remove servicenow
-claude mcp add servicenow \
-  --command "node" \
-  --args "/absolute/path/to/nowaikit/dist/server.js" \
-  --env SERVICENOW_INSTANCE_URL="https://yourinstance.service-now.com" \
-  --env SERVICENOW_AUTH_METHOD="basic" \
-  --env SERVICENOW_BASIC_USERNAME="your_username" \
-  --env SERVICENOW_BASIC_PASSWORD="your_password" \
-  --env WRITE_ENABLED="true"
-```
-
-## Role-Based Tool Packages
-
-Use `MCP_TOOL_PACKAGE` to load only the tools relevant to your workflow:
-
-```bash
-# Service desk tools only
---env MCP_TOOL_PACKAGE="service_desk"
-
-# Platform developer tools (scripting + ATF)
---env MCP_TOOL_PACKAGE="platform_developer" \
---env SCRIPTING_ENABLED="true" \
---env ATF_ENABLED="true"
-
-# Now Assist / AI tools
---env MCP_TOOL_PACKAGE="ai_developer" \
---env NOW_ASSIST_ENABLED="true"
-```
-
-See [../../docs/TOOL_PACKAGES.md](../../docs/TOOL_PACKAGES.md) for all packages.
+Run `npm install && npm run build`, then end the command with `-- node /absolute/path/to/nowaikit/dist/server.js`.
 
 ## Troubleshooting
 
+Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
+
 | Problem | Solution |
 |---------|----------|
-| `command not found: claude` | Install Claude Code first |
-| MCP server not found | Use absolute path to `dist/server.js` |
-| Auth errors | Check instance URL (no trailing slash) and credentials |
-| No tools shown | Run `npm run build` to compile the server |
+| `nowaikit` is not connected | Check that `npx -y nowaikit --version` runs in a terminal |
+| Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |

@@ -1,61 +1,50 @@
-# VS Code Setup Guide
+# VS Code setup
 
-Configure the ServiceNow MCP server with VS Code using GitHub Copilot or Claude for VS Code.
+Connect GitHub Copilot in VS Code to ServiceNow with NowAIKit. It works in Copilot Chat's agent mode.
 
-## Prerequisites
-
-- Node.js 20+ and the server built (`npm install && npm run build` from repo root)
-- VS Code with one of:
-  - [GitHub Copilot](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot) extension
-  - [Claude for VS Code](https://marketplace.visualstudio.com/items?itemName=Anthropic.claude-vscode) extension (if available)
-
-## Step 1: Create the MCP Config
-
-Create `.vscode/mcp.json` in your workspace (or run `nowaikit setup`, which writes the config to your
-VS Code user profile for you):
+## The quick way
 
 ```bash
-mkdir -p .vscode
-touch .vscode/mcp.json
+npm install -g nowaikit
+nowaikit setup     # connects to ServiceNow and writes the config for you
+nowaikit doctor    # checks the instance, sign-in, roles and config
 ```
 
-The examples below run from a clone of the repository. With the npm package, use `"command": "npx"` and
-`"args": ["-y", "nowaikit"]` instead.
+Use the steps below if you'd rather edit the config yourself. You need Node.js 20 or later.
 
-## Step 2: Edit the Config
+## Edit the config yourself
 
-### Basic Auth
+Current VS Code reads `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`), which applies to every
+workspace. For a team, put the same block in `.mcp.json` at the workspace root.
 
-Edit `.vscode/mcp.json`:
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "nowaikit": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "basic",
         "SERVICENOW_BASIC_USERNAME": "your_username",
         "SERVICENOW_BASIC_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false",
-        "MCP_TOOL_PACKAGE": "full"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-### OAuth
+With OAuth:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "nowaikit": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/servicenow-mcp/dist/server.js"],
+      "command": "npx",
+      "args": ["-y", "nowaikit"],
       "env": {
         "SERVICENOW_INSTANCE_URL": "https://yourinstance.service-now.com",
         "SERVICENOW_AUTH_METHOD": "oauth",
@@ -63,72 +52,46 @@ Edit `.vscode/mcp.json`:
         "SERVICENOW_OAUTH_CLIENT_SECRET": "your_client_secret",
         "SERVICENOW_OAUTH_USERNAME": "your_username",
         "SERVICENOW_OAUTH_PASSWORD": "your_password",
-        "WRITE_ENABLED": "false"
+        "MCP_TOOL_DISCOVERY": "lean"
       }
     }
   }
 }
 ```
 
-> **Note**: The VS Code MCP config format uses `"servers"` (not `"mcpServers"`) and requires `"type": "stdio"`.
+Older VS Code versions read `.vscode/mcp.json` instead. The block is the same, with `servers` in place of
+`mcpServers`.
 
-## Step 3: Install Recommended Extensions
+OAuth here signs in with a service account. To sign in as yourself, run `nowaikit setup`, choose OAuth, then
+run `nowaikit auth login`. No username or password goes in the config.
 
-Copy the extensions recommendation file:
-```bash
-cp /path/to/nowaikit/clients/vscode/.vscode/extensions.json .vscode/extensions.json
-```
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+instead, set `MCP_TOOL_PACKAGE`, for example `service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
 
-VS Code will prompt you to install: GitHub Copilot, GitHub Copilot Chat.
+## Allow changes
 
-## Step 4: Verify
+NowAIKit starts read-only. Add `"WRITE_ENABLED": "true"` to `env`, or `"--allow-write"` to `args`, and restart
+the client. The other permissions are in the [configuration reference](../../docs/CONFIGURATION.md).
 
-With the Copilot extension installed:
-1. Open VS Code Copilot Chat (Ctrl+Shift+I or Cmd+Shift+I)
-2. The chat interface should now have access to ServiceNow tools
-3. If using Claude extension: open the Claude chat panel
+## Check it
 
-## Step 5: Test
-
-In Copilot Chat or Claude chat, try:
+Open Copilot Chat, choose agent mode and look for NowAIKit in the tools list. Then ask:
 
 ```
-@servicenow List my open incidents
+List my open incidents
 ```
 
-```
-@servicenow Search the knowledge base for VPN troubleshooting
-```
+## Run a build from this repository
 
-## Using Workspace Variables
-
-You can use VS Code workspace variables in the config:
-
-```json
-"args": ["${workspaceFolder}/dist/server.js"]
-```
-
-This is useful if the nowaikit repo is the workspace root.
-
-## Using Environment Variables for Credentials
-
-Reference system environment variables:
-```json
-"SERVICENOW_BASIC_USERNAME": "${env:SN_USERNAME}",
-"SERVICENOW_BASIC_PASSWORD": "${env:SN_PASSWORD}"
-```
-
-Set these in your shell profile (`~/.zshrc`, `~/.bashrc`):
-```bash
-export SN_USERNAME=your_username
-export SN_PASSWORD=your_password
-```
+Run `npm install && npm run build`, then use `"command": "node"` and
+`"args": ["/absolute/path/to/nowaikit/dist/server.js"]`. The path has to be absolute.
 
 ## Troubleshooting
 
+Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
+
 | Problem | Solution |
 |---------|----------|
-| MCP server not found | Check the absolute path to `dist/server.js` |
-| Auth errors | Verify instance URL has no trailing slash |
-| Tools not available | Restart VS Code after editing `.vscode/mcp.json` |
-| Extension not working | Ensure GitHub Copilot subscription is active |
+| NowAIKit is not in the tools list | Restart VS Code after editing the config, and check that agent mode is on |
+| Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |
+| Copilot does not answer | Check that your GitHub Copilot subscription is active |
