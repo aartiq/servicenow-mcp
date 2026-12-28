@@ -203,7 +203,8 @@ describe('scores in the text', () => {
     const { parseMarkdown } = await import('../../src/reports/parser.js');
     const d = parseMarkdown('# Scan\n\nScore: 62/100\n\n## Executive Summary\n\nAll fine.\n\n- Area score: Jobs 48/100\n- Fix the jobs\n', options);
     expect(d.executiveSummary).toBe('All fine.\n- Fix the jobs');
-    expect(d.sections[0]!.content.trim()).toBe('');
+    expect(d.sections.map((x) => x.title)).toEqual(['Executive Summary']);
+    expect(d.sections.some((x) => x.content.includes('62/100') || x.content.includes('48/100'))).toBe(false);
     expect(d.metrics).toMatchObject({ score: 62, areaScores: [{ area: 'Jobs', score: 48 }] });
   });
   it('keeps the scores of later chapters in a combined report', async () => {
