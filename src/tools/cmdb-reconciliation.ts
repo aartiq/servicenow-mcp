@@ -12,6 +12,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { requireCmdbWrite } from '../utils/permissions.js';
+import { more, totalBehind, tryCount } from '../utils/counts.js';
 
 export function getCmdbReconciliationToolDefinitions() {
   return [
@@ -175,6 +176,8 @@ export async function executeCmdbReconciliationToolCall(
         ci_class: ciClass,
         match_fields: matchFields,
         scanned: resp.records.length,
+        ...more(resp),
+        ...(resp.has_more ? { note: `Only ${resp.records.length} CIs were compared and more match, so there may be more duplicates. Raise limit (up to 1000) or narrow ci_class.` } : {}),
         duplicate_groups: duplicates.length,
         duplicates,
       };
@@ -209,6 +212,8 @@ export async function executeCmdbReconciliationToolCall(
       return {
         ci_class: ciClass,
         scanned: ciResp.records.length,
+        ...more(ciResp),
+        ...(ciResp.has_more ? { note: `Only ${ciResp.records.length} CIs were checked and more match, so there may be more orphans. Raise limit or narrow ci_class.` } : {}),
         orphan_count: orphans.length,
         orphans,
       };
@@ -238,7 +243,8 @@ export async function executeCmdbReconciliationToolCall(
       return {
         ci_class: ciClass,
         days_threshold: daysThreshold,
-        stale_count: resp.count,
+        stale_count: await totalBehind(client, ciClass, query, resp, limit),
+        returned: resp.count,
         stale_cis: resp.records,
         ...(model !== 'legacy' ? { lifecycle_model: model } : {}),
       };
@@ -300,9 +306,17 @@ export async function executeCmdbReconciliationToolCall(
                 await client.updateRecord('cmdb_rel_ci', String(rel.sys_id), { child: survivorId });
               }
 
+              // At most 200 per side are moved in one call, so say what is still on the duplicate.
+              let left = '';
+              if (parentRels.count >= 200 || childRels.count >= 200) {
+                const rest = await tryCount(client, 'cmdb_rel_ci', `parent=${qv(dupId)}^ORchild=${qv(dupId)}`);
+                if (rest.count === null) left = '; more may remain on the duplicate, because one call moves at most 200 per side';
+                else if (rest.count > 0) left = `; ${rest.count} still on the duplicate, because one call moves at most 200 per side. Run it again to move the rest`;
+              }
+
               // Retire the duplicate
               await client.updateRecord('cmdb_ci', dupId, retire.fields);
-              results.push({ sys_id: dupId, action: 'retire', status: 'completed', detail: `Retired; ${parentRels.count + childRels.count} relationships moved to survivor` });
+              results.push({ sys_id: dupId, action: 'retire', status: 'completed', detail: `Retired; ${parentRels.count + childRels.count} relationships moved to survivor${left}` });
             }
           }
           break;

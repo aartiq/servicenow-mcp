@@ -11,6 +11,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 import { qv } from '../utils/query.js';
+import { countRecords } from '../utils/counts.js';
 
 export const DECISION_TYPES = ['allow', 'deny'] as const;
 export const STRICT_DENY_PROPERTY = 'glide.security.acl_with_invalid_roles_strict_deny';
@@ -90,8 +91,7 @@ export interface AclPostureOptions {
 
 async function count(client: ServiceNowClient, table: string, query: string): Promise<number | string> {
   try {
-    const rows = await client.runStats(table, { query });
-    return Number(rows[0]?.stats?.count ?? 0);
+    return await countRecords(client, table, query);
   } catch (err) {
     return /invalid table/i.test(errText(err)) ? 'not available' : 'no access';
   }

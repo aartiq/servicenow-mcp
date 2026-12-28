@@ -16,6 +16,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { queryAll, queryIn } from '../utils/counts.js';
 
 const SYS_ID_RE = /^[0-9a-f]{32}$/;
 /** wm_task states that still need work (not Closed Complete 3, Closed Incomplete 4, Cancelled 7). */
@@ -333,7 +334,7 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
         const groups = new Map<string, string>();
         for (const t of work.records || []) for (const g of [t.dispatch_group, t.assignment_group]) if (val(g) && groups.size < 5) groups.set(val(g), disp(g));
         if (!groups.size) return { groups: [], members: [], note: 'No open field service work has a dispatch or assignment group, so there is no one to check. Pass a group or a crew.' };
-        const r = await client.queryRecords({ table: 'sys_user_grmember', query: `groupIN${[...groups.keys()].join(',')}^user.active=true`, fields: 'user,group', limit: 500, displayValue: 'all' });
+        const r = await queryAll(client, { table: 'sys_user_grmember', query: `groupIN${[...groups.keys()].join(',')}^user.active=true`, fields: 'user,group', displayValue: 'all' }, 2000);
         const seen = new Set<string>();
         for (const m of r.records || []) { const id = val(m.user); if (id && !seen.has(id)) { seen.add(id); members.push({ sys_id: id, name: disp(m.user), group: disp(m.group) }); } }
         source = { groups: [...groups.values()], scope: 'groups with open field work' };
@@ -344,15 +345,15 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
         source = { crew: crewId };
       } else {
         const groupId = await resolveRef(client, 'sys_user_group', args.group, ['name'], 'group');
-        const r = await client.queryRecords({ table: 'sys_user_grmember', query: `group=${groupId}^user.active=true`, fields: 'user', limit: 200, displayValue: 'all' });
+        const r = await queryAll(client, { table: 'sys_user_grmember', query: `group=${groupId}^user.active=true`, fields: 'user', displayValue: 'all' }, 2000);
         members = (r.records || []).map((m) => ({ sys_id: val(m.user), name: disp(m.user) }));
         source = { group: groupId };
       }
       if (!members.length) return { ...source, members: [], note: 'No active members found.' };
-      const ids = members.map((m) => m.sys_id).join(',');
+      const ids = members.map((m) => m.sys_id);
       const [open, upcoming] = await Promise.all([
-        client.queryRecords({ table: 'wm_task', query: `assigned_toIN${ids}^stateIN12,16,17,18`, fields: 'assigned_to,state', limit: 1000 }),
-        client.queryRecords({ table: 'wm_task', query: `assigned_toIN${ids}^${OPEN_TASK}^window_startRELATIVELT@hour@ahead@${hours}^ORDERBYwindow_start`, fields: 'assigned_to,number,window_start,window_end,location', limit: 500, displayValue: 'all' }),
+        queryIn(client, { table: 'wm_task', query: 'stateIN12,16,17,18', fields: 'assigned_to,state' }, 'assigned_to', ids, 20_000),
+        queryIn(client, { table: 'wm_task', query: `${OPEN_TASK}^window_startRELATIVELT@hour@ahead@${hours}^ORDERBYwindow_start`, fields: 'assigned_to,number,window_start,window_end,location', displayValue: 'all' }, 'assigned_to', ids, 20_000),
       ]);
       const openCount = new Map<string, number>();
       for (const t of open.records || []) openCount.set(val(t.assigned_to), (openCount.get(val(t.assigned_to)) || 0) + 1);
@@ -363,28 +364,29 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
       }
       const rows = members.map((m) => ({ ...m, open_assigned_tasks: openCount.get(m.sys_id) || 0, scheduled_next_hours: upcomingBy.get(m.sys_id) || [] }))
         .sort((a, b) => a.open_assigned_tasks - b.open_assigned_tasks);
-      return { ...source, look_ahead_hours: hours, members: rows, note: 'Sorted by fewest open tasks. Shifts and on-call cover: use get_on_call_now. Skills and territories are not checked here.' };
+      return { ...source, look_ahead_hours: hours, members: rows, ...(open.truncated || upcoming.truncated ? { partial: true } : {}), note: 'Sorted by fewest open tasks. Shifts and on-call cover: use get_on_call_now. Skills and territories are not checked here.' };
     }
 
     case 'fsm_parts_availability': {
       if (!args.model) {
         // No model given: check every part with open demand on open field work, worst shortfall first.
         if (!(await tableExists(client, 'sm_part_requirement'))) return { parts: [], note: 'Part requirements (sm_part_requirement) are not installed, so there is no open demand to check.' };
-        const open = await client.queryRecords({ table: 'sm_part_requirement', query: 'delivered=false^service_order_task.stateNOT IN3,4,7^modelISNOTEMPTY', fields: 'model', limit: 500, displayValue: 'all' });
-        const models = new Map<string, string>();
-        for (const r of open.records || []) if (val(r.model) && models.size < 15) models.set(val(r.model), disp(r.model));
+        const open = await queryAll(client, { table: 'sm_part_requirement', query: 'delivered=false^service_order_task.stateNOT IN3,4,7^modelISNOTEMPTY', fields: 'model', displayValue: 'all' }, 5000);
+        const wanted = new Map<string, string>();
+        for (const r of open.records || []) if (val(r.model)) wanted.set(val(r.model), disp(r.model));
+        const models = new Map([...wanted].slice(0, 15));
         const parts: Rec[] = [];
         for (const [id, label] of models) {
           const one = await executeFsmToolCall(client, 'fsm_parts_availability', { model: id, stockroom: args.stockroom });
           parts.push({ model_name: label, ...one });
         }
         parts.sort((a, b) => (b.shortfall || 0) - (a.shortfall || 0));
-        return { parts, short: parts.filter((p) => (p.shortfall || 0) > 0).map((p) => ({ model: p.model_name, shortfall: p.shortfall, in_stock: p.in_stock_total, unreserved_demand: p.unreserved_demand })) };
+        return { parts, ...(wanted.size > models.size || open.truncated ? { parts_with_demand: wanted.size, note: `Only the first ${models.size} of ${wanted.size}${open.truncated ? ' or more' : ''} parts with open demand were checked. Pass model to check another.` } : {}), short: parts.filter((p) => (p.shortfall || 0) > 0).map((p) => ({ model: p.model_name, shortfall: p.shortfall, in_stock: p.in_stock_total, unreserved_demand: p.unreserved_demand })) };
       }
       const modelId = await resolveRef(client, 'cmdb_model', args.model, ['name', 'display_name'], 'model');
       let stockQ = `model=${modelId}^install_status=6^substatus=available`;
       if (args.stockroom) stockQ += `^stockroom=${await resolveRef(client, 'alm_stockroom', args.stockroom, ['name'], 'stockroom')}`;
-      const stock = await client.queryRecords({ table: 'alm_asset', query: stockQ, fields: 'stockroom,quantity', limit: 1000, displayValue: 'all' });
+      const stock = await queryAll(client, { table: 'alm_asset', query: stockQ, fields: 'stockroom,quantity', displayValue: 'all' }, 20_000);
       const byRoom = new Map<string, { stockroom: string; stockroom_sys_id: string; quantity: number }>();
       for (const a of stock.records || []) {
         const k = val(a.stockroom) || 'none';
@@ -393,12 +395,12 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
         byRoom.set(k, row);
       }
       const demand = (await tableExists(client, 'sm_part_requirement'))
-        ? await client.queryRecords({ table: 'sm_part_requirement', query: `model=${modelId}^delivered=false^service_order_task.stateNOT IN3,4,7`, fields: 'number,service_order_task,required_quantity,reserved_quantity,required_by_date', limit: 200, displayValue: 'all' })
-        : { records: [] as Rec[] };
+        ? await queryAll(client, { table: 'sm_part_requirement', query: `model=${modelId}^delivered=false^service_order_task.stateNOT IN3,4,7`, fields: 'number,service_order_task,required_quantity,reserved_quantity,required_by_date', displayValue: 'all' }, 5000)
+        : { records: [] as Rec[], truncated: false };
       const demandRows = (demand.records || []).map((d) => ({ number: disp(d.number), task: disp(d.service_order_task), required: Number(val(d.required_quantity)) || 0, reserved: Number(val(d.reserved_quantity)) || 0, required_by: disp(d.required_by_date) }));
       const inStock = [...byRoom.values()].reduce((s, r) => s + r.quantity, 0);
       const outstanding = demandRows.reduce((s, d) => s + Math.max(0, d.required - d.reserved), 0);
-      return { model: modelId, in_stock_total: inStock, by_stockroom: [...byRoom.values()].sort((a, b) => b.quantity - a.quantity), open_requirements: demandRows, unreserved_demand: outstanding, shortfall: Math.max(0, outstanding - inStock) };
+      return { model: modelId, in_stock_total: inStock, by_stockroom: [...byRoom.values()].sort((a, b) => b.quantity - a.quantity), open_requirements: demandRows, unreserved_demand: outstanding, shortfall: Math.max(0, outstanding - inStock), ...(stock.truncated || demand.truncated ? { partial: true, note: 'Not every stock or requirement record was read, so these sums are partial. Pass a stockroom to narrow it.' } : {}) };
     }
 
     case 'fsm_mobile_sync_diagnostics': {
@@ -420,7 +422,7 @@ export async function executeFsmToolCall(client: ServiceNowClient, name: string,
         const r = await client.queryRecords({ table: 'sys_sg_offline_sync', query: `${q}^ORDERBYDESCsys_created_on`, fields: 'record_id,status,message,action_id,sys_created_by,sys_created_on', limit: 50 });
         out.offline_sync_events = r.records || [];
         const failed = (r.records || []).filter((e) => !/success|complete|processed/i.test(val(e.status)));
-        if (failed.length) findings.push(`${failed.length} offline sync event(s) did not succeed. Read their message field: it usually names the business rule, ACL or data policy that rejected the update.`);
+        if (failed.length) findings.push(`${failed.length}${r.has_more ? ` of the latest ${r.records.length}` : ''} offline sync event(s) did not succeed. Read their message field: it usually names the business rule, ACL or data policy that rejected the update.`);
       }
       if (userId && (await tableExists(client, 'sys_sg_offline_result'))) {
         const r = await client.queryRecords({ table: 'sys_sg_offline_result', query: `requested_by=${userId}^sys_created_onRELATIVEGT@dayofweek@ago@${days}^ORDERBYDESCsys_created_on`, fields: 'finished,timeout,result_size,number_documents,processing_duration,sys_created_on', limit: 20 });

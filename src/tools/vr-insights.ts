@@ -13,6 +13,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { laneCount, queryAll, softAll, softIn, tryCount, refused } from '../utils/counts.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 const val = (v: any) => (v && typeof v === 'object' && 'value' in v ? v.value : v);
@@ -20,9 +21,10 @@ const disp = (v: any) => (v && typeof v === 'object' && 'display_value' in v ? (
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
 const url = (c: ServiceNowClient, t: string, id: unknown) => (val(id) ? c.recordUrl(t, String(val(id))) : undefined);
 
-async function soft(c: ServiceNowClient, p: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; note?: string }> {
+async function soft(c: ServiceNowClient, p: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; has_more?: boolean; note?: string }> {
   try {
-    return { records: (await c.queryRecords(p)).records };
+    const r = await c.queryRecords(p);
+    return { records: r.records, has_more: r.has_more };
   } catch (e) {
     return { records: [], note: `${p.table}: ${/invalid table/i.test(errText(e)) ? 'not available on this instance' : errText(e)}` };
   }
@@ -32,6 +34,8 @@ function listUrl(c: ServiceNowClient, table: string, query: string): string {
   return `${String((c as any).instanceUrl ?? '').replace(/\/$/, '')}/${table}_list.do?sysparm_query=${encodeURIComponent(query)}`;
 }
 
+/** Vulnerable items read for one answer. Beyond this the figures say they are partial. */
+const MAX_ITEMS = 20_000;
 const CLOSED_STATES = new Set(['3', '101']);
 
 export function getVrInsightsToolDefinitions() {
@@ -52,7 +56,7 @@ export function getVrInsightsToolDefinitions() {
     },
     {
       name: 'get_kev_compliance',
-      description: 'Measure how well CISA Known Exploited Vulnerabilities are fixed by their due dates: fixed on time, fixed late, overdue and still in time, by group and CVE, with weekly closures and the overdue items. It reads up to 1000 KEV vulnerable items. For one CVE use get_threat_status, and for all vulnerable items list_vulnerabilities. Needs Vulnerability Response. Read-only.',
+      description: 'Measure how well CISA Known Exploited Vulnerabilities are fixed by their due dates: fixed on time, fixed late, overdue and still in time, by group and CVE, with weekly closures and the overdue items. Covers up to 20,000 KEV vulnerable items and says when the figures are partial. For one CVE use get_threat_status, and for all vulnerable items list_vulnerabilities. Needs Vulnerability Response. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -82,15 +86,20 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
 
   // Remediation tasks matched by name can add CVEs we were not given.
   const tasksByName = name ? await soft(c, { table: 'sn_vul_vulnerability', query: `short_descriptionLIKE${qv(name)}^ORdescriptionLIKE${qv(name)}`, fields: 'sys_id,number', limit: 20 }) : { records: [] as any[] };
+  let linkNote: string | undefined;
+  let taskItemIds: string[] = [];
   let itemQuery = cves.length ? `vulnerability.idIN${cves.join(',')}` : '';
   if (!itemQuery && tasksByName.records.length) {
-    const links = await soft(c, { table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerabilityIN${tasksByName.records.map((t: any) => val(t.sys_id)).join(',')}`, fields: 'sn_vul_vulnerable_item', limit: 2000 });
+    const links = await softIn(c, { table: 'sn_vul_m2m_vul_group_item', fields: 'sn_vul_vulnerable_item' }, 'sn_vul_vulnerability', tasksByName.records.map((t: any) => String(val(t.sys_id))), MAX_ITEMS);
+    if (links.note) linkNote = links.note;
     const ids = links.records.map((l: any) => val(l.sn_vul_vulnerable_item)).filter(Boolean);
+    taskItemIds = [...new Set(ids.map(String))];
     itemQuery = ids.length ? `sys_idIN${ids.join(',')}` : 'sys_id=none';
   }
-  const items = itemQuery
-    ? await soft(c, { table: 'sn_vul_vulnerable_item', query: `${itemQuery}^ORDERBYrisk_rating`, fields: 'sys_id,number,state,active,risk_rating,risk_score,cmdb_ci,vulnerability,vulnerability.id,assignment_group,assigned_to,ttr_target_date,closed_at', limit: 2000, displayValue: 'all' })
-    : { records: [] as any[] };
+  const itemRead = { table: 'sn_vul_vulnerable_item', fields: 'sys_id,number,state,active,risk_rating,risk_score,cmdb_ci,vulnerability,vulnerability.id,assignment_group,assigned_to,ttr_target_date,closed_at', displayValue: 'all' as const };
+  const items: { records: any[]; truncated?: boolean; note?: string } = !itemQuery ? { records: [] }
+    : taskItemIds.length ? await softIn(c, { ...itemRead, query: 'ORDERBYrisk_rating' }, 'sys_id', taskItemIds, MAX_ITEMS)
+      : await softAll(c, { ...itemRead, query: `${itemQuery}^ORDERBYrisk_rating` }, MAX_ITEMS);
   const allCves = [...new Set([...cves, ...items.records.map((i: any) => String(disp(i['vulnerability.id']) ?? '')).filter(Boolean)])];
   const itemIds = items.records.map((i: any) => String(val(i.sys_id)));
   const ciIds = [...new Set(items.records.map((i: any) => String(val(i.cmdb_ci) ?? '')).filter(Boolean))];
@@ -98,10 +107,10 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
   const sirQuery = [...allCves, ...(name ? [name] : [])].map((t) => `short_descriptionLIKE${qv(t)}^ORdescriptionLIKE${qv(t)}`).join('^OR');
   const [library, groupLinks, approvals, sirs, services] = await Promise.all([
     allCves.length ? soft(c, { table: 'sn_vul_entry', query: `idIN${allCves.join(',')}`, fields: 'sys_id,id,summary,cisa_exists,due_date,epss_score,epss_percentile,risk_score,v3_base_score,v4_base_score,sys_class_name', limit: 50 }) : Promise.resolve({ records: [] as any[] }),
-    itemIds.length ? soft(c, { table: 'sn_vul_m2m_vul_group_item', query: `sn_vul_vulnerable_itemIN${itemIds.join(',')}`, fields: 'sn_vul_vulnerability,sn_vul_vulnerable_item', limit: 4000 }) : Promise.resolve({ records: [] as any[] }),
-    itemIds.length ? soft(c, { table: 'sn_vul_change_approval', query: `vul_recordIN${itemIds.join(',')}`, fields: 'sys_id,number,state,approval_state,desired_state,desired_validity_date,desired_reason,compensating_controls,vul_record,active', limit: 100, displayValue: 'all' }) : Promise.resolve({ records: [] as any[] }),
+    itemIds.length ? softIn(c, { table: 'sn_vul_m2m_vul_group_item', fields: 'sn_vul_vulnerability,sn_vul_vulnerable_item' }, 'sn_vul_vulnerable_item', itemIds, 50_000) : Promise.resolve({ records: [] as any[] }),
+    itemIds.length ? softIn(c, { table: 'sn_vul_change_approval', fields: 'sys_id,number,state,approval_state,desired_state,desired_validity_date,desired_reason,compensating_controls,vul_record,active', displayValue: 'all' }, 'vul_record', itemIds, 10_000) : Promise.resolve({ records: [] as any[] }),
     sirQuery ? soft(c, { table: 'sn_si_incident', query: sirQuery, fields: 'sys_id,number,short_description,state,severity,priority,cmdb_ci,assignment_group,opened_at,closed_at', limit: 20, displayValue: 'all' }) : Promise.resolve({ records: [] as any[] }),
-    ciIds.length ? soft(c, { table: 'cmdb_rel_ci', query: `childIN${ciIds.join(',')}^parent.sys_class_nameINSTANCEOFcmdb_ci_service`, fields: 'parent,parent.name,child', limit: 200, displayValue: 'all' }) : Promise.resolve({ records: [] as any[] }),
+    ciIds.length ? softIn(c, { table: 'cmdb_rel_ci', query: 'parent.sys_class_nameINSTANCEOFcmdb_ci_service', fields: 'parent,parent.name,child', displayValue: 'all' }, 'child', ciIds, 10_000) : Promise.resolve({ records: [] as any[] }),
   ]);
   const taskIds = [...new Set([...groupLinks.records.map((l: any) => String(val(l.sn_vul_vulnerability))), ...tasksByName.records.map((t: any) => String(val(t.sys_id)))].filter(Boolean))];
   const [tasks, changeLinks] = taskIds.length
@@ -136,22 +145,26 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
     if (String(val(i.active)) === 'true' && !CLOSED_STATES.has(String(val(i.state)))) e.open += 1;
     byCi.set(k, e);
   }
+  // The items are unknown when they, or the link that leads to them, could not be read.
+  const noItems = refused(items) || (!cves.length && (refused(tasksByName) || (!!linkNote && !rows.length)));
+  const noTasks = noItems || refused(groupLinks) || refused(tasksByName);
   const open = rows.filter((r) => r.open).length;
-  const notes = [tasksByName, items, library, groupLinks, approvals, sirs, services, tasks, changeLinks].map((x: any) => x.note).filter(Boolean);
+  const notes = [{ note: linkNote }, tasksByName, items, library, groupLinks, approvals, sirs, services, tasks, changeLinks].map((x: any) => x.note).filter(Boolean);
   return {
     threat: { cves: allCves, name: name || null },
     summary: {
-      vulnerable_items: rows.length,
-      open_items: open,
-      remediated_items: rows.length - open,
+      vulnerable_items: noItems ? null : items.truncated ? (await tryCount(c, 'sn_vul_vulnerable_item', itemQuery)).count ?? `at least ${rows.length}` : rows.length,
+      ...(items.truncated ? { items_read: rows.length } : {}),
+      open_items: noItems ? null : open,
+      remediated_items: noItems ? null : rows.length - open,
       remediated_pct: rows.length ? Math.round(((rows.length - open) / rows.length) * 1000) / 10 : null,
-      affected_cis: byCi.size,
-      open_past_cisa_due: rows.filter((r) => r.open && r.past_cisa_due).length,
-      kev: library.records.some((e: any) => String(val(e.cisa_exists)) === 'true'),
-      remediation_tasks: tasks.records.length,
-      changes: changeLinks.records.length,
-      exception_requests: approvals.records.length,
-      security_incidents: sirs.records.length,
+      affected_cis: noItems ? null : byCi.size,
+      open_past_cisa_due: noItems || refused(library) ? null : rows.filter((r) => r.open && r.past_cisa_due).length,
+      kev: refused(library) ? null : library.records.some((e: any) => String(val(e.cisa_exists)) === 'true'),
+      remediation_tasks: noTasks && !taskIds.length ? null : !refused(tasks) && tasks.records.length < 50 ? tasks.records.length : taskIds.length,
+      changes: taskIds.length ? await laneCount(c, 'sn_vul_m2m_vg_change_request', `sn_vul_vulnerabilityIN${taskIds.join(',')}`, changeLinks, 50) : noTasks ? null : 0,
+      exception_requests: noItems || refused(approvals) ? null : approvals.records.length,
+      security_incidents: sirQuery ? await laneCount(c, 'sn_si_incident', sirQuery, sirs, 20) : 0,
       items_list_url: itemQuery ? listUrl(c, 'sn_vul_vulnerable_item', itemQuery) : null,
     },
     cves: library.records.map((e: any) => ({
@@ -167,7 +180,7 @@ export async function getThreatStatus(c: ServiceNowClient, args: Record<string, 
       number: disp(l['change_request.number']), state: disp(l['change_request.state']), type: disp(l['change_request.type']), short_description: disp(l['change_request.short_description']),
       planned_start: disp(l['change_request.start_date']) || null, planned_end: disp(l['change_request.end_date']) || null, record_url: url(c, 'change_request', l.change_request),
     })),
-    exception_requests: approvals.records.map((a: any) => ({ number: disp(a.number), state: disp(a.state) || disp(a.approval_state), until: disp(a.desired_validity_date) || null, reason: disp(a.desired_reason) || null, record_url: url(c, 'sn_vul_change_approval', a.sys_id) })),
+    exception_requests: approvals.records.slice(0, 100).map((a: any) => ({ number: disp(a.number), state: disp(a.state) || disp(a.approval_state), until: disp(a.desired_validity_date) || null, reason: disp(a.desired_reason) || null, record_url: url(c, 'sn_vul_change_approval', a.sys_id) })),
     security_incidents: sirs.records.map((s: any) => ({ number: disp(s.number), short_description: disp(s.short_description), state: disp(s.state), severity: disp(s.severity), ci: disp(s.cmdb_ci) || null, opened: disp(s.opened_at), record_url: url(c, 'sn_si_incident', s.sys_id) })),
     ...(notes.length ? { notes } : {}),
   };
@@ -179,13 +192,12 @@ export async function getKevCompliance(c: ServiceNowClient, args: Record<string,
   const today = new Date().toISOString().slice(0, 10);
   let items;
   try {
-    items = await c.queryRecords({
+    items = await queryAll(c, {
       table: 'sn_vul_vulnerable_item',
       query: 'vulnerability.cisa_exists=true^ORDERBYvulnerability.due_date',
       fields: 'sys_id,number,state,active,risk_rating,cmdb_ci,vulnerability,vulnerability.id,vulnerability.due_date,assignment_group,closed_at,ttr_target_date',
-      limit: 5000,
       displayValue: 'all',
-    });
+    }, MAX_ITEMS);
   } catch (e) {
     if (/invalid table/i.test(errText(e))) throw new ServiceNowError('sn_vul_vulnerable_item is not available. KEV compliance needs Vulnerability Response.', 'PLUGIN_NOT_INSTALLED');
     throw e;
@@ -219,12 +231,19 @@ export async function getKevCompliance(c: ServiceNowClient, args: Record<string,
     const k = d.toISOString().slice(0, 10);
     weeks.set(k, (weeks.get(k) ?? 0) + 1);
   }
-  const ttr = await c.runStats('sn_vul_vulnerable_item', { query: 'stateIN3,101', groupBy: 'vulnerability.cisa_exists', avgFields: ['age_closed'] }).catch(() => []);
+  const ttr = await c.runStats('sn_vul_vulnerable_item', { query: 'stateIN3,101', groupBy: 'vulnerability.cisa_exists', avgFields: ['age_closed'] }).catch(() => null);
   const closedTotal = count((r) => r.status === 'met' || r.status === 'missed');
+  const kevTotal = items.truncated ? (await tryCount(c, 'sn_vul_vulnerable_item', 'vulnerability.cisa_exists=true')).count : rows.length;
+  const notes = [
+    ...(items.truncated ? [`There are ${kevTotal ?? `more than ${rows.length}`} KEV items. The ${rows.length} with the earliest due dates were read, so every figure except kev_items covers those only.`] : []),
+    ...(ttr === null ? ['The average days to close could not be read, so average_days_to_close is empty.'] : []),
+  ];
   return {
     as_of: today,
+    ...(items.truncated ? { partial: true } : {}),
+    ...(notes.length ? { notes } : {}),
     summary: {
-      kev_items: rows.length,
+      kev_items: kevTotal ?? `at least ${rows.length}`,
       fixed_on_time: count((r) => r.status === 'met'),
       fixed_late: count((r) => r.status === 'missed'),
       missed_deadline_total: count((r) => r.status === 'missed' || r.status === 'open_overdue'),
@@ -238,7 +257,7 @@ export async function getKevCompliance(c: ServiceNowClient, args: Record<string,
     by_group: tally('group'),
     by_cve: tally('cve'),
     weekly_closures: [...weeks.entries()].sort().map(([week, closed]) => ({ week, closed })),
-    average_days_to_close: (ttr as any[]).map((r) => ({ kev: /^(true|1|yes)$/i.test(String(r.groupby_fields?.[0]?.value ?? '')), items: Number(r.stats?.count ?? 0), avg_days: Math.round(Number(r.stats?.avg?.age_closed ?? 0)) })),
+    average_days_to_close: ((ttr ?? []) as any[]).map((r) => ({ kev: /^(true|1|yes)$/i.test(String(r.groupby_fields?.[0]?.value ?? '')), items: Number(r.stats?.count ?? 0), avg_days: Math.round(Number(r.stats?.avg?.age_closed ?? 0)) })),
     overdue_items: rows.filter((r) => r.status === 'open_overdue').slice(0, max).map(({ open: _o, ...r }) => r),
     note: 'Due dates are the CISA KEV federal due dates on each CVE (sn_vul_entry.due_date). An item counts as on time when it was closed on or before that date.',
   };

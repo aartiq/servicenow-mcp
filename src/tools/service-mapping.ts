@@ -11,6 +11,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { more, queryIn } from '../utils/counts.js';
 
 export function getServiceMappingToolDefinitions() {
   return [
@@ -103,6 +104,7 @@ export async function executeServiceMappingToolCall(
       // (parents depend on children) and keep the service CIs found within three hops.
       const ref = (v: any) => (v && typeof v === 'object' ? v.value : v) as string;
       const known = new Set(services.map((r) => ref(r.cmdb_ci_service)));
+      const notes: string[] = [];
       let frontier = [String(ciId)];
       const visited = new Set(frontier);
       for (let hop = 1; hop <= 3 && frontier.length; hop++) {
@@ -111,7 +113,10 @@ export async function executeServiceMappingToolCall(
           query: `childIN${frontier.join(',')}`,
           fields: 'parent,parent.name,parent.sys_class_name',
           limit: 200,
-        }).catch(() => ({ records: [] as any[] }));
+        }).catch((err: unknown) => {
+          notes.push(`CI relationships (cmdb_rel_ci) could not be read, so services that depend on this CI may be missing: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`);
+          return { records: [] as any[] };
+        });
         frontier = [];
         for (const r of (rels as any).records) {
           const id = ref(r.parent);
@@ -124,7 +129,7 @@ export async function executeServiceMappingToolCall(
           }
         }
       }
-      return { ci: ciId, services, count: services.length, note: 'Services this CI belongs to (service map) or that depend on it through CI relationships.' };
+      return { ci: ciId, services, count: services.length, ...(notes.length ? { notes } : {}), note: 'Services this CI belongs to (service map) or that depend on it through CI relationships.' };
     }
     case 'cmdb_find_unmapped_cis': {
       const limit = args.limit ?? 100;
@@ -134,12 +139,19 @@ export async function executeServiceMappingToolCall(
       const ciIds = (cis.records as any[]).map((c) => c.sys_id);
       if (ciIds.length === 0) return { unmapped: [], count: 0, note: 'No operational CIs matched.' };
       // Which of these CIs are already members of an application service?
-      const assoc = await client.queryRecords({ table: 'svc_ci_assoc', query: `ci_idIN${ciIds.join(',')}`, fields: 'ci_id', limit: 4000 }).catch(() => ({ records: [] }));
-      const mapped = new Set((assoc as any).records.map((r: any) => (r.ci_id && typeof r.ci_id === 'object' ? r.ci_id.value : r.ci_id)));
+      // A refused read must not look like "in no service": only a missing table means there are no maps.
+      const notes: string[] = [];
+      const assoc = await queryIn(client, { table: 'svc_ci_assoc', fields: 'ci_id' }, 'ci_id', ciIds, 50_000).catch((err: unknown) => {
+        if (!/invalid table/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        notes.push('Service maps (svc_ci_assoc) are not installed on this instance, so every related CI counts as unmapped.');
+        return { records: [] as any[], truncated: false };
+      });
+      const mapped = new Set(assoc.records.map((r: any) => (r.ci_id && typeof r.ci_id === 'object' ? r.ci_id.value : r.ci_id)));
       // Keep only CIs that have at least one relationship (i.e. real topology, just unmapped).
-      const rel = await client.queryRecords({ table: 'cmdb_rel_ci', query: `parentIN${ciIds.join(',')}^ORchildIN${ciIds.join(',')}`, fields: 'parent,child', limit: 4000 }).catch(() => ({ records: [] }));
+      const [asParent, asChild] = await Promise.all((['parent', 'child'] as const).map((k) => queryIn(client, { table: 'cmdb_rel_ci', fields: 'parent,child' }, k, ciIds, 50_000)));
+      if (assoc.truncated || asParent!.truncated || asChild!.truncated) notes.push('There are more memberships or relationships than were read, so this list is partial. Lower limit or narrow with ci_class.');
       const related = new Set<string>();
-      for (const r of (rel as any).records) {
+      for (const r of [...asParent!.records, ...asChild!.records]) {
         for (const k of ['parent', 'child']) { const v = r[k] && typeof r[k] === 'object' ? r[k].value : r[k]; if (v) related.add(v); }
       }
       const unmapped = (cis.records as any[]).filter((c) => !mapped.has(c.sys_id) && related.has(c.sys_id));
@@ -147,6 +159,7 @@ export async function executeServiceMappingToolCall(
         scanned: ciIds.length,
         count: unmapped.length,
         unmapped,
+        ...(notes.length ? { notes } : {}),
         note: 'Operational CIs with relationships (cmdb_rel_ci) but no application-service membership (svc_ci_assoc). Approximated via Table API; ServiceNow also factors observed TCP traffic.',
       };
     }
@@ -168,7 +181,7 @@ export async function executeServiceMappingToolCall(
           limit: args.limit ?? 10,
         });
       }
-      return { keyword: kw, suggested_classes: (resp as any).records, count: (resp as any).count, note: 'Use the class "name" as the table for create_record. Check required attributes with get_table_schema.' };
+      return { keyword: kw, suggested_classes: (resp as any).records, count: (resp as any).count, ...more(resp as any), note: 'Use the class "name" as the table for create_record. Check required attributes with get_table_schema.' };
     }
     default:
       return null;

@@ -12,6 +12,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { listUrl } from './platform-insights.js';
+import { countRecords, queryAll } from '../utils/counts.js';
 
 const val = (v: any): string => String((v && typeof v === 'object' && 'value' in v ? v.value : v) ?? '');
 const disp = (v: any): string => String((v && typeof v === 'object' ? v.display_value ?? v.value : v) ?? '');
@@ -59,8 +60,7 @@ export function getInstanceAuditToolDefinitions() {
 }
 
 async function count(client: ServiceNowClient, table: string, query: string): Promise<number> {
-  const rows = await client.runStats(table, { query });
-  return Number(rows[0]?.stats?.count ?? 0);
+  return countRecords(client, table, query);
 }
 
 async function groups(client: ServiceNowClient, table: string, groupBy: string, query: string, displayValue = false, sumFields?: string[]): Promise<Array<{ keys: string[]; labels: string[]; count: number; sum: Record<string, number> }>> {
@@ -139,7 +139,7 @@ const CHECKS: Record<Check, { title: string; run: (c: ServiceNowClient, o: Opts)
     async run(c, o) {
       const base = 'role.name=admin^user.active=true^state=active';
       const idle = `${base}^user.last_login_time<javascript:gs.daysAgoStart(90)^ORuser.last_login_timeISEMPTY`;
-      const [all, rows] = await Promise.all([groups(c, 'sys_user_has_role', 'user', base), c.queryRecords({ table: 'sys_user_has_role', query: idle, fields: 'user,user.last_login_time,user.web_service_access_only', limit: 500, displayValue: 'all' })]);
+      const [all, rows] = await Promise.all([groups(c, 'sys_user_has_role', 'user', base), queryAll(c, { table: 'sys_user_has_role', query: idle, fields: 'sys_id,user,user.last_login_time,user.web_service_access_only', displayValue: 'all' }, 20_000)]);
       const seen = new Map<string, any>();
       for (const r of rows.records as any[]) if (!seen.has(val(r.user))) seen.set(val(r.user), r);
       const list = [...seen.values()];
@@ -229,10 +229,10 @@ async function productUsage(client: ServiceNowClient, months: number, limit: num
 
   return {
     period: `${from} to ${new Date().toISOString().slice(0, 7)}`,
-    subscriptions: { count: subscriptions.length, active: subscriptions.filter((s) => /^active/i.test(s.status)).length, list: subscriptions.sort((a, b) => Number(/^active/i.test(b.status)) - Number(/^active/i.test(a.status))).slice(0, limit), ...(why(subs) ? { note: why(subs) } : {}) },
+    subscriptions: { count: why(subs) ? null : subscriptions.length, active: why(subs) ? null : subscriptions.filter((s) => /^active/i.test(s.status)).length, list: subscriptions.sort((a, b) => Number(/^active/i.test(b.status)) - Number(/^active/i.test(a.status))).slice(0, limit), ...(why(subs) ? { note: why(subs) } : subscriptions.length >= 500 ? { note: 'Only the first 500 subscriptions, by end date, were read.' } : {}) },
     allocations: allocations.length ? { unused_first: allocations.sort((a, b) => b.unused - a.unused).slice(0, limit) } : { note: why(details) ?? 'This instance has no allocation figures. They are filled in by Subscription Management.' },
-    used_applications: { count: used.length, list: used.slice(0, limit), ...(why(usage) ? { note: why(usage) } : haveUsage ? {} : { note: 'No usage was recorded in this period.' }) },
-    licensed_without_activity: { count: quiet.length, list: quiet.slice(0, limit), note: why(licensed) ?? (haveUsage ? 'Active, licensable, and no recorded activity in the period. Background features record no users, so treat this as a list of questions, not of waste.' : 'Cannot be worked out without usage data.') },
+    used_applications: { count: why(usage) ? null : used.length, list: used.slice(0, limit), ...(why(usage) ? { note: why(usage) } : haveUsage ? {} : { note: 'No usage was recorded in this period.' }) },
+    licensed_without_activity: { count: haveUsage && !why(licensed) ? quiet.length : null, list: quiet.slice(0, limit), note: why(licensed) ?? (haveUsage ? 'Active, licensable, and no recorded activity in the period. Background features record no users, so treat this as a list of questions, not of waste.' : 'Cannot be worked out without usage data.') },
     caution: 'This is what the instance records about itself. Your contract decides what you pay for, so confirm with your ServiceNow account team before you change a subscription.',
   };
 }

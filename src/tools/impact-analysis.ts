@@ -13,6 +13,7 @@
 import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
+import { countBy, hasMore, more, tryCount } from '../utils/counts.js';
 
 /** A table/column identifier: letters, digits, underscore, dot (for dot-walk). No query operators. */
 function assertIdentifier(value: string, label: string): string {
@@ -53,16 +54,35 @@ const SCRIPT_TABLES: { table: string; field: string; label: string }[] = [
   { table: 'sp_widget', field: 'script', label: 'widgets' },
 ];
 
+/** One source: the rows returned (count), how many match (total), or why it could not be read. */
+type Lane = { count: number; total: number; total_is_minimum?: true; records: any[] } | { error: string };
+
+/** Everything found across the sources that could be read. laneNotes() names the rest. */
+const laneTotal = (lanes: Record<string, Lane>): number =>
+  Object.values(lanes).reduce((sum, l) => sum + ('error' in l ? 0 : l.total), 0);
+
+/** Says when a total is incomplete: a refused source is named, never counted as zero. */
+function laneNotes(lanes: Record<string, Lane>): { not_read?: string[]; total_is_minimum?: true } {
+  const notRead = Object.entries(lanes).filter(([, l]) => 'error' in l).map(([k]) => k);
+  const minimum = notRead.length > 0 || Object.values(lanes).some((l) => 'total_is_minimum' in l);
+  return { ...(notRead.length ? { not_read: notRead } : {}), ...(minimum ? { total_is_minimum: true } : {}) };
+}
+
 async function safeQuery(
   client: ServiceNowClient,
   table: string,
   query: string,
   fields: string,
   limit = 50,
-): Promise<{ count: number; records: any[] } | { error: string }> {
+): Promise<Lane> {
   try {
     const resp = await client.queryRecords({ table, query, fields, limit });
-    return { count: resp.count, records: resp.records };
+    // count is the rows returned, total is how many match. Only a full page needs the extra count.
+    if (!hasMore(resp, limit)) return { count: resp.count, ...more(resp), total: resp.count, records: resp.records };
+    const { count } = await tryCount(client, table, query);
+    return count === null
+      ? { count: resp.count, ...more(resp), total: resp.count, total_is_minimum: true, records: resp.records }
+      : { count: resp.count, ...more(resp), total: Math.max(count, resp.count), records: resp.records };
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'query failed' };
   }
@@ -155,7 +175,8 @@ export async function executeImpactAnalysisToolCall(
         safeQuery(client, 'sys_data_policy2', `table=${qv(t)}`, 'sys_id,short_description,active', limit),
         safeQuery(client, 'sys_dictionary', `name=${qv(t)}^elementISNOTEMPTY`, 'element,column_label,internal_type', limit),
       ]);
-      const countOf = (r: any) => (r && typeof r.count === 'number' ? r.count : 0);
+      const lanes = { business_rules, client_scripts, ui_policies, acls, ui_actions, data_policies, dictionary_fields };
+      const countOf = (r: Lane) => ('error' in r ? null : r.total);
       return {
         table: t,
         summary: {
@@ -167,6 +188,7 @@ export async function executeImpactAnalysisToolCall(
           data_policies: countOf(data_policies),
           dictionary_fields: countOf(dictionary_fields),
         },
+        ...laneNotes(lanes),
         business_rules, client_scripts, ui_policies, acls, ui_actions, data_policies, dictionary_fields,
       };
     }
@@ -177,34 +199,33 @@ export async function executeImpactAnalysisToolCall(
       const f = assertIdentifier(String(args.field), 'field');
       const limit = args.limit || 50;
       const dictionary = await safeQuery(client, 'sys_dictionary', `name=${qv(t)}^element=${qv(f)}`, 'sys_id,element,column_label,internal_type,reference', 5);
-      const references: Record<string, any> = {};
+      const references: Record<string, Lane> = {};
       await Promise.all(SCRIPT_TABLES.map(async (s) => {
         references[s.label] = await safeQuery(client, s.table, `${s.field}LIKE${f}`, 'sys_id,name', limit);
       }));
-      const totalRefs = Object.values(references).reduce((a, r: any) => a + (r && typeof r.count === 'number' ? r.count : 0), 0);
-      return { table: t, field: f, total_references: totalRefs, dictionary, references };
+      return { table: t, field: f, total_references: laneTotal(references), ...laneNotes(references), dictionary, references };
     }
 
     case 'find_script_references': {
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const n = assertSearchTerm(String(args.name), 'name');
       const limit = args.limit || 50;
-      const references: Record<string, any> = {};
+      const references: Record<string, Lane> = {};
       await Promise.all(SCRIPT_TABLES.map(async (s) => {
         references[s.label] = await safeQuery(client, s.table, `${s.field}LIKE${n}`, 'sys_id,name', limit);
       }));
-      const total = Object.values(references).reduce((a, r: any) => a + (r && typeof r.count === 'number' ? r.count : 0), 0);
-      return { name: n, total_references: total, references };
+      return { name: n, total_references: laneTotal(references), ...laneNotes(references), references };
     }
 
     case 'find_update_sets': {
       if (!args.name) throw new ServiceNowError('name is required', 'INVALID_REQUEST');
       const n = assertSearchTerm(String(args.name), 'name');
       const limit = args.limit || 100;
+      const captured = `target_nameLIKE${qv(n)}^ORnameLIKE${qv(n)}`;
       const updates = await safeQuery(
         client,
         'sys_update_xml',
-        `target_nameLIKE${qv(n)}^ORnameLIKE${qv(n)}`,
+        captured,
         'sys_id,name,target_name,type,action,update_set',
         limit,
       );
@@ -218,7 +239,19 @@ export async function executeImpactAnalysisToolCall(
           sets.set(key, cur);
         }
       }
-      return { name: n, update_sets: Array.from(sets.values()), changes: updates };
+      if ('error' in updates || (updates.total === updates.count && !updates.total_is_minimum)) {
+        return { name: n, update_sets: Array.from(sets.values()), changes: updates };
+      }
+      // More changes match than were listed, so the sets and their counts come from the stats API.
+      try {
+        const grouped = await countBy(client, 'sys_update_xml', 'update_set', captured);
+        return { name: n, update_sets: grouped.map((g) => ({ update_set: g.value || 'unknown', changes: g.count })), changes: updates };
+      } catch (e) {
+        return {
+          name: n, update_sets: Array.from(sets.values()), partial: true, changes: updates,
+          note: `More changes match than the ${updates.count} listed, and they could not be counted per update set (${e instanceof Error ? e.message.split('\n')[0] : 'query failed'}). Raise limit to see more.`,
+        };
+      }
     }
 
     case 'find_property_usage': {
@@ -226,12 +259,11 @@ export async function executeImpactAnalysisToolCall(
       const n = assertSearchTerm(String(args.name), 'name');
       const limit = args.limit || 50;
       const property = await safeQuery(client, 'sys_properties', `name=${qv(n)}`, 'sys_id,name,value,description', 3);
-      const usage: Record<string, any> = {};
+      const usage: Record<string, Lane> = {};
       await Promise.all(SCRIPT_TABLES.map(async (s) => {
         usage[s.label] = await safeQuery(client, s.table, `${s.field}LIKE${n}`, 'sys_id,name', limit);
       }));
-      const totalUsage = Object.values(usage).reduce((a, r: any) => a + (r && typeof r.count === 'number' ? r.count : 0), 0);
-      return { name: n, total_usage: totalUsage, property, usage };
+      return { name: n, total_usage: laneTotal(usage), ...laneNotes(usage), property, usage };
     }
 
     default:

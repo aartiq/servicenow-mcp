@@ -10,6 +10,7 @@ import { ServiceNowError } from '../utils/errors.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
 import { qv } from '../utils/query.js';
 import { readBuildTag, releaseContext } from '../servicenow/release.js';
+import { countRecords, laneCount, more, queryAll, softAll, softIn, totalBehind } from '../utils/counts.js';
 
 const READ = { readOnlyHint: true, openWorldHint: true } as const;
 const TABLE_RE = TABLE_NAME_PATTERN;
@@ -50,9 +51,10 @@ export function listUrl(client: ServiceNowClient, table: string, query = ''): st
   return `${base}/${table}_list.do${query ? `?sysparm_query=${encodeURIComponent(query)}` : ''}`;
 }
 
-async function soft(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; note?: string }> {
+async function soft(client: ServiceNowClient, params: Parameters<ServiceNowClient['queryRecords']>[0]): Promise<{ records: any[]; has_more?: boolean; note?: string }> {
   try {
-    return { records: (await client.queryRecords(params)).records };
+    const r = await client.queryRecords(params);
+    return { records: r.records, has_more: r.has_more };
   } catch (err) {
     return { records: [], note: `${params.table}: ${/invalid table/i.test(errText(err)) ? 'not available on this instance' : errText(err)}` };
   }
@@ -60,22 +62,30 @@ async function soft(client: ServiceNowClient, params: Parameters<ServiceNowClien
 
 async function countOf(client: ServiceNowClient, table: string, query = ''): Promise<number | string> {
   try {
-    const rows = await client.runStats(table, { query });
-    return Number(rows[0]?.stats?.count ?? 0);
+    return await countRecords(client, table, query);
   } catch (err) {
     return /invalid table/i.test(errText(err)) ? 'not available' : 'no access';
   }
 }
 
-async function groupOf(client: ServiceNowClient, table: string, field: string, query = ''): Promise<Array<{ value: string; count: number }>> {
+/** Counts per value. A refusal gives an empty list and is added to `notes`. */
+async function groupOf(client: ServiceNowClient, table: string, field: string, query: string, notes: string[]): Promise<Array<{ value: string; count: number }>> {
   try {
     const rows = await client.runStats(table, { query, groupBy: field, displayValue: true });
     return rows
       .map((r: any) => ({ value: String(r.groupby_fields?.[0]?.display_value ?? r.groupby_fields?.[0]?.value ?? '') || '(empty)', count: Number(r.stats?.count ?? 0) }))
       .sort((a, b) => b.count - a.count);
-  } catch {
+  } catch (err) {
+    notes.push(`${table} could not be counted by ${field}: ${/invalid table/i.test(errText(err)) ? 'not available on this instance' : errText(err).split('\n')[0]}`);
     return [];
   }
+}
+
+/** Relationships that have one of these CIs on either side. A refusal, or a list cut short, is in `note`. */
+async function relationsOf(client: ServiceNowClient, ids: string[]): Promise<{ records: any[]; note?: string }> {
+  const sides = await Promise.all((['parent', 'child'] as const).map((side) => softIn(client, { table: 'cmdb_rel_ci', fields: 'parent,child' }, side, ids, 50_000)));
+  const note = sides.map((s) => s.note).find(Boolean);
+  return { records: sides.flatMap((s) => s.records), ...(note ? { note } : {}) };
 }
 
 const num = (v: number | string) => (typeof v === 'number' ? v : 0);
@@ -263,11 +273,13 @@ export async function listProcessMiningProjects(client: ServiceNowClient, args: 
     if (/invalid table/i.test(errText(err))) throw new ServiceNowError(`promin_project is not available. It needs ${PM_PLUGIN}.`, 'PLUGIN_NOT_INSTALLED');
     throw err;
   }
+  let findingsNote: string | undefined;
   const findings = await (async () => {
     try {
       const rows = await client.runStats('promin_automated_finding', { groupBy: 'project', query: 'active=true' });
       return new Map(rows.map((r: any) => [String(r.groupby_fields?.[0]?.value ?? ''), Number(r.stats?.count ?? 0)]));
-    } catch {
+    } catch (err) {
+      findingsNote = `Findings could not be counted (promin_automated_finding): ${errText(err).split('\n')[0]}`;
       return new Map<string, number>();
     }
   })();
@@ -277,12 +289,13 @@ export async function listProcessMiningProjects(client: ServiceNowClient, args: 
     return {
       number: disp(p.number), name: disp(p.name), description: disp(p.short_description) || null, status: disp(p.status), state: disp(p.state), source: disp(p.source),
       template: val(p.is_template) === 'true', last_mined: mined || null, mined: !!mined, error: disp(p.error_message) || null, goal: disp(p.goal) || null,
-      automated_findings: findings.get(id) ?? 0, sys_id: id, record_url: recUrl(client, 'promin_project', id),
+      automated_findings: findingsNote ? null : findings.get(id) ?? 0, sys_id: id, record_url: recUrl(client, 'promin_project', id),
     };
   });
   return {
-    count: list.length,
-    summary: { projects: list.length, never_mined: list.filter((p) => !p.mined).length, with_errors: list.filter((p) => p.error).length, total_automated_findings: [...findings.values()].reduce((a, b) => a + b, 0) },
+    count: list.length, ...more(projects),
+    summary: { projects: await totalBehind(client, 'promin_project', q, projects, max), never_mined: list.filter((p) => !p.mined).length, with_errors: list.filter((p) => p.error).length, total_automated_findings: findingsNote ? null : [...findings.values()].reduce((a, b) => a + b, 0) },
+    ...(projects.has_more || findingsNote ? { notes: [projects.has_more && `never_mined and with_errors cover only the ${list.length} projects listed.`, findingsNote].filter(Boolean) } : {}),
     projects: list,
   };
 }
@@ -300,15 +313,16 @@ export async function getProcessMiningFindings(client: ServiceNowClient, args: R
     projectName = String(disp(p.records[0].name));
   }
   const pf = projectId ? `project=${qv(projectId)}^` : '';
+  const groupNotes: string[] = [];
   const [auto, defs, ai, byType, byCategory] = await Promise.all([
     soft(client, { table: 'promin_automated_finding', query: `${pf}active=true^ORDERBYcategory`, fields: 'sys_id,name,project,type,category,table,field,impacted_kpis,process_def', limit: max, displayValue: 'all' }),
     soft(client, { table: 'promin_finding_def', query: `${pf}active=true`, fields: 'sys_id,message,type,category,subcategory,project,impacted_kpis', limit: max, displayValue: 'all' }),
     soft(client, { table: 'promin_gen_ai_analysis_result', query: 'ORDERBYDESCsys_created_on', fields: 'sys_id,analysis_type,analysis_identifier,llm_response_text,sys_created_on', limit: Math.min(max, 10), displayValue: 'all' }),
-    groupOf(client, 'promin_automated_finding', 'type', `${pf}active=true`),
-    groupOf(client, 'promin_automated_finding', 'category', `${pf}active=true`),
+    groupOf(client, 'promin_automated_finding', 'type', `${pf}active=true`, groupNotes),
+    groupOf(client, 'promin_automated_finding', 'category', `${pf}active=true`, groupNotes),
   ]);
   if (auto.note && /not available/.test(auto.note)) throw new ServiceNowError(`Process Mining tables are not available. They need ${PM_PLUGIN}.`, 'PLUGIN_NOT_INSTALLED');
-  const notes = [auto.note, defs.note, ai.note].filter(Boolean);
+  const notes = [auto.note, defs.note, ai.note, ...groupNotes].filter(Boolean);
   return {
     project: projectName,
     by_type: byType,
@@ -370,13 +384,12 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
   const tableFilter = args.script_table ? tableArg(args.script_table, 'script_table') : '';
   let rows;
   try {
-    rows = await client.queryRecords({
+    rows = await queryAll(client, {
       table: 'sys_atf_code_coverage',
       query: [tableFilter ? `metadata_table=${qv(tableFilter)}` : '', 'state=complete'].filter(Boolean).join('^'),
       fields: 'metadata_table,metadata_id,coverage,total_executable_info,sys_atf_test_result',
-      limit: 5000,
       displayValue: 'all',
-    });
+    }, 20_000);
   } catch (err) {
     if (/invalid table/i.test(errText(err))) throw new ServiceNowError('sys_atf_code_coverage is not available. ATF code coverage needs Australia or later.', 'PLUGIN_NOT_INSTALLED');
     throw err;
@@ -403,11 +416,12 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
   const untested = recent.flatMap((r, i) => r.records
     .filter((x: any) => !coveredIds.has(String(val(x.sys_id))))
     .map((x: any) => ({ table: scriptTables[i], name: disp(x.name), on: disp(x.collection) || disp(x.api_name) || null, updated: disp(x.sys_updated_on), by: disp(x.sys_updated_by), scope: disp(x.sys_scope), record_url: recUrl(client, scriptTables[i]!, x.sys_id) })));
+  const groupNotes: string[] = [];
   const [tests, suites, generated, results] = await Promise.all([
     countOf(client, 'sys_atf_test', 'active=true'),
     countOf(client, 'sys_atf_test_suite', 'active=true'),
     countOf(client, 'sn_atf_tg_generated_test'),
-    groupOf(client, 'sys_atf_test_result', 'status', `sys_created_on>=javascript:gs.daysAgoStart(${days})`),
+    groupOf(client, 'sys_atf_test_result', 'status', `sys_created_on>=javascript:gs.daysAgoStart(${days})`, groupNotes),
   ]);
   const totals = [...byTable.entries()].map(([table, e]) => ({ table, scripts_with_coverage: e.scripts, covered_lines: e.covered, executable_lines: e.executable, coverage_pct: e.executable ? Math.round((e.covered / e.executable) * 1000) / 10 : 0 }));
   return {
@@ -418,6 +432,7 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
       active_suites: suites,
       test_generator_tests: generated,
       recent_scripts_without_coverage: untested.length,
+      recent_scripts_checked: recent.reduce((n, r) => n + r.records.length, 0),
       changed_window_days: days,
     },
     by_script_table: totals,
@@ -427,7 +442,10 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
     recently_changed_without_coverage: untested.slice(0, max),
     notes: [
       'Coverage is recorded when ATF runs with code coverage on (Australia and later). Scripts never run under coverage do not appear here at all.',
+      ...(rows.truncated ? ['There are more than 20,000 coverage rows, so the coverage figures are partial. Narrow with script_table.'] : []),
+      ...recent.flatMap((r, i) => (r.records.length >= 200 ? [`Only the 200 most recently changed ${scriptTables[i]} records were checked for coverage. Use a smaller changed_days to check all of them.`] : [])),
       ...recent.map((r) => r.note).filter(Boolean) as string[],
+      ...groupNotes,
     ],
   };
 }
@@ -569,6 +587,7 @@ export async function traceTableOperation(client: ServiceNowClient, args: Record
 
 export async function getIntegrationAuthPosture(client: ServiceNowClient, args: Record<string, any>): Promise<Record<string, any>> {
   const max = lim(args.limit, 25, 200);
+  const groupNotes: string[] = [];
   const [props, wsUsers, wsCount, roleHolders, roleCount, tracker, oauthByGrant, oauthByToken, clients, cimd, aliases, failed, failedByUser] = await Promise.all([
     soft(client, { table: 'sys_properties', query: 'nameSTARTSWITHglide.authenticate.basic_auth^ORname=glide.oauth.inbound.client.credential.grant_type.enabled^ORnameSTARTSWITHglide.authenticate.multifactor', fields: 'name,value', limit: 40 }),
     soft(client, { table: 'sys_user', query: 'active=true^web_service_access_only=true^ORDERBYuser_name', fields: 'sys_id,user_name,name,last_login_time,locked_out', limit: max, displayValue: 'all' }),
@@ -576,13 +595,13 @@ export async function getIntegrationAuthPosture(client: ServiceNowClient, args: 
     soft(client, { table: 'sys_user_has_role', query: 'role.name=snc_basic_auth_api_access^state=active', fields: 'user,user.user_name,user.last_login_time,inherited', limit: max, displayValue: 'all' }),
     countOf(client, 'sys_user_has_role', 'role.name=snc_basic_auth_api_access^state=active'),
     soft(client, { table: 'sys_user_basic_auth_exception', query: 'ORDERBYDESClast_seen', fields: 'sys_id,user,usage_count,last_seen,decision,source,action_taken', limit: max, displayValue: 'all' }),
-    groupOf(client, 'oauth_entity', 'default_grant_type', 'type=client^active=true'),
-    groupOf(client, 'oauth_entity', 'token_format', 'type=client^active=true'),
+    groupOf(client, 'oauth_entity', 'default_grant_type', 'type=client^active=true', groupNotes),
+    groupOf(client, 'oauth_entity', 'token_format', 'type=client^active=true', groupNotes),
     soft(client, { table: 'oauth_entity', query: 'type=client^ORDERBYDESCsys_updated_on', fields: 'sys_id,name,active,default_grant_type,token_format,public_client,use_pkce,auth_cimd_client,access_token_lifespan,refresh_token_lifespan,sys_updated_on', limit: max, displayValue: 'all' }),
     countOf(client, 'oauth_entity_cimd'),
-    groupOf(client, 'sys_alias', 'type'),
+    groupOf(client, 'sys_alias', 'type', '', groupNotes),
     countOf(client, 'sysevent', 'name=login.failed^sys_created_on>=javascript:gs.daysAgoStart(7)'),
-    groupOf(client, 'sysevent', 'parm1', 'name=login.failed^sys_created_on>=javascript:gs.daysAgoStart(7)'),
+    groupOf(client, 'sysevent', 'parm1', 'name=login.failed^sys_created_on>=javascript:gs.daysAgoStart(7)', groupNotes),
   ]);
   const p = Object.fromEntries(props.records.map((r: any) => [String(r.name), String(r.value ?? '')]));
   const enforce = p['glide.authenticate.basic_auth.restriction.enforce'];
@@ -590,7 +609,7 @@ export async function getIntegrationAuthPosture(client: ServiceNowClient, args: 
   const state = enforce === undefined && p['glide.authenticate.basic_auth.restriction.active'] === undefined
     ? 'not present (release before the Basic auth restriction)'
     : enforce === 'true' ? 'enforce mode' : 'tracking mode';
-  const notes = [props.note, wsUsers.note, roleHolders.note, clients.note, tracker.note ? `${tracker.note} (the Basic auth usage tracker needs an admin or security_admin account)` : undefined].filter(Boolean);
+  const notes = [props.note, wsUsers.note, roleHolders.note, clients.note, tracker.note ? `${tracker.note} (the Basic auth usage tracker needs an admin or security_admin account)` : undefined, ...groupNotes].filter(Boolean);
   return {
     basic_auth_restriction: {
       state,
@@ -625,19 +644,22 @@ export async function getIntegrationAuthPosture(client: ServiceNowClient, args: 
 
 // ─── CSDM health ─────────────────────────────────────────────────────────────
 
-function score(parts: Array<[boolean | number, number]>): number {
+/** Weighted 0 to 100. A null part could not be read, so it is left out instead of scoring zero. */
+function score(parts: Array<[boolean | number | null, number]>): number | null {
   let got = 0;
   let total = 0;
   for (const [v, w] of parts) {
+    if (v === null) continue;
     total += w;
     got += (typeof v === 'number' ? Math.max(0, Math.min(1, v)) : v ? 1 : 0) * w;
   }
-  return total ? Math.round((got / total) * 100) : 0;
+  return total ? Math.round((got / total) * 100) : null;
 }
 
 export async function getCsdmHealth(client: ServiceNowClient, args: Record<string, any>): Promise<Record<string, any>> {
   const max = lim(args.limit, 10, 100);
   const c = (t: string, q = '') => countOf(client, t, q);
+  const groupNotes: string[] = [];
   const [
     bizApps, bizAppsOwned, appServices, techServices, discovered, queryBased, bizServices, offerings, offeringsNoParent,
     productModels, appProductModels, swModels, hwModels, cis, lcStage, lcStatus, rels, appl, servers, capabilities, infoObjects,
@@ -652,7 +674,7 @@ export async function getCsdmHealth(client: ServiceNowClient, args: Record<strin
     c('cmdb_data_management_policy'), c('cmdb_data_management_policy_execution'), c('sn_cmdb_ws_dm_certification_policy'),
     c('cmdb_ci_function_ai'), c('cmdb_ci_function_mcp'),
     soft(client, { table: 'sys_properties', query: 'nameSTARTSWITHcsdm.', fields: 'name,value', limit: 30 }),
-    groupOf(client, 'cmdb_rel_ci', 'type'),
+    groupOf(client, 'cmdb_rel_ci', 'type', '', groupNotes),
     soft(client, { table: 'cmdb_ci_business_app', query: 'ORDERBYname', fields: 'sys_id,name,owned_by,it_application_owner,life_cycle_stage,install_status', limit: 200, displayValue: 'all' }),
     soft(client, { table: 'cmdb_ci_service_auto', query: 'ORDERBYname', fields: 'sys_id,name,sys_class_name,owned_by,life_cycle_stage', limit: 200, displayValue: 'all' }),
   ]);
@@ -660,10 +682,11 @@ export async function getCsdmHealth(client: ServiceNowClient, args: Record<strin
   // Which business applications have a relationship and which services have an offering.
   const appIds = appsNoRel.records.map((a: any) => String(val(a.sys_id)));
   const svcIds = servicesNoOffering.records.map((s: any) => String(val(s.sys_id)));
+  const NONE: { records: any[]; note?: string } = { records: [] };
   const [appRels, svcOfferings, svcRels] = await Promise.all([
-    appIds.length ? soft(client, { table: 'cmdb_rel_ci', query: `parentIN${appIds.join(',')}^ORchildIN${appIds.join(',')}`, fields: 'parent,child', limit: 2000 }) : Promise.resolve({ records: [] as any[] }),
-    svcIds.length ? soft(client, { table: 'service_offering', query: `parentIN${svcIds.join(',')}`, fields: 'parent', limit: 2000 }) : Promise.resolve({ records: [] as any[] }),
-    svcIds.length ? soft(client, { table: 'cmdb_rel_ci', query: `parentIN${svcIds.join(',')}^ORchildIN${svcIds.join(',')}`, fields: 'parent,child', limit: 2000 }) : Promise.resolve({ records: [] as any[] }),
+    appIds.length ? relationsOf(client, appIds) : Promise.resolve(NONE),
+    svcIds.length ? softIn(client, { table: 'service_offering', fields: 'parent' }, 'parent', svcIds, 50_000) : Promise.resolve(NONE),
+    svcIds.length ? relationsOf(client, svcIds) : Promise.resolve(NONE),
   ]);
   const related = new Set(appRels.records.flatMap((r: any) => [String(val(r.parent)), String(val(r.child))]));
   const offered = new Set(svcOfferings.records.map((r: any) => String(val(r.parent))));
@@ -675,46 +698,59 @@ export async function getCsdmHealth(client: ServiceNowClient, args: Record<strin
   const link = (t: string) => (r: any) => ({ name: disp(r.name), class: disp(r.sys_class_name) || t, owner: disp(r.owned_by) || disp(r.it_application_owner) || null, life_cycle_stage: disp(r.life_cycle_stage) || null, record_url: recUrl(client, String(val(r.sys_class_name) || t), r.sys_id) });
 
   const p = Object.fromEntries(props.records.map((r: any) => [String(r.name), String(r.value ?? '')]));
-  const ciTotal = num(cis);
-  const lcPct = ciTotal ? Math.round((num(lcStage) / ciTotal) * 1000) / 10 : 0;
-  const nBiz = num(bizApps);
-  const nSvc = num(appServices);
+  // 'not available' means the table is not installed, so there is nothing there. 'no access' means unknown.
+  const known = (...v: Array<number | string>) => v.every((x) => x !== 'no access');
+  const has = (...v: Array<number | string>) => (v.some((x) => num(x) > 0) ? true : known(...v) ? false : null);
+  const share = (part: number | string, of: number | string) => (!known(part, of) ? null : num(of) ? num(part) / num(of) : 0);
+  // Share of the checked records (up to 200) that pass. Unknown when a read it needs was refused.
+  const passing = (failing: number, checked: number, ...reads: Array<{ note?: string }>) =>
+    (reads.some((r) => r.note) ? null : checked ? 1 - failing / checked : 0);
+  const lcShare = share(lcStage, cis);
+  const lcPct = lcShare === null ? null : Math.round(lcShare * 1000) / 10;
   const domains = {
     design: {
-      score: score([[nBiz > 0, 2], [nBiz ? num(bizAppsOwned) / nBiz : 0, 2], [nBiz ? 1 - appsWithoutRel.length / Math.max(1, appIds.length) : 0, 2], [num(appProductModels) > 0, 1], [num(capabilities) > 0, 1], [num(infoObjects) > 0, 1]]),
+      score: score([[has(bizApps), 2], [share(bizAppsOwned, bizApps), 2], [passing(appsWithoutRel.length, appIds.length, appsNoRel, appRels), 2], [has(appProductModels), 1], [has(capabilities), 1], [has(infoObjects), 1]]),
       business_applications: bizApps, business_applications_with_owner: bizAppsOwned, application_product_models: appProductModels, business_capabilities: capabilities, information_objects: infoObjects,
       list_url: listUrl(client, 'cmdb_ci_business_app'),
     },
     service_delivery: {
-      score: score([[nSvc > 0, 2], [num(techServices) > 0, 1], [nSvc ? 1 - svcWithoutRel.length / Math.max(1, svcIds.length) : 0, 2], [num(discovered) + num(queryBased) > 0, 1]]),
+      score: score([[has(appServices), 2], [has(techServices), 1], [passing(svcWithoutRel.length, svcIds.length, servicesNoOffering, svcRels), 2], [has(discovered, queryBased), 1]]),
       service_instances: appServices, technical_services: techServices, discovered_services: discovered, query_based_services: queryBased,
       list_url: listUrl(client, 'cmdb_ci_service_auto'),
     },
     service_consumption: {
-      score: score([[num(bizServices) > 0, 2], [num(offerings) > 0, 2], [num(offerings) ? 1 - num(offeringsNoParent) / num(offerings) : 0, 1], [nSvc ? 1 - svcWithoutOffering.length / Math.max(1, svcIds.length) : 0, 2]]),
+      score: score([[has(bizServices), 2], [has(offerings), 2], [num(offerings) ? (known(offeringsNoParent) ? 1 - num(offeringsNoParent) / num(offerings) : null) : known(offerings) ? 0 : null, 1], [passing(svcWithoutOffering.length, svcIds.length, servicesNoOffering, svcOfferings), 2]]),
       business_services: bizServices, service_offerings: offerings, offerings_without_parent_service: offeringsNoParent,
       list_url: listUrl(client, 'service_offering'),
     },
     foundation_and_build: {
-      score: score([[num(productModels) > 0, 1], [num(swModels) + num(hwModels) > 0, 1], [num(appl) > 0, 1], [num(servers) > 0, 1], [num(rels) > 0, 1]]),
+      score: score([[has(productModels), 1], [has(swModels, hwModels), 1], [has(appl), 1], [has(servers), 1], [has(rels), 1]]),
       product_models: productModels, software_product_models: swModels, hardware_product_models: hwModels, applications: appl, servers, relationships: rels,
     },
     life_cycle: {
-      score: score([[lcPct / 100, 3], [p['csdm.lifecycle.migration.activated'] === 'true', 1], [p['csdm.lifecycle.sync.between.ci.and.asset.activated'] === 'true', 1]]),
+      score: score([[lcShare, 3], [props.note ? null : p['csdm.lifecycle.migration.activated'] === 'true', 1], [props.note ? null : p['csdm.lifecycle.sync.between.ci.and.asset.activated'] === 'true', 1]]),
       cis: cis, cis_with_life_cycle_stage: lcStage, cis_with_life_cycle_status: lcStatus, adoption_pct: lcPct,
       migration_activated: p['csdm.lifecycle.migration.activated'] ?? null, ci_asset_sync_activated: p['csdm.lifecycle.sync.between.ci.and.asset.activated'] ?? null,
       cis_without_stage_url: listUrl(client, 'cmdb_ci', 'life_cycle_stageISEMPTY'),
     },
     data_management: {
-      score: score([[num(dmPolicies) > 0, 1], [num(dmExec) > 0, 1], [num(certPolicies) > 0, 1]]),
+      score: score([[has(dmPolicies), 1], [has(dmExec), 1], [has(certPolicies), 1]]),
       data_management_policies: dmPolicies, policy_executions: dmExec, certification_policies: certPolicies,
     },
     ai_and_mcp: { ai_function_cis: aiCis, mcp_server_cis: mcpCis, list_url: listUrl(client, 'cmdb_ci_function_ai') },
   };
   const scored = Object.values(domains).filter((d: any) => typeof d.score === 'number') as Array<{ score: number }>;
+  const lanes = [appsNoRel, servicesNoOffering, appRels, svcOfferings, svcRels, props, ...groupNotes.map((note) => ({ note }))];
+  const refused = Object.values(domains).flatMap((d) => Object.entries(d)).filter(([, v]) => v === 'no access').map(([k]) => k);
+  const notes = [
+    ...new Set(lanes.map((l) => l.note).filter(Boolean) as string[]),
+    ...(refused.length ? [`This account could not count: ${refused.join(', ')}. They are left out of the scores.`] : []),
+  ];
   return {
-    overall_score: Math.round(scored.reduce((n, d) => n + d.score, 0) / scored.length),
+    overall_score: scored.length ? Math.round(scored.reduce((n, d) => n + d.score, 0) / scored.length) : null,
     domains,
+    relationship_checks: { business_apps_checked: appIds.length, business_apps_total: bizApps, service_instances_checked: svcIds.length, service_instances_total: appServices },
+    ...(notes.length ? { notes } : {}),
     gaps: {
       business_apps_without_relationships: appsWithoutRel.slice(0, max).map(link('cmdb_ci_business_app')),
       business_apps_without_owner: appsWithoutOwner.slice(0, max).map(link('cmdb_ci_business_app')),
@@ -759,10 +795,12 @@ export async function getCmdbDataFoundations(client: ServiceNowClient, args: Rec
   if (cmdb.note && csdm.note && /not available/.test(cmdb.note)) {
     throw new ServiceNowError('Data Foundations tables (sn_getwell_*) are not available. They need the CMDB and CSDM Data Foundations dashboards (plugin com.snc.cmdb.getwell).', 'PLUGIN_NOT_INSTALLED');
   }
+  const figure = (v: any): number | null => { const t = String(val(v) ?? '').trim(); return t && Number.isFinite(Number(t)) ? Number(t) : null; };
   const row = (r: any, extra: Record<string, unknown>) => ({
     metric: disp(r.name),
-    result_pct: Number(val(r.result)) || 0,
-    failing_records: Number(val(r.count)) || 0,
+    // A metric that was never calculated has no result. That is unknown, not 0 percent.
+    result_pct: figure(r.result),
+    failing_records: figure(r.count),
     priority: disp(r.priority) || null,
     ...extra,
     playbook_url: val(r.remediation_playbook_url) || null,
@@ -771,11 +809,15 @@ export async function getCmdbDataFoundations(client: ServiceNowClient, args: Rec
   });
   const cmdbRows = cmdb.records.map((r: any) => row(r, { tab: disp(r.cmdb_tab) || null }));
   const csdmRows = csdm.records.map((r: any) => row(r, { stage: CSDM_STAGES[String(val(r.csdm_stage))] ?? disp(r.csdm_stage) }));
-  const avg = (xs: Array<{ result_pct: number }>) => (xs.length ? Math.round((xs.reduce((n, x) => n + x.result_pct, 0) / xs.length) * 10) / 10 : null);
+  const avg = (xs: Array<{ result_pct: number | null }>) => {
+    const known = xs.map((x) => x.result_pct).filter((n): n is number => n !== null);
+    return known.length ? Math.round((known.reduce((n, x) => n + x, 0) / known.length) * 10) / 10 : null;
+  };
+  const below = (xs: Array<{ result_pct: number | null }>) => xs.filter((x) => x.result_pct !== null && x.result_pct < 80).length;
   const byKey = (xs: any[], key: string) => {
     const m = new Map<string, any[]>();
     for (const x of xs) m.set(String(x[key] ?? '(none)'), [...(m.get(String(x[key] ?? '(none)')) ?? []), x]);
-    return [...m.entries()].map(([k, v]) => ({ [key]: k, metrics: v.length, average_result_pct: avg(v), below_80_pct: v.filter((x) => x.result_pct < 80).length }));
+    return [...m.entries()].map(([k, v]) => ({ [key]: k, metrics: v.length, average_result_pct: avg(v), below_80_pct: below(v) }));
   };
   const drill = await Promise.all(Object.entries(GETWELL_DRILLDOWNS).map(async ([table, label]) => {
     const n = await countOf(client, table, 'to_delete=false');
@@ -794,7 +836,8 @@ export async function getCmdbDataFoundations(client: ServiceNowClient, args: Rec
       active_metrics: metrics,
       cmdb_average_result_pct: avg(cmdbRows),
       csdm_average_result_pct: avg(csdmRows),
-      metrics_below_80_pct: [...cmdbRows, ...csdmRows].filter((r) => r.result_pct < 80).length,
+      metrics_below_80_pct: below([...cmdbRows, ...csdmRows]),
+      metrics_without_result: [...cmdbRows, ...csdmRows].filter((r) => r.result_pct === null).length,
       last_calculated: cmdbRows[0]?.updated ?? csdmRows[0]?.updated ?? null,
     },
     cmdb_by_tab: byKey(cmdbRows, 'tab'),
@@ -820,7 +863,7 @@ export async function getMcpExposure(client: ServiceNowClient, args: Record<stri
     soft(client, { table: 'sn_aia_agent_config', query: 'public=true', fields: 'sys_id,agent,active,run_as_user', limit: max, displayValue: 'all' }),
     soft(client, { table: 'sn_aia_external_agent_provider', fields: 'sys_id,name,agent_card_url,api_type,connection_credential_alias', limit: max, displayValue: 'all' }),
     soft(client, { table: 'oauth_entity', query: 'type=client^active=true^token_format=jwt', fields: 'sys_id,name,default_grant_type,public_client,use_pkce,auth_cimd_client,sys_updated_on', limit: max, displayValue: 'all' }),
-    soft(client, { table: 'sys_user_has_role', query: 'role.nameSTARTSWITHsn_mcp^state=active', fields: 'role.name,user', limit: 500, displayValue: 'all' }),
+    softAll(client, { table: 'sys_user_has_role', query: 'role.nameSTARTSWITHsn_mcp^state=active', fields: 'role.name,user', displayValue: 'all' }, 20_000),
     soft(client, { table: 'sys_properties', query: 'nameINsn_aia.enable_mcp_tool,sn_aia.external_agents.enabled,sn_aia.external_agent_guardian_check^ORnameSTARTSWITHsn_mcp_server.^ORnameSTARTSWITHsn_mcp_client.', fields: 'name,value', limit: 50 }),
   ]);
   const toolList = tools.records.map((t: any) => {
@@ -830,16 +873,19 @@ export async function getMcpExposure(client: ServiceNowClient, args: Record<stri
   const roleCounts: Record<string, number> = {};
   for (const r of roles.records) roleCounts[String(val(r['role.name']))] = (roleCounts[String(val(r['role.name']))] ?? 0) + 1;
   const notes = [servers, tools, registry, exposed, providers, jwtClients, roles, props].map((x) => x.note).filter(Boolean);
+  const total = (table: string, query: string, lane: { records: any[]; note?: string }, limit: number) => laneCount(client, table, query, lane, limit);
+  if (servers.records.length >= max) notes.push(`active_mcp_servers covers the first ${max} servers. Raise limit to check more.`);
+  if (tools.records.length >= 500) notes.push('write_capable_looking_tools covers the first 500 tools.');
   return {
     summary: {
-      mcp_servers: servers.records.length,
+      mcp_servers: await total('sn_mcp_server_registry', '', servers, max),
       active_mcp_servers: servers.records.filter((s: any) => /active/i.test(String(disp(s.status)))).length,
-      mcp_tools: toolList.length,
+      mcp_tools: await total('sn_mcp_tool_definition', '', tools, 500),
       write_capable_looking_tools: toolList.filter((t) => t.looks_write_capable).length,
-      external_mcp_servers_called: registry.records.length,
-      a2a_exposed_agents: exposed.records.length,
-      external_agent_providers: providers.records.length,
-      jwt_oauth_clients: jwtClients.records.length,
+      external_mcp_servers_called: await total('sn_mcp_server', '', registry, max),
+      a2a_exposed_agents: await total('sn_aia_agent_config', 'public=true', exposed, max),
+      external_agent_providers: await total('sn_aia_external_agent_provider', '', providers, max),
+      jwt_oauth_clients: await total('oauth_entity', 'type=client^active=true^token_format=jwt', jwtClients, max),
     },
     mcp_servers: servers.records.map((s: any) => ({ name: disp(s.label) || disp(s.name), internal_name: val(s.name), status: disp(s.status), url: val(s.url), tools: disp(s.tools) || null, record_url: recUrl(client, 'sn_mcp_server_registry', s.sys_id) })),
     mcp_tools: toolList,

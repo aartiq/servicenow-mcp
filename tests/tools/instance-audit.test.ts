@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AUDIT_CHECKS, executeInstanceAuditToolCall as run, firstMonth } from '../../src/tools/instance-audit.js';
 
-const base = (o: any = {}) => ({ instanceUrl: 'https://x', recordUrl: (t: string, id: string) => `https://x/${t}/${id}`, runStats: vi.fn(async () => []), queryRecords: vi.fn(async () => ({ count: 0, records: [] })), ...o }) as any;
+const base = (o: any = {}) => ({ instanceUrl: 'https://x', recordUrl: (t: string, id: string) => `https://x/${t}/${id}`, runStats: vi.fn(async (_t: string, o2: any) => (o2?.groupBy ? [] : [{ stats: { count: '0' } }])), queryRecords: vi.fn(async () => ({ count: 0, records: [] })), ...o }) as any;
 const row = (count: number, ...g: Array<[string, string]>) => ({ stats: { count: String(count) }, groupby_fields: g.map(([field, value]) => ({ field, value })) });
 
 describe('get_instance_audit', () => {
@@ -50,7 +50,7 @@ describe('get_product_usage', () => {
   });
   it('does not call everything unused when there is no usage data', async () => {
     const c = base({ queryRecords: vi.fn(async (q: any) => ({ records: q.table === 'v_plugin' ? [{ id: 'com.b', name: 'B', license_model: 'capacity' }] : [] })) });
-    expect((await run(c, 'get_product_usage', {})).licensed_without_activity).toMatchObject({ count: 0, note: expect.stringContaining('Cannot be worked out') });
+    expect((await run(c, 'get_product_usage', {})).licensed_without_activity).toMatchObject({ count: null, note: expect.stringContaining('Cannot be worked out') });
   });
   it('counts the current month in the period', () => { expect(firstMonth(3, new Date('2027-01-15'))).toBe('2026-11'); expect(firstMonth(1, new Date('2027-01-15'))).toBe('2027-01'); });
 });

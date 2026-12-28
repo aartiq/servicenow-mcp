@@ -20,6 +20,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { qv } from '../utils/query.js';
 import { tableExists } from './fsm.js';
+import { more, queryIn, totalBehind, countIn } from '../utils/counts.js';
 
 const SCOPE = 'sn_csm_pricing';
 const SYS_ID_RE = /^[0-9a-f]{32}$/;
@@ -163,17 +164,6 @@ function parseDependents(d: unknown): DependentSpec[] {
   }));
 }
 
-/** Count matching records server side (a list query would stop at its limit). */
-async function countRecords(client: ServiceNowClient, table: string, query: string): Promise<number> {
-  try {
-    const r = await client.runStats(table, { query });
-    const n = Number(r?.[0]?.stats?.count);
-    if (Number.isFinite(n)) return n;
-  } catch { /* fall back to a list query below */ }
-  const r = await client.queryRecords({ table, query, fields: 'sys_id', limit: 1000 });
-  return r.records?.length || 0;
-}
-
 interface PriceChange {
   table: string; sys_id: string; field: string; old: number | null; new: number | null;
   currency: string | null; prefix: string; note?: string; number?: string; product_offering?: string; line?: string;
@@ -221,8 +211,8 @@ export async function buildPricePlan(client: ServiceNowClient, model: PricingMod
   if (lineIds.length) {
     for (const d of model.dependents.slice(0, 25)) {
       try {
-        knockOn.push({ ...d, records: await countRecords(client, d.table, `${d.reference_field}IN${lineIds.join(',')}`) });
-      } catch { knockOn.push({ ...d, records: -1 }); }
+        knockOn.push({ ...d, records: await countIn(client, d.table, d.reference_field, lineIds) });
+      } catch { knockOn.push({ ...d, records: -1 }); } // -1: ServiceNow refused the count, so it is unknown
     }
   }
 
@@ -230,7 +220,8 @@ export async function buildPricePlan(client: ServiceNowClient, model: PricingMod
   let alreadyInLines = 0;
   for (const d of deps) {
     if (!lineIds.length) break;
-    const r = await client.queryRecords({ table: d.table, query: `${d.reference_field}IN${lineIds.join(',')}`, fields: `sys_id,${d.reference_field},${d.price_field}`, limit: 1000, displayValue: 'all' });
+    const r = await queryIn(client, { table: d.table, fields: `sys_id,${d.reference_field},${d.price_field}`, displayValue: 'all' }, d.reference_field, lineIds, 5000);
+    if (r.truncated) throw new ServiceNowError(`More than 5000 ${d.table} records depend on these lines, so the plan would leave some out. Narrow with product_offering or line_query.`, 'INVALID_REQUEST');
     for (const rec of r.records || []) {
       const key = `${d.table}|${val(rec.sys_id)}|${d.price_field}`;
       // An add-on line on the same list is already in line_changes: change each record exactly once.
@@ -337,16 +328,17 @@ export async function executeCpqToolCall(client: ServiceNowClient, name: string,
     case 'cpq_list_price_lists': {
       const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 200);
       const r = await client.queryRecords({ table: model.price_list_table, query: args.query ? String(args.query) : undefined, limit, displayValue: 'all' });
-      return { table: model.price_list_table, count: r.count, price_lists: (r.records || []).map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, disp(v)]))) };
+      return { table: model.price_list_table, count: r.count, ...more(r), price_lists: (r.records || []).map((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, disp(v)]))) };
     }
 
     case 'cpq_get_price_list': {
       const list = await resolvePriceList(client, model, args.price_list);
       const limit = Math.min(Math.max(Number(args.limit) || 100, 1), 500);
       const lines = await client.queryRecords({ table: model.line_table, query: `${model.line_to_list_field}=${val(list.sys_id)}`, limit, displayValue: 'all' });
+      const total = await totalBehind(client, model.line_table, `${model.line_to_list_field}=${val(list.sys_id)}`, lines, limit);
       // Currency fields show the record's own currency (GBP;2400.00), not the instance base conversion.
       const flat = (r: Rec) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v && typeof v === 'object' && v.currency_display_value ? String(v.currency_display_value) : disp(v)]));
-      return { price_list: flat(list), line_table: model.line_table, price_field: model.line_price_field, line_count: lines.count, lines: (lines.records || []).map(flat) };
+      return { price_list: flat(list), line_table: model.line_table, price_field: model.line_price_field, line_count: total, ...(total !== lines.count ? { lines_returned: lines.count } : {}), lines: (lines.records || []).map(flat) };
     }
 
     case 'cpq_preview_price_change': {
