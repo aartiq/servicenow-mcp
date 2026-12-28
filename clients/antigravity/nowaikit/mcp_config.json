@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "nowaikit@5.7.0"
+        "nowaikit@5.8.0"
       ],
       "env": {
         "MCP_TOOL_DISCOVERY": "lean"

@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
-## [Unreleased]
+## [5.8.0] - 2026-12-28
 
 ### Added
 - **Word reports.** `--format docx`, the `generate_report` tool, scheduled reports and the desktop app now write a Word
