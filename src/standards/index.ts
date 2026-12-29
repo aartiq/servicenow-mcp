@@ -58,7 +58,7 @@ export function parseStandards(markdown: string, file = ''): Standards {
   return { file, rules, problems };
 }
 
-let cache: { file: string; mtime: number; value: Standards } | undefined;
+let cache: { file: string; mtime: number; size: number; value: Standards } | undefined;
 
 /** The team standards in use, or null when there is no file. Read again when the file changes. */
 export function loadStandards(paths = standardsPaths()): Standards | null {
@@ -66,10 +66,10 @@ export function loadStandards(paths = standardsPaths()): Standards | null {
   if (!file) return null;
   try {
     const st = statSync(file);
-    if (cache?.file === file && cache.mtime === st.mtimeMs) return cache.value;
+    if (cache?.file === file && cache.mtime === st.mtimeMs && cache.size === st.size) return cache.value;
     if (st.size > MAX_FILE) return { file, rules: [], problems: ['The standards file is larger than 200 KB, so it was not read.'] };
     const value = parseStandards(readFileSync(file, 'utf8'), file);
-    cache = { file, mtime: st.mtimeMs, value };
+    cache = { file, mtime: st.mtimeMs, size: st.size, value };
     return value;
   } catch (e) {
     return { file, rules: [], problems: [`The standards file could not be read: ${(e as Error).message}`] };
