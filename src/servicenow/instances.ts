@@ -40,6 +40,21 @@ function writeStoredToken(url: string, t: { accessToken: string; refreshToken: s
     try { chmodSync(p, 0o600); } catch { /* Windows: ignore */ }
   } catch { /* best-effort persistence */ }
 }
+/** The connection for a browser sign-in saved on this computer. It renews its own token. */
+function storedSignIn(url: string, clientId?: string, clientSecret?: string): ServiceNowConfig | undefined {
+  const stored = clientId ? readStoredToken(url) : undefined;
+  if (!stored?.accessToken || !stored.refreshToken) return undefined;
+  return {
+    instanceUrl: url,
+    authMethod: 'oauth',
+    authMode: 'per-user',
+    perUserBearerToken: stored.accessToken,
+    perUserRefreshToken: stored.refreshToken,
+    perUserTokenExpiry: stored.expiresAt,
+    oauth: { clientId, clientSecret },
+    onTokenRefreshed: (t) => writeStoredToken(url, t),
+  };
+}
 import { ServiceNowClient } from './client.js';
 import type { ServiceNowConfig } from './types.js';
 import type { InstanceFlags } from '../utils/call-context.js';
@@ -276,7 +291,12 @@ export class InstanceManager {
         return;
       }
       const auth = (process.env.SERVICENOW_AUTH_METHOD || 'basic') as 'oauth' | 'basic';
-      this.register('default', {
+      const clientId = process.env.SERVICENOW_OAUTH_CLIENT_ID || process.env.SERVICENOW_CLIENT_ID;
+      const clientSecret = process.env.SERVICENOW_OAUTH_CLIENT_SECRET || process.env.SERVICENOW_CLIENT_SECRET;
+      // Settings with neither a secret nor a password can only mean a browser sign-in on this computer.
+      const hasPassword = process.env.SERVICENOW_OAUTH_PASSWORD || process.env.SERVICENOW_PASSWORD;
+      const signedIn = auth === 'oauth' && !clientSecret && !hasPassword ? storedSignIn(legacyUrl, clientId) : undefined;
+      this.register('default', signedIn ?? {
         instanceUrl: legacyUrl,
         authMethod: auth,
         basic: {
@@ -317,21 +337,9 @@ export class InstanceManager {
       // and let the client refresh it (self-heals the 30-min token, no launcher needed). This
       // path is entirely separate from the multi-tenant gateway (which injects tokens via the
       // SERVICENOW_BEARER_TOKEN env branch and never reads this config file), and from basic/ROPC.
-      const stored = authMethod === 'oauth' ? readStoredToken(url) : undefined;
-      if (stored?.accessToken && stored.refreshToken && c['clientId']) {
-        this.register(name, {
-          instanceUrl: url,
-          authMethod: 'oauth',
-          authMode: 'per-user',
-          perUserBearerToken: stored.accessToken,
-          perUserRefreshToken: stored.refreshToken,
-          perUserTokenExpiry: stored.expiresAt,
-          oauth: {
-            clientId: c['clientId'] as string | undefined,
-            clientSecret: c['clientSecret'] as string | undefined,
-          },
-          onTokenRefreshed: (t) => writeStoredToken(url, t),
-        }, group, environment, flags);
+      const signedIn = authMethod === 'oauth' ? storedSignIn(url, c['clientId'] as string | undefined, c['clientSecret'] as string | undefined) : undefined;
+      if (signedIn) {
+        this.register(name, signedIn, group, environment, flags);
         continue;
       }
 

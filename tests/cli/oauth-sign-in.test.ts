@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, codeFromPaste, detectSignIns, signInResultPage } from '../../src/cli/auth.js';
+import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, codeFromPaste, detectSignIns, signInResultPage } from '../../src/cli/sign-in.js';
 import { provisionOAuthApp } from '../../src/cli/setup.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +33,7 @@ describe('browser sign-in', () => {
     expect(codeFromPaste(' http://localhost:8765/callback?code=ab-C_1&state=s1 ', 's1')).toEqual({ code: 'ab-C_1' });
     expect(codeFromPaste('code=ab%2BC&state=s1', 's1')).toEqual({ code: 'ab+C' });
     expect(codeFromPaste('ab-C_1', 's1')).toEqual({ code: 'ab-C_1' });
+    expect(codeFromPaste('ab-C_1==', 's1')).toEqual({ code: 'ab-C_1==' });
     expect(codeFromPaste('', 's1')).toEqual({ code: '' });
   });
 

@@ -8,15 +8,9 @@
 import { confirm, input, password, select } from '@inquirer/prompts';
 import chalk from 'chalk';
 import ora from 'ora';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import { homedir } from 'os';
-import { join } from 'path';
-import { createHash, randomBytes } from 'crypto';
-import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { listInstances } from './config-store.js';
-
-const b64url = (b: Buffer): string => b.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+import { codeFromPaste, loadTokens, saveTokens, startBrowserSignIn, tokenKey, type BrowserSignIn, type UserToken } from './sign-in.js';
 
 /** Open a URL in the user's default browser (best-effort, cross-platform). */
 function openBrowser(url: string): void {
@@ -35,114 +29,6 @@ function openBrowser(url: string): void {
   } catch { /* best effort; the URL is also printed for manual open */ }
 }
 
-/**
- * The wide NowAIKit logo. ServiceNow stretches the logo on its Allow screen to a wide strip, so a square
- * picture comes out squashed and a wide vector one doesn't.
- */
-export const SIGN_IN_LOGO_URL = 'https://nowaikit.com/assets/nowaikit-wordmark-light.svg';
-
-/** The page the browser lands on after ServiceNow sends it back. Pass the reason when sign-in failed. */
-export function signInResultPage(failure?: string): string {
-  const title = failure ? 'Sign-in failed' : 'You are signed in';
-  const text = failure
-    ? `${failure.replace(/[^\w .,:-]/g, ' ').slice(0, 200).replace(/[.\s]+$/, '')}. Go back to your terminal and try again.`
-    : 'You can close this tab and go back to your terminal.';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${title} | NowAIKit</title></head>`
-    + '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F7FA;color:#0A1628;font-family:system-ui,-apple-system,\'Segoe UI\',sans-serif">'
-    + '<main style="background:#fff;border-radius:16px;padding:48px 40px;margin:16px;max-width:440px;text-align:center;box-shadow:0 8px 32px rgba(10,22,40,.08)">'
-    + `<img src="${SIGN_IN_LOGO_URL}" alt="NowAIKit" width="221" height="50" style="max-width:100%">`
-    + `<h1 style="font-size:24px;margin:32px 0 8px;color:${failure ? '#B42318' : '#007A62'}">${title}</h1><p style="font-size:16px;line-height:1.5;margin:0">${text}</p></main></body></html>`;
-}
-
-/** Long enough for single sign-on with a second factor. The user can paste the address at any time instead. */
-const SIGN_IN_WAIT_MS = 600_000;
-
-/**
- * Loopback OAuth capture (RFC 8252): run a tiny local server on the redirect port, open the browser,
- * and capture the ?code= automatically so the user never pastes anything. Rejects if the port can't
- * bind or the flow times out, so the caller can fall back to the manual paste prompt.
- */
-function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: string, stop?: AbortSignal): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const server = createServer((req, res) => {
-      try {
-        const u = new URL(req.url || '/', `http://127.0.0.1:${port}`);
-        if (u.pathname !== '/callback') { res.writeHead(404); res.end('Not found'); return; }
-        const code = u.searchParams.get('code');
-        const err = u.searchParams.get('error');
-        const returnedState = u.searchParams.get('state');
-        // CSRF guard: the state returned must match the one we sent.
-        const stateOk = !expectedState || returnedState === expectedState;
-        const ok = !!code && stateOk;
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
-        res.end(signInResultPage(ok ? undefined : err || (!stateOk ? 'state mismatch' : 'no authorization code returned')));
-        // Drop the browser's keep-alive connection too, or the CLI waits for the tab to close before exiting.
-        server.close();
-        server.closeAllConnections?.();
-        if (!stateOk) { reject(new Error('state mismatch (possible CSRF)')); return; }
-        if (code) resolve(code); else reject(new Error(err || 'no code in callback'));
-      } catch (e) { try { res.writeHead(500); res.end(); } catch { /* noop */ } server.close(); reject(e as Error); }
-    });
-    server.on('error', (e) => reject(e));
-    server.listen(port, '127.0.0.1', () => openBrowser(authUrl));
-    // Cleared once the server closes, so a finished sign-in doesn't keep the CLI alive.
-    const timer = setTimeout(() => { try { server.close(); } catch { /* noop */ } reject(new Error('timed out waiting for browser sign-in')); }, SIGN_IN_WAIT_MS);
-    server.on('close', () => clearTimeout(timer));
-    stop?.addEventListener('abort', () => { server.close(); server.closeAllConnections?.(); clearTimeout(timer); }, { once: true });
-  });
-}
-
-/**
- * The sign-in code from what the user pasted: the whole address the browser ended on, or just the code.
- * Returns a message instead when the address can't be used.
- */
-export function codeFromPaste(pasted: string, expectedState: string): { code: string } | { problem: string } {
-  const text = pasted.trim();
-  if (!/[?&=]/.test(text)) return { code: text };
-  const params = new URLSearchParams(text.slice(text.indexOf('?') + 1).replace(/#.*$/, ''));
-  const refused = params.get('error');
-  if (refused) return { problem: `ServiceNow refused the sign-in (${refused.replace(/[^\w .-]/g, ' ').slice(0, 80)}).` };
-  const code = params.get('code');
-  if (!code) return { problem: 'There is no sign-in code in that address. Copy the address after you chose Allow.' };
-  const state = params.get('state');
-  if (state && state !== expectedState) return { problem: 'That address is from an earlier sign-in. Use the link above and copy the new address.' };
-  return { code };
-}
-
-/** The id NowAIKit's own sign-in app has on every instance, so nobody has to look one up or type it. */
-export const NOWAIKIT_CLIENT_ID = 'nowaikit-cli';
-/** The sign-in app ServiceNow ships with its SDK, the default in the open source `now-sdk`. */
-export const SDK_CLIENT_ID = '543e5655f77746a28228c6009a599dfb';
-/** ServiceNow's page that shows the SDK sign-in code. ServiceNow opens it to admins only. */
-const SDK_REDIRECT = '/sdk-oauth.do';
-
-const pkcePair = () => {
-  const verifier = b64url(randomBytes(32));
-  return { verifier, challenge: b64url(createHash('sha256').update(verifier).digest()) };
-};
-
-function authorizeUrl(instanceUrl: string, clientId: string, redirectUri: string, state: string, challenge?: string): string {
-  return `${instanceUrl}/oauth_auth.do?response_type=code&client_id=${encodeURIComponent(clientId)}`
-    + `&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
-    + (challenge ? `&code_challenge=${challenge}&code_challenge_method=S256` : '');
-}
-
-/**
- * Which browser sign-ins this instance accepts, asked without signing in: ServiceNow sends a known app on
- * to its login page and answers 401 for one it doesn't know.
- */
-export async function detectSignIns(instanceUrl: string): Promise<{ nowaikit: boolean; sdk: boolean }> {
-  const accepts = async (clientId: string, redirectUri: string): Promise<boolean> => {
-    try {
-      const r = await fetch(authorizeUrl(instanceUrl, clientId, redirectUri, 'check', pkcePair().challenge), { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
-      await r.body?.cancel();
-      return r.status >= 300 && r.status < 400;
-    } catch { return false; }
-  };
-  const [nowaikit, sdk] = await Promise.all([accepts(NOWAIKIT_CLIENT_ID, 'http://localhost:8765/callback'), accepts(SDK_CLIENT_ID, SDK_REDIRECT)]);
-  return { nowaikit, sdk };
-}
-
 async function askForAddress(message: string, state: string, stop?: AbortSignal): Promise<string> {
   const pasted = await input({
     message,
@@ -153,76 +39,14 @@ async function askForAddress(message: string, state: string, stop?: AbortSignal)
 }
 
 /** Wait for the browser and accept a pasted address at the same time, whichever comes first. */
-async function waitForCode(authUrl: string, port: number, state: string): Promise<string> {
+async function waitForCode(signIn: BrowserSignIn): Promise<string> {
   const stop = new AbortController();
-  const fromBrowser = captureCodeViaLoopback(authUrl, port, state, stop.signal);
+  const fromBrowser = signIn.waitForBrowser(() => openBrowser(signIn.url), stop.signal);
   if (!process.stdin.isTTY) return fromBrowser;
-  const typed = askForAddress('Waiting for your browser. If it cannot open the last page, paste its address here:', state, stop.signal);
+  const typed = askForAddress('Waiting for your browser. If it cannot open the last page, paste its address here:', signIn.state, stop.signal);
   // The loser of the race ends with an error nobody waits for.
   fromBrowser.catch(() => {}); typed.catch(() => {});
   try { return await Promise.race([fromBrowser, typed]); } finally { stop.abort(); }
-}
-
-/** First port in the list nothing else is listening on (the OAuth callback listener needs it free). */
-export async function pickLoopbackPort(ports: number[]): Promise<number> {
-  const { connect } = await import('node:net');
-  // Something already answering on localhost (IPv4 or IPv6) would catch the browser's callback, so a
-  // port only counts as free when nothing accepts a connection on either loopback address.
-  const answers = (port: number, host: string) => new Promise<boolean>((resolve) => {
-    const sock = connect({ port, host });
-    const done = (v: boolean) => { sock.destroy(); resolve(v); };
-    sock.once('connect', () => done(true));
-    sock.once('error', () => done(false));
-    sock.setTimeout(500, () => done(false));
-  });
-  for (const p of ports) {
-    if (!(await answers(p, '127.0.0.1')) && !(await answers(p, '::1'))) return p;
-  }
-  return ports[0]!;
-}
-
-interface UserToken {
-  instanceUrl: string;
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: number;
-  snUser: string;
-  snUserSysId: string;
-}
-
-interface TokenStore {
-  tokens: Record<string, UserToken>;
-}
-
-function tokenPath(): string {
-  const dir = join(homedir(), '.config', 'nowaikit');
-  // mode is honored on POSIX (owner-only) and harmlessly ignored on Windows,
-  // where the file is already scoped to the user profile.
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return join(dir, 'tokens.json');
-}
-
-function loadTokens(): TokenStore {
-  const p = tokenPath();
-  if (!existsSync(p)) return { tokens: {} };
-  try {
-    return JSON.parse(readFileSync(p, 'utf8')) as TokenStore;
-  } catch {
-    return { tokens: {} };
-  }
-}
-
-function saveTokens(store: TokenStore): void {
-  const p = tokenPath();
-  // tokens.json holds OAuth access + refresh tokens: keep it owner-only.
-  // `mode` only applies when the file is created, so also chmod an existing file.
-  // Both are POSIX-effective and safely ignored/no-op on Windows (user-profile scoped).
-  writeFileSync(p, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 });
-  try { chmodSync(p, 0o600); } catch { /* Windows / restricted FS: ignore */ }
-}
-
-function tokenKey(instanceUrl: string): string {
-  return instanceUrl.replace(/https?:\/\//, '').replace(/[^a-z0-9]/gi, '_');
 }
 
 /**
@@ -230,88 +54,53 @@ function tokenKey(instanceUrl: string): string {
  * instance; with any other app the browser hands it over by itself. Returns whether the sign-in worked.
  */
 export async function browserSignIn(instance: { instanceUrl: string; clientId: string; clientSecret?: string }): Promise<boolean> {
-  const { instanceUrl, clientId, clientSecret } = instance;
-  const sdk = clientId === SDK_CLIENT_ID;
-  // PKCE only without a client secret, so apps set up with a secret keep the request they have today.
-  const pkce = clientSecret ? undefined : pkcePair();
-  const state = b64url(randomBytes(16));
-  let redirectUri = SDK_REDIRECT;
-  let port = 0;
-  if (!sdk) {
-    // 8765 is what the docs tell people to register. With NOWAIKIT_OAUTH_PORT the app's redirect URL must match.
-    port = Number(process.env.NOWAIKIT_OAUTH_PORT) || (await pickLoopbackPort([8765, 8766, 8767]));
-    redirectUri = `http://localhost:${port}/callback`;
-    if (port !== 8765 && !process.env.NOWAIKIT_OAUTH_PORT) {
-      console.log(chalk.dim(`Port 8765 is in use on this machine, so sign-in uses ${port}. Apps created by \`nowaikit setup\` 5.0+ allow it;`));
-      console.log(chalk.dim(`for an older OAuth app add ${redirectUri} to its Redirect URL, or free port 8765.`));
-    }
+  const signIn = await startBrowserSignIn(instance);
+  if (!signIn.needsCode && !signIn.redirectUri.includes(':8765/') && !process.env.NOWAIKIT_OAUTH_PORT) {
+    console.log(chalk.dim('Port 8765 is in use on this machine, so sign-in uses another one. Apps created by `nowaikit setup` 5.0+ allow it;'));
+    console.log(chalk.dim(`for an older OAuth app add ${signIn.redirectUri} to its Redirect URL, or free port 8765.`));
   }
-  const authUrl = authorizeUrl(instanceUrl, clientId, redirectUri, state, pkce?.challenge);
+  const finish = async (code: string): Promise<boolean> => {
+    const spinner = ora('Finishing sign-in…').start();
+    try {
+      const user = await signIn.finish(code);
+      spinner.succeed(chalk.green(`Authenticated as ${user} on ${instance.instanceUrl}`));
+      return true;
+    } catch (err) {
+      spinner.fail(chalk.red(err instanceof Error ? err.message : String(err)));
+      return false;
+    }
+  };
 
   console.log(chalk.cyan('Opening your browser to sign in…'));
   console.log(chalk.dim('If it does not open, use this URL:'));
-  console.log(chalk.underline(authUrl));
+  console.log(chalk.underline(signIn.url));
   console.log('');
+  if (signIn.needsCode) {
+    // ServiceNow's codes last about 90 seconds, so a late or wrong one gets a fresh page instead of an error.
+    for (let attempt = 1; ; attempt++) {
+      openBrowser(signIn.url);
+      const code = await askForAddress('Choose Allow, copy the code ServiceNow shows and paste it here within a minute:', signIn.state);
+      if (!code) return false;
+      if (await finish(code)) return true;
+      if (attempt === 3) return false;
+      console.log(chalk.dim('The code may have run out. The page opens again with a new one.'));
+      console.log('');
+    }
+  }
+  // Pasting the address works at any time, for a browser on another computer or a page that can't reach this one.
   let code: string;
-  if (sdk) {
-    openBrowser(authUrl);
-    code = await askForAddress('Choose Allow, copy the code ServiceNow shows and paste it here:', state);
-  } else {
-    // The browser hands the code over by itself (RFC 8252). Pasting the address works at any time, for a
-    // browser on another computer or a page that can't reach this one.
-    try {
-      code = await waitForCode(authUrl, port, state);
-    } catch (e) {
-      if (e instanceof Error && e.name === 'ExitPromptError') throw e; // Ctrl+C
-      console.log('');
-      console.log(chalk.yellow('Could not capture the sign-in automatically.'));
-      console.log(chalk.dim('If the browser showed a ServiceNow error, this instance may not have the NowAIKit OAuth app installed.'));
-      console.log(chalk.cyan('Open the URL above in your browser to sign in, then paste the address it ends on.'));
-      console.log('');
-      code = await askForAddress('Paste the address (or leave blank to stop):', state);
-    }
-  }
-  if (!code) return false;
-
-  const spinner = ora('Finishing sign-in…').start();
   try {
-    const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri });
-    if (clientSecret) body.set('client_secret', clientSecret);
-    if (pkce) body.set('code_verifier', pkce.verifier);
-    const resp = await fetch(`${instanceUrl}/oauth_token.do`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    if (!resp.ok) {
-      spinner.fail(chalk.red(`ServiceNow did not accept the sign-in: ${resp.status} ${resp.statusText}`));
-      return false;
-    }
-    const data = await resp.json() as { access_token: string; refresh_token: string; expires_in: number };
-
-    // Which ServiceNow user this sign-in belongs to.
-    const meResp = await fetch(`${instanceUrl}/api/now/ui/user/current_user`, {
-      headers: { Authorization: `Bearer ${data.access_token}`, Accept: 'application/json' },
-    });
-    const me = (await meResp.json() as { result?: { user_name?: string; name?: string; user_sys_id?: string; sys_id?: string } }).result;
-    const snUser = me?.user_name || me?.name || 'unknown';
-
-    const store = loadTokens();
-    store.tokens[tokenKey(instanceUrl)] = {
-      instanceUrl,
-      accessToken: data.access_token,
-      refreshToken: data.refresh_token,
-      expiresAt: Date.now() + data.expires_in * 1000 * 0.9,
-      snUser,
-      snUserSysId: me?.user_sys_id || me?.sys_id || '',
-    };
-    saveTokens(store);
-    spinner.succeed(chalk.green(`Authenticated as ${snUser} on ${instanceUrl}`));
-    return true;
-  } catch (err) {
-    spinner.fail(chalk.red(`Error: ${err instanceof Error ? err.message : String(err)}`));
-    return false;
+    code = await waitForCode(signIn);
+  } catch (e) {
+    if (e instanceof Error && e.name === 'ExitPromptError') throw e; // Ctrl+C
+    console.log('');
+    console.log(chalk.yellow('Could not capture the sign-in automatically.'));
+    console.log(chalk.dim('If the browser showed a ServiceNow error, this instance may not have the NowAIKit OAuth app installed.'));
+    console.log(chalk.cyan('Open the URL above in your browser to sign in, then paste the address it ends on.'));
+    console.log('');
+    code = await askForAddress('Paste the address (or leave blank to stop):', signIn.state);
   }
+  return code ? finish(code) : false;
 }
 
 export async function authLogin(opts: { instance?: string; browser?: boolean } = {}): Promise<void> {
