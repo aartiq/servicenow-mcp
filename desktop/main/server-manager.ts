@@ -102,6 +102,19 @@ export class ServerManager {
     return { command: node ?? process.execPath, args: [this.getServerPath()], env: node ? env : { ...env, ELECTRON_RUN_AS_NODE: '1' } };
   }
 
+  /** What an AI client outside this app should start. Throws when the app runs from a place that goes away. */
+  programForClients(): { command: string; args: string[]; env?: Record<string, string> } {
+    const server = this.getServerPath();
+    // An AppImage unpacks itself into a folder that is gone once the app is closed.
+    if (process.env.APPIMAGE) return { command: 'npx', args: ['-y', 'nowaikit'] };
+    if (process.platform === 'darwin' && server.startsWith(process.resourcesPath || '-') && /^\/Volumes\/|\/AppTranslocation\//.test(server)) {
+      throw new Error('Move NowAIKit to the Applications folder and open it from there first, so your AI apps can find it later.');
+    }
+    return this.findSystemNode()
+      ? { command: 'node', args: [server] }
+      : { command: process.execPath, args: [server], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  }
+
   /**
    * Start the MCP server as a child process.
    */
@@ -245,6 +258,21 @@ export class ServerManager {
       if (instance.authMethod === 'basic') {
         const creds = Buffer.from(`${instance.username}:${instance.password}`).toString('base64');
         headers['Authorization'] = `Basic ${creds}`;
+      } else {
+        const signIn = await fetch(`${instance.instanceUrl}/oauth_token.do`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+          body: new URLSearchParams({
+            grant_type: 'password', client_id: instance.clientId ?? '', client_secret: instance.clientSecret ?? '',
+            username: instance.username ?? '', password: instance.password ?? '',
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+        const token = await signIn.json().catch(() => ({})) as { access_token?: string };
+        if (!token.access_token) {
+          return { success: false, error: `The OAuth sign-in was refused (HTTP ${signIn.status}). Check the client ID, the client secret, the username and the password.` };
+        }
+        headers['Authorization'] = `Bearer ${token.access_token}`;
       }
 
       const response = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
@@ -267,6 +295,12 @@ export class ServerManager {
       if (err instanceof Error && err.name === 'TimeoutError') {
         return { success: false, error: 'Connection timed out. Check the instance URL.' };
       }
+      // Node reports every network problem as "fetch failed" and keeps the reason in the cause.
+      const code = ((err as { cause?: { code?: string } }).cause?.code) ?? '';
+      if (/ENOTFOUND|EAI_AGAIN/.test(code)) return { success: false, error: 'No instance was found at this address. Check the instance name and your internet connection.' };
+      if (/CERT|SELF_SIGNED|UNABLE_TO/.test(code)) return { success: false, error: 'Your network replaces the security certificate of this site. Ask IT for the company certificate, then set NODE_EXTRA_CA_CERTS to that file.' };
+      if (code) return { success: false, error: `The instance could not be reached (${code}). Check your internet connection, VPN or proxy.` };
+      if (err instanceof SyntaxError) return { success: false, error: 'The address answered, but not with ServiceNow data. The instance may be asleep, or the name is wrong.' };
       return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
   }

@@ -2,13 +2,18 @@
 
 ## Codex
 
-Run `nowaikit setup` once to save your instance, then add NowAIKit:
+Run `nowaikit setup` and tick **Codex and ChatGPT desktop**. The Codex CLI, its editor extension and the ChatGPT
+desktop app share one config, so one entry covers all three. To add it by hand after setup:
 
 ```bash
 codex mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
 ```
 
-Codex saves this in `~/.codex/config.toml`. Or install the plugin, which brings the skills too:
+Codex saves this in `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). If the first start takes
+too long, add `startup_timeout_sec = 60` under `[mcp_servers.nowaikit]`. Codex inside WSL has its own home folder, so
+run setup there as well.
+
+Or install the plugin, which brings the skills too:
 
 ```bash
 codex plugin marketplace add aartiq/servicenow-mcp

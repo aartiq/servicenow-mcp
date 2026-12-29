@@ -4,9 +4,10 @@ Step-by-step setup for connecting NowAIKit to each supported AI client.
 
 ## Nothing to install: the hosted connector
 
-For Claude and for Microsoft Copilot Studio and Teams, use the hosted connector at
+For Claude, ChatGPT, Codex, and Microsoft Copilot Studio and Teams, use the hosted connector at
 `https://mcp.nowaikit.com/mcp`. Each person signs in to their own ServiceNow, so their own roles apply.
-Steps: [Claude](https://nowaikit.com/docs/connect-claude) and
+Steps: [Claude](https://nowaikit.com/docs/connect-claude),
+[ChatGPT and Codex](https://nowaikit.com/docs/connect-chatgpt) and
 [Microsoft Copilot Studio and Teams](https://nowaikit.com/docs/connect-microsoft-copilot).
 
 The rest of this page is for running NowAIKit yourself.
@@ -19,9 +20,13 @@ nowaikit setup     # connects to ServiceNow and writes your AI client's config
 nowaikit doctor    # checks the instance, login, roles and every configured client
 ```
 
-The wizard configures Claude Desktop, Claude Code, Cursor, VS Code (GitHub Copilot), Windsurf (now Devin
-Desktop), Continue.dev, Cline, Gemini CLI and Antigravity, and prints the steps for ChatGPT Desktop. Use the
-manual steps below if you'd rather edit the config yourself.
+The wizard finds the AI apps on your computer and adds NowAIKit to the ones you tick, on macOS, Windows and Linux:
+Claude Desktop, Claude Code, Codex and the ChatGPT desktop app, Grok Build (Cursor), VS Code and Copilot CLI,
+Antigravity, Gemini CLI, Devin Desktop (Windsurf), Cline, Continue.dev, LM Studio, Kiro, Junie, OpenCode, and
+Visual Studio on Windows. Your other MCP servers stay as they are. The desktop app does the same on its first run.
+
+If PowerShell says that running scripts is disabled, type `nowaikit.cmd setup`. Use the manual steps below if you'd
+rather edit the config yourself.
 
 ## Prerequisites for manual setup
 
@@ -78,6 +83,14 @@ claude mcp add --scope user nowaikit \
   -- npx -y nowaikit
 ```
 
+**On Windows** the `\` at the line ends does not work in PowerShell or Command Prompt. Put the command on one line:
+
+```powershell
+claude mcp add --scope user nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+```
+
+If PowerShell says that running scripts is disabled, type `nowaikit.cmd` and `npx.cmd` instead of `nowaikit` and `npx`.
+
 Add `--allow-write` after the last `nowaikit` to enable writes. `--scope user` makes NowAIKit available in
 every project: leave it out to use it only in the current one.
 
@@ -99,8 +112,13 @@ See the full guide: [clients/claude-code/SETUP.md](../clients/claude-code/SETUP.
 | OS | Path |
 |----|------|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows | `%APPDATA%\Claude\claude_desktop_config.json` (Microsoft Store build: open **Settings > Developer > Edit Config** to find it) |
+| Windows | `%LOCALAPPDATA%\Claude-Data\claude_...\claude_desktop_config.json` |
+| Windows, Microsoft Store version | `%LOCALAPPDATA%\Packages\Claude_...\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Windows, older installs | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Linux | `~/.config/Claude/claude_desktop_config.json` |
+
+On Windows, Claude reads only the folder it uses itself and says nothing about a file anywhere else. If more than
+one of these folders exists, use the first in the list. `nowaikit setup` finds the right one for you.
 
 ### Basic auth config
 
@@ -178,10 +196,35 @@ Example files (in the GitHub repository): [`clients/claude-desktop/`](../clients
 
 ---
 
-## ChatGPT
+## Codex and the ChatGPT desktop app
 
-For ChatGPT Desktop, `nowaikit setup` prints the details to paste into its connector settings. To reach your
-own NowAIKit server over HTTPS instead, start it with a key and put it behind a reverse proxy or tunnel:
+`nowaikit setup` configures both: the Codex CLI, its editor extension and the ChatGPT desktop app read the same
+file, `~/.codex/config.toml` (on Windows `%USERPROFILE%\.codex\config.toml`). To add it by hand instead, run
+`nowaikit setup` once to save your instance, then:
+
+```bash
+codex mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+codex mcp list
+```
+
+On a slow connection the first start can take longer than Codex waits. Add `startup_timeout_sec = 60` under
+`[mcp_servers.nowaikit]` in that file. Codex inside WSL has its own home folder, so run setup there as well.
+In the ChatGPT desktop app the servers are under **Settings > MCP servers**.
+
+Start Codex or the ChatGPT app again to load it. `nowaikit doctor` checks the entry.
+
+To use NowAIKit from your own Python code with the OpenAI API, start from the sample in
+[clients/codex](../clients/codex/SETUP.md).
+
+---
+
+## ChatGPT on the web
+
+ChatGPT in the browser needs an address it can reach. The hosted one is `https://mcp.nowaikit.com/mcp`: open
+[Plugins](https://chatgpt.com/plugins), choose **Add**, then **Add custom MCP server**, and sign in to your own
+ServiceNow.
+
+To reach your own NowAIKit server instead, start it with a key and put it behind a reverse proxy or tunnel:
 
 ```bash
 NOWAIKIT_API_KEY=choose-a-long-random-key nowaikit serve --host 0.0.0.0 --port 3000
@@ -192,25 +235,17 @@ The MCP address is then `https://your-host/mcp`. See
 
 ---
 
-## OpenAI Codex
-
-Run `nowaikit setup` once to save your instance, then add NowAIKit to Codex:
-
-```bash
-codex mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
-```
-
-Codex saves this in `~/.codex/config.toml`.
-
-To use NowAIKit from your own Python code with the OpenAI API, start from the sample in
-[clients/codex](../clients/codex/SETUP.md).
-
----
-
 ## Google Gemini
 
-The simplest route is Gemini CLI, which `nowaikit setup` configures for you. The repository also has a
-Python sample in `clients/gemini`.
+`nowaikit setup` configures Antigravity (the app, the IDE and the `agy` command) and Gemini CLI. By hand:
+
+```bash
+agy mcp add -e MCP_TOOL_DISCOVERY=lean nowaikit -- npx -y nowaikit
+```
+
+Antigravity keeps its servers in `~/.gemini/config/mcp_config.json` (`%USERPROFILE%\.gemini\config\mcp_config.json`
+on Windows). Restart it, then look under **Plugins > Installed > MCP Servers**. The repository also has a Python
+sample in `clients/gemini`.
 
 ### Python sample
 
@@ -245,9 +280,9 @@ See the full guide: [clients/gemini/SETUP.md](../clients/gemini/SETUP.md)
 
 ---
 
-## Cursor (now Grok Build)
+## Grok Build (Cursor)
 
-Create `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for every project):
+Create `~/.cursor/mcp.json` (`%USERPROFILE%\.cursor\mcp.json` on Windows), or `.cursor/mcp.json` in one project:
 
 ```json
 {
@@ -270,7 +305,7 @@ Create `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for every pro
 For OAuth, use the same lines as in the Claude Desktop example. Example files are in the
 repository at `clients/cursor/.cursor/mcp.basic.json` and `mcp.oauth.json`.
 
-**Verify**: open Cursor > Settings > MCP. `nowaikit` should appear in the list.
+**Verify**: quit the app and open it again, then look under **Customize > MCPs**.
 
 See the full guide: [clients/cursor/SETUP.md](../clients/cursor/SETUP.md)
 
@@ -278,9 +313,9 @@ See the full guide: [clients/cursor/SETUP.md](../clients/cursor/SETUP.md)
 
 ## VS Code
 
-VS Code supports MCP servers in GitHub Copilot Chat agent mode. Current VS Code reads a user file,
-`~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`), with an `mcpServers` key. It applies
-to every workspace:
+VS Code with GitHub Copilot reads `~/.copilot/mcp-config.json` (`%USERPROFILE%\.copilot\mcp-config.json` on
+Windows, or `$COPILOT_HOME/mcp-config.json`) with an `mcpServers` key. It applies to every workspace, and
+Copilot CLI reads the same file:
 
 ```json
 {
@@ -295,7 +330,8 @@ to every workspace:
         "SERVICENOW_BASIC_USERNAME": "your_username",
         "SERVICENOW_BASIC_PASSWORD": "your_password",
         "MCP_TOOL_DISCOVERY": "lean"
-      }
+      },
+      "tools": ["*"]
     }
   }
 }
@@ -306,23 +342,31 @@ You can also run **MCP: Add Server** and choose **Copilot Global**. For a team, 
 `mcp.json` with a `servers` key instead. `nowaikit setup` writes both the current file and the older
 profile file, so either version picks it up. VS Code renders the interactive forms inline.
 
-**Verify**: open Copilot Chat in agent mode and check the tools list for NowAIKit.
+For Copilot CLI you can also run `copilot mcp add nowaikit --env MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit`.
+
+**Verify**: open Copilot Chat, choose Copilot as the session target and check the tools list for NowAIKit.
 
 See the full guide: [clients/vscode/SETUP.md](../clients/vscode/SETUP.md)
 
 ---
 
-## Windsurf, Cline, Continue.dev and others
+## Gemini CLI, Devin Desktop, Cline, Continue.dev and others
 
 `nowaikit setup` writes the config for these for you:
 
 | Client | File |
 |--------|------|
-| Windsurf (now Devin Desktop) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
+| Devin Desktop (Windsurf) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
 | Continue.dev | `~/.continue/mcpServers/nowaikit.yaml` |
-| Cline | Open it with **Configure MCP Servers** in the Cline panel |
+| Cline | `~/.cline/data/settings/cline_mcp_settings.json` |
 | Gemini CLI | `~/.gemini/settings.json` |
-| Antigravity | `~/.gemini/antigravity/mcp_config.json` |
+| LM Studio | `~/.lmstudio/mcp.json` |
+| Kiro | `~/.kiro/settings/mcp.json` |
+| Junie (JetBrains) | `~/.junie/mcp/mcp.json` |
+| OpenCode | `~/.config/opencode/opencode.json`, under `mcp` |
+| Visual Studio 2022 and later | `%USERPROFILE%\.mcp.json`, with a `servers` key |
+
+`~` is your home folder: `%USERPROFILE%` on Windows.
 
 Any other client that launches stdio MCP servers works with the same `command`, `args` and `env` block
 shown for Cursor.

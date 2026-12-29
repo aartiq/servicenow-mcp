@@ -2,7 +2,7 @@
  * First-run setup wizard (GUI version of `nowaikit setup`).
  * Multi-step form: URL → Auth → Credentials → Test → Role → Client selection → Done.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api as unifiedApi } from '../api.js';
 import BrandLogo from '../components/BrandLogo.js';
 
@@ -14,7 +14,6 @@ interface Props {
 
 type Step = 'welcome' | 'url' | 'auth' | 'creds' | 'test' | 'role' | 'clients' | 'done';
 type AuthMethod = 'basic' | 'oauth';
-type AuthMode = 'service-account' | 'per-user' | 'impersonation';
 
 interface FormState {
   instanceUrl: string;
@@ -22,7 +21,6 @@ interface FormState {
   group: string;
   environment: string;
   authMethod: AuthMethod;
-  authMode: AuthMode;
   username: string;
   password: string;
   clientId: string;
@@ -58,13 +56,27 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
   const [form, setForm] = useState<FormState>({
     instanceUrl: '', instanceName: 'default',
     group: 'Default', environment: '',
-    authMethod: 'basic', authMode: 'service-account',
+    authMethod: 'basic',
     username: '', password: '', clientId: '', clientSecret: '',
     toolPackage: 'full', writeEnabled: false,
   });
     const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle');
   const [testMsg, setTestMsg] = useState('');
   const [saveMsg, setSaveMsg] = useState('');
+  const [aiApps, setAiApps] = useState<Array<{ id: string; name: string; detected: boolean }> | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [installed, setInstalled] = useState<Array<{ id: string; name: string; success: boolean; message: string; note?: string }>>([]);
+
+  useEffect(() => {
+    if (step !== 'clients' || aiApps) return;
+    void unifiedApi.listAiClients().then(({ clients, error }) => {
+      setAiApps(clients ?? []);
+      setChosen((clients ?? []).filter(c => c.detected).map(c => c.id));
+      if (error) setSaveMsg(error);
+    });
+  }, [step, aiApps]);
 
   const next = () => {
     const idx = STEPS.indexOf(step);
@@ -124,7 +136,8 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
     }
   }
 
-  async function saveAndFinish() {
+  async function saveAndFinish(install: boolean) {
+    setSaveMsg('');
     const api = getApi();
     if (api) {
       const instance: InstanceConfig = {
@@ -145,13 +158,23 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
         setSaveMsg(result.error ?? 'Failed to save config');
         return;
       }
+      if (install && chosen.length) {
+        setInstalling(true);
+        const done = await api.installAiClients(form.instanceName, chosen);
+        setInstalling(false);
+        if (done.error) {
+          setSaveMsg(done.error);
+          return;
+        }
+        setInstalled(done.results ?? []);
+      }
     }
     next();
   }
 
   const styles = {
     container: { display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', padding: 24 } as React.CSSProperties,
-    card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 40, width: '100%', maxWidth: 520, position: 'relative' } as React.CSSProperties,
+    card: { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, padding: 40, width: '100%', maxWidth: 520, maxHeight: '100%', overflowY: 'auto', position: 'relative' } as React.CSSProperties,
     title: { fontSize: '1.4rem', fontWeight: 700, marginBottom: 8 } as React.CSSProperties,
     sub: { color: 'var(--text2)', marginBottom: 28, fontSize: '0.9rem' } as React.CSSProperties,
     label: { display: 'block', fontSize: '0.8rem', color: 'var(--dim)', marginBottom: 6, textTransform: 'uppercase' as const, letterSpacing: '0.05em' },
@@ -267,14 +290,9 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
                 <span style={{ fontSize: '0.9rem' }}>{m === 'basic' ? 'Basic Auth (username + password)' : 'OAuth 2.0 (recommended for production)'}</span>
               </label>
             ))}
-            <br />
-            <label style={styles.label}>Execution Context</label>
-            {([['service-account', 'Service account, shared credentials (default)'], ['per-user', 'Per-user, each user runs in their own ServiceNow context (enterprise)'], ['impersonation', 'Impersonation, service account + user ACL context']] as [AuthMode, string][]).map(([v, l]) => (
-              <label key={v} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 10, cursor: 'pointer' }}>
-                <input type="radio" style={{ marginTop: 3 }} checked={form.authMode === v} onChange={() => update('authMode', v)} />
-                <span style={{ fontSize: '0.875rem', color: 'var(--text2)' }}>{l}</span>
-              </label>
-            ))}
+            <p style={{ color: 'var(--text2)', fontSize: '0.85rem', margin: '16px 0 0' }}>
+              NowAIKit works with the roles of the account you enter next, and sees nothing that account cannot see.
+            </p>
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
               <button style={styles.btn} onClick={next}>Next →</button>
@@ -310,6 +328,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             {testStatus === 'testing' && <p style={{ color: 'var(--dim)' }}>Testing…</p>}
             {testStatus === 'ok' && <p style={{ color: 'var(--green)', marginBottom: 16 }}>✓ {testMsg}</p>}
             {testStatus === 'fail' && <p style={{ color: 'var(--red)', marginBottom: 16 }}>✗ {testMsg}</p>}
+            {testStatus === 'fail' && <button style={styles.btnGhost} onClick={testConnection}>Test again</button>}
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
               {(testStatus === 'ok' || testStatus === 'fail') && <button style={styles.btn} onClick={next}>Next →</button>}
@@ -337,27 +356,49 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
 
         {step === 'clients' && (
           <>
-            <h2 style={styles.title}>Install into AI Client</h2>
-            <p style={styles.sub}>nowaikit will write the config automatically. You can also do this later from the Instances page.</p>
-            <p style={{ color: 'var(--text2)', fontSize: '0.875rem', marginBottom: 20 }}>
-              Click <strong>Install</strong> to detect installed clients and write their configs, or <strong>Skip</strong> to configure manually later.
-            </p>
+            <h2 style={styles.title}>Add NowAIKit to your AI apps</h2>
+            <p style={styles.sub}>We looked for AI apps on this computer. NowAIKit is added to the ones you tick, and the other servers in them stay as they are.</p>
+            {!aiApps && <p style={{ color: 'var(--dim)', fontSize: '0.875rem' }}>Looking for AI apps…</p>}
+            {aiApps && aiApps.length > 0 && (
+              <div style={{ maxHeight: 280, overflowY: 'auto', marginBottom: 12 }}>
+                {aiApps.filter(c => c.detected || showAll).map(c => (
+                  <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 2px', fontSize: '0.9rem', color: 'var(--text)', cursor: 'pointer' }}>
+                    <input type="checkbox" style={{ accentColor: 'var(--accent)' }} checked={chosen.includes(c.id)}
+                      onChange={e => setChosen(ids => e.target.checked ? [...ids, c.id] : ids.filter(i => i !== c.id))} />
+                    {c.name}
+                    {!c.detected && <span style={{ color: 'var(--dim)', fontSize: '0.8rem' }}>not found here</span>}
+                  </label>
+                ))}
+                {!aiApps.some(c => c.detected) && <p style={{ color: 'var(--text2)', fontSize: '0.875rem' }}>No AI app was found.</p>}
+              </div>
+            )}
+            {aiApps?.some(c => !c.detected) && (
+              <button type="button" onClick={() => setShowAll(s => !s)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent)', fontSize: '0.85rem', cursor: 'pointer', marginBottom: 12 }}>
+                {showAll ? 'Show only the apps we found' : 'My app is not listed'}
+              </button>
+            )}
             {saveMsg && <p style={{ color: 'var(--red)', fontSize: '0.875rem', marginBottom: 8 }}>✗ {saveMsg}</p>}
             <div style={styles.row}>
-              <button style={styles.btnGhost} onClick={saveAndFinish}>Skip for now</button>
-              <button style={styles.btn} onClick={saveAndFinish}>Install &amp; Finish →</button>
+              <button style={styles.btnGhost} disabled={installing} onClick={() => saveAndFinish(false)}>Skip for now</button>
+              <button style={styles.btn} disabled={installing || !chosen.length} onClick={() => saveAndFinish(true)}>{installing ? 'Adding…' : 'Add and finish'}</button>
             </div>
           </>
         )}
 
         {step === 'done' && (
           <>
-            <h2 style={{ ...styles.title, color: 'var(--green)' }}>✓ Setup Complete!</h2>
+            <h2 style={{ ...styles.title, color: 'var(--green)' }}>✓ Setup complete</h2>
             <p style={styles.sub}>
-              nowaikit is connected to <strong>{form.instanceUrl}</strong> as <strong>{form.instanceName}</strong>.
+              NowAIKit is set up for <strong>{form.instanceUrl}</strong> as <strong>{form.instanceName}</strong>.
             </p>
-            <p style={{ color: 'var(--text2)', fontSize: '0.875rem', marginBottom: 24 }}>
-              Open your AI client (Claude Desktop, Cursor, etc.) and start using ServiceNow tools.
+            {installed.map(r => (
+              <p key={r.id} style={{ fontSize: '0.85rem', margin: '0 0 8px', color: r.success ? 'var(--text2)' : 'var(--red)', overflowWrap: 'anywhere' }}>
+                <strong style={{ color: r.success ? 'var(--text)' : 'var(--red)' }}>{r.success ? '✓' : '✗'} {r.name}</strong>{' '}
+                {r.success ? r.note : r.message}
+              </p>
+            ))}
+            <p style={{ color: 'var(--text2)', fontSize: '0.875rem', margin: '16px 0 24px' }}>
+              Open your AI app and ask a question about ServiceNow.
               Try: <em>"List my 5 most recent open incidents"</em>
             </p>
             <button style={styles.btn} onClick={onComplete}>Open Dashboard →</button>

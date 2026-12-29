@@ -175,10 +175,12 @@ Config file locations by client:
 | Client | Config path |
 |--------|------------|
 | Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Claude Desktop (Windows) | `%LOCALAPPDATA%\Claude-Data\claude_...\claude_desktop_config.json` ([Store and older versions](CLIENT_SETUP.md#config-file-location)) |
 | Claude Desktop (Linux) | `~/.config/Claude/claude_desktop_config.json` |
 | Cursor | `~/.cursor/mcp.json` |
-| VS Code | `.vscode/mcp.json` (use `"servers"` key + `"type": "stdio"`) |
+| VS Code (GitHub Copilot) | `~/.copilot/mcp-config.json` |
+| Codex and ChatGPT desktop | `~/.codex/config.toml` |
+| Antigravity | `~/.gemini/config/mcp_config.json` |
 | Windsurf (now Devin Desktop) | `~/.config/devin/mcp_config.json`, or `%APPDATA%\devin\mcp_config.json` on Windows |
 | Continue.dev | `~/.continue/mcpServers/nowaikit.yaml` |
 

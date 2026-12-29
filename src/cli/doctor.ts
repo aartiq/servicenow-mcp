@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'fs';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { VERSION } from '../utils/version.js';
-import { detectClients } from './detect-clients.js';
+import { copilotMcpConfigPath, detectClients } from './detect-clients.js';
 import { plainJson } from './writers/index.js';
 import { configureProxy, extraCaStatus, proxyStatus, readProxyEnv, type ProxyStatus } from '../utils/proxy.js';
 import { runWithToolCall } from '../utils/call-context.js';
@@ -203,19 +203,45 @@ function continueBlock(raw: string): { mcpServers: Record<string, unknown> } {
   return { mcpServers: { nowaikit: { command: scalar(command), args, env } } };
 }
 
+/** Our server's entry in Codex's config.toml: only the plain strings and lists setup and `codex mcp add` write. */
+function codexServers(raw: string): { mcp_servers: Record<string, Record<string, unknown>> } {
+  const servers: Record<string, Record<string, unknown>> = {};
+  let target: Record<string, unknown> | undefined;
+  for (const line of raw.split(/\r?\n/)) {
+    const header = /^\s*\[+\s*([^\]]+?)\s*\]+/.exec(line)?.[1]?.replace(/["']/g, '');
+    if (header) {
+      const [root, name, part, ...more] = header.split('.');
+      const server = root === 'mcp_servers' && name ? (servers[name] ??= {}) : undefined;
+      target = !server || more.length ? undefined : !part ? server : part === 'env' ? ((server.env ??= {}) as Record<string, unknown>) : undefined;
+      continue;
+    }
+    const pair = /^\s*([\w-]+)\s*=\s*(.+?)\s*$/.exec(line);
+    if (!pair || !target) continue;
+    if (pair[1] === 'env' && pair[2]!.startsWith('{')) {
+      target.env = Object.fromEntries([...pair[2]!.matchAll(/([\w-]+)\s*=\s*"((?:\\.|[^"\\])*)"/g)].map((m) => [m[1]!, m[2]!]));
+      continue;
+    }
+    try { target[pair[1]!] = JSON.parse(pair[2]!.replace(/^'([^']*)'$/, (_, s: string) => JSON.stringify(s))); } catch { /* a value this check does not need */ }
+  }
+  return { mcp_servers: servers };
+}
+
 /** Find a nowaikit entry in an MCP client config and check that what it launches exists. */
 export function inspectClientConfig(raw: string, configKey: string): { found: boolean; problem?: string; launch?: string; fullToolList?: boolean } {
   let json: any;
   try {
-    // VS Code allows comments in its file; the other clients do not.
-    json = configKey === 'yaml' ? continueBlock(raw) : JSON.parse(configKey === 'servers' ? plainJson(raw) : raw);
+    // VS Code, Visual Studio and OpenCode allow comments in their file; the other clients do not.
+    json = configKey === 'yaml' ? continueBlock(raw) : configKey === 'mcp_servers' ? codexServers(raw) : JSON.parse(configKey === 'servers' || configKey === 'mcp' ? plainJson(raw) : raw);
   } catch {
     return { found: false, problem: 'The config file is not valid JSON, so the client ignores every server in it.' };
   }
   const servers = json?.[configKey] || json?.mcpServers || json?.servers || {};
   const entry = Object.entries(servers).find(([k, v]) => /nowaikit|servicenow/i.test(k) || /nowaikit/i.test(JSON.stringify(v)));
   if (!entry) return { found: false };
-  const v = entry[1] as { command?: string; args?: string[]; url?: string; env?: Record<string, string> };
+  const e = entry[1] as { command?: string | string[]; args?: string[]; url?: string; serverUrl?: string; httpUrl?: string; env?: Record<string, string>; environment?: Record<string, string> };
+  // OpenCode puts the program and its arguments in one list.
+  const [command, ...rest] = Array.isArray(e.command) ? e.command : [e.command];
+  const v = { command, args: [...rest.filter((a): a is string => !!a), ...(e.args || [])], url: e.url || e.serverUrl || e.httpUrl, env: e.env || e.environment };
   if (v.url) return { found: true, launch: v.url };
   const launch = [v.command, ...(v.args || [])].filter(Boolean).join(' ');
   const script = (v.args || []).find((a) => /\.(m?js|cjs)$/.test(a));
@@ -231,10 +257,19 @@ export function clientChecks(): CheckResult[] {
   const out: CheckResult[] = [];
   for (const c of detectClients()) {
     // The .env file is a setup choice, not a client: envFileCheck() reports it.
-    if (c.writeMethod === 'env' || !existsSync(c.configPath)) continue;
-    let raw = '';
-    try { raw = readFileSync(c.configPath, 'utf8'); } catch { continue; }
-    const r = inspectClientConfig(raw, c.writeMethod === 'yaml-continue' ? 'yaml' : c.configKey);
+    if (c.writeMethod === 'env') continue;
+    // The file the client reads today first, then the places earlier versions used.
+    const places = [
+      ...(c.id === 'vscode' ? [{ path: copilotMcpConfigPath(), key: 'mcpServers' }] : []),
+      ...[c.configPath, ...(c.olderConfigPaths ?? [])].map((path) => ({ path, key: c.writeMethod === 'yaml-continue' ? 'yaml' : c.configKey })),
+    ].filter((f) => existsSync(f.path));
+    let r: ReturnType<typeof inspectClientConfig> = { found: false };
+    let where = c.configPath;
+    for (const f of places) {
+      try { r = inspectClientConfig(readFileSync(f.path, 'utf8'), f.key); } catch { continue; }
+      where = f.path;
+      if (r.found || r.problem) break;
+    }
     if (!r.found && !r.problem) continue;
     // Claude Code loads MCP tools on demand, so a full list costs it little.
     const heavy = !r.problem && r.fullToolList && c.id !== 'claude-code';
@@ -244,14 +279,14 @@ export function clientChecks(): CheckResult[] {
       status: r.problem ? 'fail' : heavy ? 'warn' : 'ok',
       detail: r.problem ? r.problem : `configured (${r.launch})${heavy ? '; lists every tool at the start of each conversation, which uses a lot of tokens' : ''}`,
       fix: r.problem
-        ? r.found ? 'Run `nowaikit setup` to write this client\'s entry again.' : `Correct ${c.configPath} (a missing comma or bracket is the usual cause), then restart the client.`
+        ? r.found ? 'Run `nowaikit setup` to write this client\'s entry again.' : `Correct ${where} (a missing comma or bracket is the usual cause), then restart the client.`
         : heavy
         ? 'Add "MCP_TOOL_DISCOVERY": "lean" to its env (or re-run `nowaikit setup`). Every tool stays reachable through search_tools.'
         : undefined,
     });
   }
   if (!out.length) {
-    out.push({ id: 'clients', title: 'AI clients', status: 'warn', detail: 'No AI client is configured to use NowAIKit yet.', fix: 'Run `nowaikit setup` and pick your client (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, ...).' });
+    out.push({ id: 'clients', title: 'AI clients', status: 'warn', detail: 'No AI client is configured to use NowAIKit yet.', fix: 'Run `nowaikit setup` and pick your client (Claude, ChatGPT and Codex, VS Code, Grok Build (Cursor), Gemini, ...).' });
   }
   return out;
 }

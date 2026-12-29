@@ -1,6 +1,6 @@
 # VS Code setup
 
-Connect GitHub Copilot in VS Code to ServiceNow with NowAIKit. It works in Copilot Chat's agent mode.
+Connect GitHub Copilot in VS Code to ServiceNow with NowAIKit. The same config works for Copilot CLI.
 
 ## The quick way
 
@@ -14,8 +14,8 @@ Use the steps below if you'd rather edit the config yourself. You need Node.js 2
 
 ## Edit the config yourself
 
-Current VS Code reads `~/.copilot/mcp-config.json` (or `$COPILOT_HOME/mcp-config.json`), which applies to every
-workspace. For a team, put the same block in `.mcp.json` at the workspace root.
+Current VS Code reads `~/.copilot/mcp-config.json` (`%USERPROFILE%\.copilot\mcp-config.json` on Windows, or
+`$COPILOT_HOME/mcp-config.json`), which applies to every workspace. For a team, put the same block in `.mcp.json` at the workspace root.
 
 ```json
 {
@@ -30,7 +30,8 @@ workspace. For a team, put the same block in `.mcp.json` at the workspace root.
         "SERVICENOW_BASIC_USERNAME": "your_username",
         "SERVICENOW_BASIC_PASSWORD": "your_password",
         "MCP_TOOL_DISCOVERY": "lean"
-      }
+      },
+      "tools": ["*"]
     }
   }
 }
@@ -53,7 +54,8 @@ With OAuth:
         "SERVICENOW_OAUTH_USERNAME": "your_username",
         "SERVICENOW_OAUTH_PASSWORD": "your_password",
         "MCP_TOOL_DISCOVERY": "lean"
-      }
+      },
+      "tools": ["*"]
     }
   }
 }
@@ -75,7 +77,7 @@ the client. The other permissions are in the [configuration reference](../../doc
 
 ## Check it
 
-Open Copilot Chat, choose agent mode and look for NowAIKit in the tools list. Then ask:
+Open Copilot Chat, choose Copilot as the session target and look for NowAIKit in the tools list. Then ask:
 
 ```
 List my open incidents
@@ -92,6 +94,6 @@ Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
 
 | Problem | Solution |
 |---------|----------|
-| NowAIKit is not in the tools list | Restart VS Code after editing the config, and check that agent mode is on |
+| NowAIKit is not in the tools list | Restart VS Code after editing the config, and check that Copilot is the session target |
 | Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |
 | Copilot does not answer | Check that your GitHub Copilot subscription is active |

@@ -390,7 +390,7 @@ const webApi: ElectronAPI = {
     } catch (err) {
       // CORS will typically block this in browser: show a helpful message
       if (err instanceof TypeError && String(err).includes('fetch')) {
-        return { success: true, info: { instanceName: 'Connection test unavailable in browser (CORS). Use the desktop app for full testing.' } };
+        return { success: false, error: 'A web page cannot test this connection itself. You can go on, or test it in the desktop app.' };
       }
       return { success: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -508,6 +508,19 @@ const webApi: ElectronAPI = {
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
     }
+  },
+
+  // ── AI clients on this computer ──
+  listAiClients: async () => {
+    if (!(await hasMcpBridge())) return { error: 'Adding NowAIKit to your AI apps needs the desktop app, or nowaikit setup in a terminal.' };
+    try { return await bridgePost<{ clients: Array<{ id: string; name: string; detected: boolean }> }>('clients', {}); }
+    catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
+  },
+  installAiClients: async (instanceName: string, ids: string[]) => {
+    // The server uses the connection saved on this computer. A password never travels from this page.
+    const instanceUrl = getInstances().find(i => i.name === instanceName)?.instanceUrl;
+    try { return await bridgePost<{ results: Array<{ id: string; name: string; success: boolean; message: string; note?: string }> }>('install-clients', { ids, forUrl: instanceUrl }); }
+    catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
   },
 
   // ── Audit ──

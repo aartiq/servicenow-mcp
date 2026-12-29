@@ -243,6 +243,30 @@ function registerIpcHandlers() {
     }
   });
 
+  // ── AI clients on this computer ──
+  type ClientWriters = {
+    installableClients: () => Array<{ id: string; name: string; detected: boolean }>;
+    installIntoClients: (instance: InstanceConfig, ids: string[], program: object) => unknown[];
+  };
+  const clientWriters = (): Promise<ClientWriters> => {
+    const esmImport = new Function('p', 'return import(p)') as (p: string) => Promise<ClientWriters>;
+    return esmImport(pathToFileURL(join(serverManager.getServerPath(), '..', 'cli', 'writers', 'index.js')).href);
+  };
+  ipcMain.handle('clients:list', async () => {
+    try { return { clients: (await clientWriters()).installableClients() }; }
+    catch (err) { return { error: err instanceof Error ? err.message : String(err) }; }
+  });
+  ipcMain.handle('clients:install', async (_event, instanceName: string, ids: string[]) => {
+    try {
+      const instance = configStore.getInstances().find(i => i.name === instanceName);
+      if (!instance) return { error: `Instance "${instanceName}" not found` };
+      const wanted = Array.isArray(ids) ? ids.map(String) : [];
+      return { results: (await clientWriters()).installIntoClients(instance, wanted, serverManager.programForClients()) };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
   // ── Reports ──
   ipcMain.handle('report:generate', async (_event, params: { markdown?: string; title?: string; format?: string }) => {
     const { markdown, title, format } = params ?? {};

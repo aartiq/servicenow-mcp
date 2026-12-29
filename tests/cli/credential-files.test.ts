@@ -23,7 +23,7 @@ const instance = (over: Partial<InstanceConfig> = {}): InstanceConfig => ({
   writeEnabled: true, addedAt: '2026-12-19T00:00:00Z', ...over,
 });
 const client = (writeMethod: DetectedClient['writeMethod'], configPath: string) =>
-  ({ id: 'x', name: 'X', configPath, writeMethod, detected: true } as unknown as DetectedClient);
+  ({ id: 'x', name: 'X', configPath, configKey: 'mcpServers', writeMethod, detected: true } as unknown as DetectedClient);
 
 let home: string;
 const savedHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
@@ -142,7 +142,7 @@ describe('claude mcp add', () => {
   });
 
   it('builds one --env pair per variable', () => {
-    const args = claudeMcpAddArgs(instance(), '/opt/nowaikit/dist/server.js');
+    const args = claudeMcpAddArgs(instance(), { command: 'node', args: ['/opt/nowaikit/dist/server.js'] });
     expect(args.slice(0, 7)).toEqual(['mcp', 'add', '--scope', 'user', 'nowaikit', 'node', '/opt/nowaikit/dist/server.js']);
     const pairs = args.slice(7);
     expect(pairs.length % 2).toBe(0);

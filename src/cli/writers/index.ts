@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { writeSecretFile, type InstanceConfig } from '../config-store.js';
-import { copilotMcpConfigPath, type DetectedClient } from '../detect-clients.js';
+import { copilotMcpConfigPath, detectClients, type DetectedClient } from '../detect-clients.js';
 
 export interface WriteResult {
   success: boolean;
@@ -61,6 +61,21 @@ function serverPath(): string {
   return join(pkgDir, 'dist', 'server.js');
 }
 
+/** The program an AI client starts. The desktop app passes its own when the computer has no Node.js. */
+export interface ServerProgram {
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+function serverEntry(instance: InstanceConfig, program?: ServerProgram): { command: string; args: string[]; env: Record<string, string> } {
+  return {
+    command: program?.command ?? 'node',
+    args: program?.args ?? [serverPath()],
+    env: { ...buildEnvBlock(instance), ...program?.env },
+  };
+}
+
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /** Remove comments and trailing commas (both allowed by VS Code and others) without touching strings. */
@@ -108,19 +123,16 @@ function mergeJsonConfig(path: string, key: string, entry: Record<string, unknow
   writeSecretFile(path, JSON.stringify(existing, null, 2));
 }
 
-/** Write to any client that uses `mcpServers` JSON key. */
-function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig): WriteResult {
-  const entry = {
-    command: 'node',
-    args: [serverPath()],
-    env: buildEnvBlock(instance),
-  };
+/** Write to any client that keeps its servers in a JSON map (`mcpServers`, or `servers` in Visual Studio). */
+function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
+  const entry = serverEntry(instance, program);
   try {
-    mergeJsonConfig(client.configPath, 'mcpServers', entry);
+    mergeJsonConfig(client.configPath, client.configKey, entry);
     const written = [client.configPath];
-    if (client.olderConfigPath && existsSync(dirname(client.olderConfigPath))) {
-      mergeJsonConfig(client.olderConfigPath, 'mcpServers', entry);
-      written.push(client.olderConfigPath);
+    for (const older of client.olderConfigPaths ?? []) {
+      if (!existsSync(dirname(older))) continue;
+      // The client may no longer read this one, so a broken file here is no reason to report a failure.
+      try { mergeJsonConfig(older, client.configKey, entry); written.push(older); } catch { /* left as it was */ }
     }
     return { success: true, message: `Written to ${written.join(' and ')}` };
   } catch (err) {
@@ -133,18 +145,17 @@ function writeMcpServersJson(client: DetectedClient, instance: InstanceConfig): 
  * ~/.copilot/mcp-config.json, `mcpServers` key). Older VS Code reads the profile mcp.json (`servers`
  * key), so that one is updated too. Both entries are stdio.
  */
-function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): WriteResult {
+function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
   const entry = {
     type: 'stdio',
-    command: 'node',
-    args: [serverPath()],
-    env: buildEnvBlock(instance),
+    ...serverEntry(instance, program),
   };
   const native = copilotMcpConfigPath();
   const written: string[] = [];
   const failed: string[] = [];
   try {
-    mergeJsonConfig(native, 'mcpServers', entry);
+    // `tools` is part of the format Copilot documents for this file.
+    mergeJsonConfig(native, 'mcpServers', { ...entry, tools: ['*'] });
     written.push(native);
   } catch (err) {
     failed.push(`${native}: ${reason(err)}`);
@@ -161,12 +172,26 @@ function writeVsCodeJson(client: DetectedClient, instance: InstanceConfig): Writ
   return { success: true, message: `Written to ${written.join(' and ')}` };
 }
 
+/** OpenCode has its own shape: one command list, and `environment` instead of `env`. */
+function writeOpenCodeJson(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
+  const { command, args, env } = serverEntry(instance, program);
+  try {
+    mergeJsonConfig(client.configPath, client.configKey, {
+      type: 'local', command: [command, ...args], environment: env, enabled: true,
+    });
+    return { success: true, message: `Written to ${client.configPath}` };
+  } catch (err) {
+    return { success: false, message: `Could not update ${client.configPath}: ${reason(err)}` };
+  }
+}
+
 /**
  * Write Continue's MCP block: a YAML file of its own, so nothing the user wrote is touched. Values are
  * JSON strings, which YAML reads as double-quoted scalars, so no password can break the file.
  */
-function writeContinueYaml(client: DetectedClient, instance: InstanceConfig): WriteResult {
+function writeContinueYaml(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
   const q = (v: string) => JSON.stringify(v);
+  const { command, args, env } = serverEntry(instance, program);
   const yaml = [
     'name: NowAIKit',
     'version: 1.0.0',
@@ -174,11 +199,11 @@ function writeContinueYaml(client: DetectedClient, instance: InstanceConfig): Wr
     'mcpServers:',
     '  - name: NowAIKit',
     '    type: stdio',
-    '    command: node',
+    `    command: ${q(command)}`,
     '    args:',
-    `      - ${q(serverPath())}`,
+    ...args.map((a) => `      - ${q(a)}`),
     '    env:',
-    ...Object.entries(buildEnvBlock(instance)).map(([k, v]) => `      ${k}: ${q(v)}`),
+    ...Object.entries(env).map(([k, v]) => `      ${k}: ${q(v)}`),
     '',
   ].join('\n');
   try {
@@ -198,15 +223,16 @@ const CMD_UNSAFE = /["%^&|<>!\r\n]/;
  * the default scope is only the folder setup was run in. Values are never joined into a shell string, so a
  * password with a space, `$`, `;` or a backtick is passed through as one literal argument.
  */
-export function claudeMcpAddArgs(instance: InstanceConfig, server: string = serverPath()): string[] {
-  const args = ['mcp', 'add', '--scope', 'user', 'nowaikit', 'node', server];
-  for (const [k, v] of Object.entries(buildEnvBlock(instance))) args.push('--env', `${k}=${v}`);
+export function claudeMcpAddArgs(instance: InstanceConfig, program?: ServerProgram): string[] {
+  const entry = serverEntry(instance, program);
+  const args = ['mcp', 'add', '--scope', 'user', 'nowaikit', entry.command, ...entry.args];
+  for (const [k, v] of Object.entries(entry.env)) args.push('--env', `${k}=${v}`);
   return args;
 }
 
 /** Run `claude mcp add` for Claude Code, replacing an entry from an earlier setup. */
-function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig): WriteResult {
-  const args = claudeMcpAddArgs(instance);
+function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
+  const args = claudeMcpAddArgs(instance, program);
   const windows = process.platform === 'win32';
   // `claude` is a .cmd shim on Windows, which Node only runs through cmd.exe. cmd re-parses the line, so
   // values it could reinterpret are not passed at all.
@@ -245,43 +271,98 @@ function writeDotEnv(client: DetectedClient, instance: InstanceConfig): WriteRes
   }
 }
 
+/** A `[table]` or `[[array of tables]]` header line, with its dotted name. */
+const TOML_HEADER = /^\s*\[{1,2}\s*([^\]]+?)\s*\]{1,2}\s*(?:#.*)?$/;
+const tomlName = (raw: string): string => raw.replace(/["']/g, '').replace(/\s*\.\s*/g, '.');
+
 /**
- * Clients with no writable config file (e.g. ChatGPT desktop): MCP is added in the
- * app's own UI. Print the exact STDIO details for the user to paste in.
+ * Put our server into Codex's config.toml and leave every other line as it was, comments included.
+ * Only our own table and its env table are replaced: approvals the user gave to single tools
+ * (`[mcp_servers.nowaikit.tools.*]`) stay.
  */
-function printManualInstructions(_client: DetectedClient, instance: InstanceConfig): WriteResult {
-  const env = buildEnvBlock(instance);
-  // Never print a secret: setup is often run on a shared screen or recorded.
-  const envLines = Object.entries(env)
-    .map(([k, v]) => `      ${k} = ${v && /PASSWORD|SECRET/.test(k) ? '(the one you entered above)' : v}`).join('\n');
-  const msg = [
-    'ChatGPT has no config file: add the server in its UI:',
-    '  Settings → Connectors (Developer mode) → MCP servers → Add → STDIO',
-    '  Name:    nowaikit',
-    '  Command: node',
-    `  Args:    ${serverPath()}`,
-    '  Environment variables:',
-    envLines,
-  ].join('\n');
-  return { success: true, message: msg };
+export function mergeCodexToml(text: string, command: string, args: string[], env: Record<string, string>): string {
+  const newline = text.includes('\r\n') ? '\r\n' : '\n';
+  const kept: string[] = [];
+  let ours = false;
+  let table = '';
+  for (const line of text.split(/\r?\n/)) {
+    const header = TOML_HEADER.exec(line);
+    if (header) {
+      table = tomlName(header[1]!);
+      ours = table === 'mcp_servers.nowaikit' || table === 'mcp_servers.nowaikit.env';
+    } else if (!ours) {
+      // The same server written another way (one line, or dotted keys) cannot sit next to our table.
+      const key = tomlName(/^\s*([\w."' -]+?)\s*=/.exec(line)?.[1] ?? '');
+      const full = table ? `${table}.${key}` : key;
+      if (key && (full === 'mcp_servers' || /^mcp_servers\.nowaikit(\.(?!tools\.)|$)/.test(full))) {
+        throw new Error('NowAIKit is already in this file in a form setup cannot change safely, so nothing was changed. Remove that line and run setup again');
+      }
+    }
+    if (!ours) kept.push(line);
+  }
+  const q = (v: string) => JSON.stringify(v).replace(/\u007f/g, '\\u007F');
+  const block = [
+    '[mcp_servers.nowaikit]',
+    `command = ${q(command)}`,
+    `args = [${args.map(q).join(', ')}]`,
+    '',
+    '[mcp_servers.nowaikit.env]',
+    ...Object.entries(env).map(([k, v]) => `${k} = ${q(v)}`),
+    '',
+  ];
+  const before = kept.join(newline).trimEnd();
+  return (before ? before + newline + newline : '') + block.join(newline);
+}
+
+function writeCodexToml(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
+  try {
+    mkdirSync(dirname(client.configPath), { recursive: true });
+    const text = existsSync(client.configPath) ? readFileSync(client.configPath, 'utf8').replace(/^\uFEFF/, '') : '';
+    const { command, args, env } = serverEntry(instance, program);
+    writeSecretFile(client.configPath, mergeCodexToml(text, command, args, env));
+    return { success: true, message: `Written to ${client.configPath}` };
+  } catch (err) {
+    return { success: false, message: `Could not update ${client.configPath}: ${reason(err)}` };
+  }
 }
 
 /** Write to the appropriate config based on client type. */
-export function writeClientConfig(client: DetectedClient, instance: InstanceConfig): WriteResult {
+export function writeClientConfig(client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
   switch (client.writeMethod) {
     case 'json-mcpServers':
-      return writeMcpServersJson(client, instance);
+      return writeMcpServersJson(client, instance, program);
     case 'yaml-continue':
-      return writeContinueYaml(client, instance);
+      return writeContinueYaml(client, instance, program);
     case 'json-servers':
-      return writeVsCodeJson(client, instance);
+      return writeVsCodeJson(client, instance, program);
     case 'command':
-      return writeClaudeCode(client, instance);
+      return writeClaudeCode(client, instance, program);
     case 'env':
       return writeDotEnv(client, instance);
-    case 'manual':
-      return printManualInstructions(client, instance);
+    case 'json-opencode':
+      return writeOpenCodeJson(client, instance, program);
+    case 'toml-codex':
+      return writeCodexToml(client, instance, program);
     default:
       return { success: false, message: `Unknown write method: ${client.writeMethod}` };
   }
+}
+
+export interface InstallResult extends WriteResult {
+  id: string;
+  name: string;
+  note?: string;
+}
+
+/** The AI clients setup can write to, for a screen that lets the user pick. */
+export function installableClients(): Array<{ id: string; name: string; detected: boolean }> {
+  return detectClients().filter((c) => c.id !== 'dotenv').map(({ id, name, detected }) => ({ id, name, detected }));
+}
+
+/** Put NowAIKit into each chosen client. Used by the desktop app and its web version. */
+export function installIntoClients(instance: InstanceConfig, ids: string[], program?: ServerProgram): InstallResult[] {
+  return detectClients().filter((c) => c.id !== 'dotenv' && ids.includes(c.id)).map((c) => {
+    const result = writeClientConfig(c, instance, program);
+    return { id: c.id, name: c.name, ...result, ...(result.success && c.note ? { note: c.note } : {}) };
+  });
 }

@@ -12,7 +12,7 @@ nowaikit setup
 claude mcp add nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
 ```
 
-`nowaikit setup` can also add it for you. With OAuth, run `nowaikit auth login` once to sign in as yourself.
+`nowaikit setup` can also add it for you, in every folder. With OAuth, run `nowaikit auth login` once to sign in as yourself.
 
 Or install the plugin, which brings the skills too:
 
@@ -54,6 +54,14 @@ claude mcp add nowaikit \
 
 `MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the rest of the 600+ on demand. For a role package
 instead, use `-e MCP_TOOL_PACKAGE=service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
+
+**On Windows** the `\` at the line ends does not work in PowerShell or Command Prompt. Put the command on one line:
+
+```powershell
+claude mcp add --scope user nowaikit -e MCP_TOOL_DISCOVERY=lean -- npx -y nowaikit
+```
+
+If PowerShell says that running scripts is disabled, type `nowaikit.cmd` and `npx.cmd` instead of `nowaikit` and `npx`.
 
 ## Allow changes
 

@@ -7,15 +7,15 @@ import { homedir } from 'os';
 import { join, dirname } from 'path';
 import { execSync } from 'child_process';
 
-export type WriteMethod = 'json-mcpServers' | 'yaml-continue' | 'json-servers' | 'command' | 'env' | 'manual';
+export type WriteMethod = 'json-mcpServers' | 'yaml-continue' | 'json-servers' | 'command' | 'env' | 'toml-codex' | 'json-opencode';
 
 export interface DetectedClient {
   id: string;
   name: string;
   detected: boolean;
   configPath: string;
-  /** Where earlier versions of the client read the same file. Kept up to date when its folder exists. */
-  olderConfigPath?: string;
+  /** Other places the client reads the same file from (earlier versions, other installers). Written when the folder exists. */
+  olderConfigPaths?: string[];
   /** JSON key inside the config that holds the server map */
   configKey: string;
   /** How the wizard writes the entry */
@@ -36,14 +36,22 @@ function which(bin: string): boolean {
   }
 }
 
-function appExists(macPath: string, winExe: string, linuxBin: string): boolean {
+/** Is one of these apps installed? Mac: names in /Applications. Windows: paths under the usual install folders. */
+function appExists(macApps: string[], winExes: string[], linuxBin: string): boolean {
   const p = process.platform;
-  if (p === 'darwin') return existsSync(macPath);
+  if (p === 'darwin') return macApps.some((a) => existsSync(join('/Applications', a)) || existsSync(join(homedir(), 'Applications', a)));
   if (p === 'win32') {
-    const localAppData = process.env['LOCALAPPDATA'] || '';
-    return existsSync(join(localAppData, winExe));
+    const local = process.env['LOCALAPPDATA'];
+    const roots = [local && join(local, 'Programs'), local, process.env['ProgramFiles'], process.env['ProgramFiles(x86)']].filter(Boolean) as string[];
+    return roots.some((root) => winExes.some((exe) => existsSync(join(root, exe))));
   }
   return which(linuxBin);
+}
+
+/** Folder names below %LOCALAPPDATA%\\<sub> that match, on Windows. Store and MSIX apps are found this way. */
+function localFolders(sub: string, pattern: RegExp): string[] {
+  const base = process.platform === 'win32' && process.env['LOCALAPPDATA'] ? join(process.env['LOCALAPPDATA'], sub) : '';
+  try { return base ? readdirSync(base).filter((d) => pattern.test(d)).map((d) => join(base, d)) : []; } catch { return []; }
 }
 
 /**
@@ -88,8 +96,19 @@ function vscodeUserDir(): string {
   return join(homedir(), '.config', 'Code', 'User');
 }
 
-/** Cline stores MCP config in its VS Code extension globalStorage (uses the standard mcpServers key). */
+/**
+ * Cline keeps its MCP servers in ~/.cline/data/settings, for the extension and the command line alike.
+ * https://docs.cline.bot/getting-started/config
+ */
 function clineConfigPath(): string {
+  const env = (k: string) => (process.env[k] || '').trim();
+  if (env('CLINE_MCP_SETTINGS_PATH')) return env('CLINE_MCP_SETTINGS_PATH');
+  const data = env('CLINE_DATA_DIR') || join(env('CLINE_DIR') || join(homedir(), '.cline'), 'data');
+  return join(data, 'settings', 'cline_mcp_settings.json');
+}
+
+/** Earlier Cline versions kept the same file in VS Code's extension storage. */
+function olderClineConfigPath(): string {
   return join(vscodeUserDir(), 'globalStorage', 'saoudrizwan.claude-dev', 'settings', 'cline_mcp_settings.json');
 }
 
@@ -101,6 +120,7 @@ function clineConfigPath(): string {
 function claudeDesktopDetected(configPath: string): boolean {
   const p = process.platform;
   if (existsSync(configPath) || existsSync(dirname(configPath))) return true;
+  if (p === 'win32' && localFolders('Packages', /claude/i).length) return true;
   if (p === 'darwin') return existsSync('/Applications/Claude.app');
   if (p === 'win32') {
     const lad = process.env['LOCALAPPDATA'] || '';
@@ -121,69 +141,67 @@ function claudeDesktopDetected(configPath: string): boolean {
 }
 
 /**
- * Microsoft Store / MSIX builds of Claude Desktop run with AppData virtualization:
- * they read their config from a per-package sandbox
- * (`%LOCALAPPDATA%\Packages\<AnthropicClaude…>\LocalCache\Roaming\Claude\`), NOT the
- * normal `%APPDATA%\Roaming\Claude\`. Writing to the plain path is silently ignored
- * ("No servers added"). Return the packaged config path when that install is present.
+ * Where Claude Desktop reads its config on Windows, the one in use first. Three folders are possible:
+ *   %LOCALAPPDATA%\\Claude-Data\\claude_<id>\\                          Anthropic's installer since November 2026
+ *   %LOCALAPPDATA%\\Packages\\Claude_<id>\\LocalCache\\Roaming\\Claude\\   Microsoft Store, and Anthropic's installer before that
+ *   %APPDATA%\\Claude\\                                              the older installer
+ * Claude ignores the ones it does not use, without a message, so every folder that exists gets the entry.
+ * https://claude.com/docs/cowork/changelog
  */
-function storeClaudeConfigPath(): string | null {
-  if (process.platform !== 'win32') return null;
-  const lad = process.env['LOCALAPPDATA'] || '';
-  const packages = join(lad, 'Packages');
-  if (!lad || !existsSync(packages)) return null;
-  try {
-    const dirs = readdirSync(packages);
-    // Prefer the real package family name, fall back to any Claude package.
-    const match = dirs.find(d => /^AnthropicClaude/i.test(d)) || dirs.find(d => /claude/i.test(d));
-    if (!match) return null;
-    const claudeDir = join(packages, match, 'LocalCache', 'Roaming', 'Claude');
-    // Use it if the package's Claude data folder exists (created on first launch).
-    if (existsSync(claudeDir) || existsSync(dirname(claudeDir))) {
-      return join(claudeDir, 'claude_desktop_config.json');
-    }
-  } catch { /* ignore */ }
-  return null;
+function windowsClaudeConfigPaths(appData: string): string[] {
+  const packaged = localFolders('Packages', /claude/i).map((d) => join(d, 'LocalCache', 'Roaming', 'Claude'));
+  const folders = [
+    ...localFolders('Claude-Data', /claude/i),
+    ...packaged.filter((d) => existsSync(d) || existsSync(dirname(d))),
+    join(appData, 'Claude'),
+  ];
+  return folders.map((d) => join(d, 'claude_desktop_config.json'));
+}
+
+/** OpenCode reads opencode.json or opencode.jsonc from ~/.config/opencode on every platform. */
+function openCodeConfigPath(): string {
+  const dir = join((process.env['XDG_CONFIG_HOME'] || '').trim() || join(homedir(), '.config'), 'opencode');
+  return join(dir, !existsSync(join(dir, 'opencode.json')) && existsSync(join(dir, 'opencode.jsonc')) ? 'opencode.jsonc' : 'opencode.json');
 }
 
 export function detectClients(): DetectedClient[] {
   const home = homedir();
   const p = process.platform;
   const appData = process.env['APPDATA'] || join(home, 'AppData', 'Roaming');
-  // On Windows, a Store/MSIX Claude reads from a sandboxed Packages path; prefer it.
-  const claudeDesktopConfig =
+  const [claudeDesktopConfig, ...otherClaudeConfigs] =
     p === 'win32'
-      ? storeClaudeConfigPath() || join(appData, 'Claude', 'claude_desktop_config.json')
+      ? (windowsClaudeConfigPaths(appData) as [string, ...string[]])
       : p === 'darwin'
-      ? join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
-      : join(home, '.config', 'Claude', 'claude_desktop_config.json');
+      ? [join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')]
+      : [join(home, '.config', 'Claude', 'claude_desktop_config.json')];
 
   const clients: DetectedClient[] = [
     {
       id: 'claude-desktop',
       name: 'Claude Desktop',
       detected: false,
-      configPath: claudeDesktopConfig,
+      configPath: claudeDesktopConfig!,
+      olderConfigPaths: otherClaudeConfigs,
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: true,
-      note: 'Fully quit Claude Desktop (on Windows: right-click the tray icon → Quit) and reopen to activate.',
+      note: 'Quit Claude Desktop fully (on Windows, right-click its tray icon and choose Quit), then open it again.',
     },
     {
       id: 'cursor',
-      name: 'Cursor',
+      name: 'Grok Build (Cursor)',
       detected: false,
-      // Cursor reads a global ~/.cursor/mcp.json on every platform (Windows too:
-      // C:\Users\<user>\.cursor\mcp.json), NOT %APPDATA%\Cursor.
+      // Renamed from Cursor on 30 November 2026, same file: ~/.cursor/mcp.json on every platform
+      // (Windows too: C:\Users\<user>\.cursor\mcp.json), NOT %APPDATA%\Cursor.
       configPath: join(home, '.cursor', 'mcp.json'),
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: true,
-      note: 'Reload Cursor window (Cmd/Ctrl+Shift+P → Reload Window) to activate.',
+      note: 'Quit the app and open it again to activate.',
     },
     {
       id: 'vscode',
-      name: 'VS Code (GitHub Copilot)',
+      name: 'VS Code and Copilot CLI (GitHub Copilot)',
       detected: false,
       // Global user config → works in every workspace (was project-only .vscode/mcp.json, which
       // depended on where setup was run). Cross-platform via vscodeUserConfigPath().
@@ -191,18 +209,18 @@ export function detectClients(): DetectedClient[] {
       configKey: 'servers',
       writeMethod: 'json-servers',
       requiresRestart: false,
-      note: 'Written to ~/.copilot/mcp-config.json (VS Code\'s current Copilot config, all workspaces), and to the older profile mcp.json for earlier VS Code versions.',
+      note: 'Restart VS Code. In Copilot Chat, NowAIKit is in the tools list.',
     },
     {
       id: 'windsurf',
-      name: 'Windsurf (Devin Desktop)',
+      name: 'Devin Desktop (Windsurf)',
       detected: false,
       configPath: windsurfConfigPath(),
-      olderConfigPath: join(home, '.codeium', 'windsurf', 'mcp_config.json'),
+      olderConfigPaths: [join(home, '.codeium', 'windsurf', 'mcp_config.json')],
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: true,
-      note: 'Restart Windsurf to activate.',
+      note: 'Restart Devin Desktop to activate.',
     },
     {
       id: 'continue',
@@ -219,22 +237,24 @@ export function detectClients(): DetectedClient[] {
       id: 'antigravity',
       name: 'Antigravity (Google)',
       detected: false,
-      // Antigravity reads ~/.gemini/antigravity/mcp_config.json on every platform (standard format).
-      configPath: join(home, '.gemini', 'antigravity', 'mcp_config.json'),
+      // The app, the IDE and the `agy` command share this file on every platform. https://antigravity.google/docs/mcp
+      configPath: join(home, '.gemini', 'config', 'mcp_config.json'),
+      olderConfigPaths: [join(home, '.gemini', 'antigravity', 'mcp_config.json')],
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: true,
-      note: 'Restart Antigravity (or Manage MCP Servers → reload) to activate.',
+      note: 'Restart Antigravity to activate.',
     },
     {
       id: 'cline',
-      name: 'Cline (VS Code)',
+      name: 'Cline',
       detected: false,
       configPath: clineConfigPath(),
+      olderConfigPaths: [olderClineConfigPath()],
       configKey: 'mcpServers',
       writeMethod: 'json-mcpServers',
       requiresRestart: false,
-      note: 'Cline picks up the change automatically. (VS Code Insiders/VSCodium use a different folder.)',
+      note: 'Cline picks up the change automatically.',
     },
     {
       id: 'gemini-cli',
@@ -258,15 +278,67 @@ export function detectClients(): DetectedClient[] {
       note: 'Start a new Claude Code session, in any folder, to use it.',
     },
     {
-      id: 'chatgpt',
-      name: 'ChatGPT Desktop (manual)',
+      id: 'codex',
+      name: 'Codex and ChatGPT desktop',
       detected: false,
-      configPath: '',
-      configKey: '',
-      writeMethod: 'manual',
+      // The Codex CLI, its editor extension and the ChatGPT desktop app all read this one file.
+      configPath: join((process.env['CODEX_HOME'] || '').trim() || join(home, '.codex'), 'config.toml'),
+      configKey: 'mcp_servers',
+      writeMethod: 'toml-codex',
       requiresRestart: true,
-      note: 'ChatGPT has no config file: MCP is added in its own Settings → Connectors UI. The setup will print the STDIO details to paste.',
+      note: 'Start Codex or the ChatGPT app again to load it. For ChatGPT on the web, add https://mcp.nowaikit.com/mcp under Plugins.',
     },
+    {
+      id: 'lmstudio',
+      name: 'LM Studio',
+      detected: false,
+      configPath: join(home, '.lmstudio', 'mcp.json'),
+      configKey: 'mcpServers',
+      writeMethod: 'json-mcpServers',
+      requiresRestart: false,
+      note: 'Switch NowAIKit on under Program in LM Studio.',
+    },
+    {
+      id: 'kiro',
+      name: 'Kiro',
+      detected: false,
+      configPath: join(home, '.kiro', 'settings', 'mcp.json'),
+      configKey: 'mcpServers',
+      writeMethod: 'json-mcpServers',
+      requiresRestart: false,
+      note: 'Kiro reconnects its servers when the file changes.',
+    },
+    {
+      id: 'junie',
+      name: 'Junie (JetBrains)',
+      detected: false,
+      configPath: join(home, '.junie', 'mcp', 'mcp.json'),
+      configKey: 'mcpServers',
+      writeMethod: 'json-mcpServers',
+      requiresRestart: true,
+      note: 'Start Junie again to load it. In the JetBrains AI Assistant, use Settings, Tools, AI Assistant, MCP.',
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode',
+      detected: false,
+      configPath: openCodeConfigPath(),
+      configKey: 'mcp',
+      writeMethod: 'json-opencode',
+      requiresRestart: true,
+      note: 'Start OpenCode again to load it.',
+    },
+    ...(p === 'win32' ? [{
+      id: 'visual-studio',
+      name: 'Visual Studio (GitHub Copilot)',
+      detected: false,
+      // For every solution of this user. https://learn.microsoft.com/visualstudio/ide/mcp-servers
+      configPath: join(home, '.mcp.json'),
+      configKey: 'servers',
+      writeMethod: 'json-mcpServers' as const,
+      requiresRestart: false,
+      note: 'In Copilot Chat choose Agent, open Tools and switch NowAIKit on.',
+    }] : []),
     {
       id: 'dotenv',
       name: 'Generate .env file only',
@@ -279,64 +351,37 @@ export function detectClients(): DetectedClient[] {
     },
   ];
 
-  return clients.map(c => {
-    if (c.id === 'claude-desktop') {
-      return { ...c, detected: claudeDesktopDetected(c.configPath) };
-    }
-    if (c.id === 'cursor') {
-      return {
-        ...c,
-        detected:
-          existsSync(c.configPath) ||
-          appExists(
-            '/Applications/Cursor.app',
-            join('Programs', 'cursor', 'Cursor.exe'),
-            'cursor'
-          ),
-      };
-    }
-    if (c.id === 'vscode') {
-      return {
-        ...c,
-        detected: appExists(
-          '/Applications/Visual Studio Code.app',
-          join('Programs', 'Microsoft VS Code', 'Code.exe'),
-          'code'
-        ),
-      };
-    }
-    if (c.id === 'windsurf') {
-      return {
-        ...c,
-        detected:
-          existsSync(c.configPath) || existsSync(dirname(c.configPath)) || existsSync(c.olderConfigPath!) ||
-          appExists('/Applications/Windsurf.app', join('Programs', 'windsurf', 'Windsurf.exe'), 'windsurf'),
-      };
-    }
-    if (c.id === 'continue') {
-      return { ...c, detected: existsSync(join(home, '.continue')) };
-    }
-    if (c.id === 'antigravity') {
-      return {
-        ...c,
-        detected:
-          existsSync(c.configPath) || existsSync(dirname(c.configPath)) ||
-          appExists('/Applications/Antigravity.app', join('Programs', 'Antigravity', 'Antigravity.exe'), 'antigravity'),
-      };
-    }
-    if (c.id === 'cline') {
-      // Detect via the extension's globalStorage folder (created once Cline runs).
-      return { ...c, detected: existsSync(c.configPath) || existsSync(dirname(c.configPath)) };
-    }
-    if (c.id === 'gemini-cli') {
-      return { ...c, detected: existsSync(c.configPath) || existsSync(dirname(c.configPath)) || which('gemini') };
-    }
-    if (c.id === 'claude-code') {
-      return { ...c, detected: which('claude') };
-    }
-    if (c.id === 'chatgpt') {
-      return { ...c, detected: appExists('/Applications/ChatGPT.app', join('Programs', 'ChatGPT', 'ChatGPT.exe'), 'chatgpt') };
-    }
-    return c;
-  });
+  // A client counts as installed when its app, its command or a folder only it creates is there.
+  const folder = (...parts: string[]) => existsSync(join(home, ...parts));
+  const installed: Record<string, () => boolean> = {
+    'claude-desktop': () => claudeDesktopDetected(claudeDesktopConfig!),
+    cursor: () => folder('.cursor') || appExists(['Grok Build.app', 'Cursor.app'], [join('cursor', 'Cursor.exe')], 'cursor'),
+    vscode: () => appExists(['Visual Studio Code.app'], [join('Microsoft VS Code', 'Code.exe')], 'code') || which('copilot'),
+    windsurf: () =>
+      existsSync(dirname(windsurfConfigPath())) || folder('.codeium', 'windsurf') ||
+      appExists(['Devin.app', 'Windsurf.app'], [join('Devin', 'Devin.exe'), join('windsurf', 'Windsurf.exe')], 'devin-desktop'),
+    continue: () => folder('.continue'),
+    antigravity: () =>
+      folder('.gemini', 'config') || folder('.gemini', 'antigravity') || which('agy') ||
+      appExists(['Antigravity.app', 'Antigravity IDE.app'], [join('Antigravity', 'Antigravity.exe')], 'antigravity'),
+    cline: () => existsSync(clineConfigPath()) || folder('.cline') || existsSync(dirname(olderClineConfigPath())),
+    // Not the ~/.gemini folder alone: Antigravity creates that too.
+    'gemini-cli': () => folder('.gemini', 'settings.json') || which('gemini'),
+    'claude-code': () => which('claude'),
+    codex: () =>
+      existsSync(dirname(clients.find((c) => c.id === 'codex')!.configPath)) || which('codex') ||
+      localFolders('Packages', /^OpenAI\.(Codex|ChatGPT)/i).length > 0 ||
+      appExists(['ChatGPT.app', 'Codex.app'], [join('ChatGPT', 'ChatGPT.exe')], 'chatgpt'),
+    lmstudio: () => folder('.lmstudio') || appExists(['LM Studio.app'], [join('LM Studio', 'LM Studio.exe')], 'lm-studio'),
+    kiro: () => folder('.kiro') || appExists(['Kiro.app'], [join('Kiro', 'Kiro.exe')], 'kiro'),
+    junie: () => folder('.junie') || which('junie'),
+    opencode: () => existsSync(dirname(openCodeConfigPath())) || which('opencode'),
+    'visual-studio': () => appExists([], [join('Microsoft Visual Studio', '18'), join('Microsoft Visual Studio', '2022')], ''),
+  };
+  // The most used first, the rest in the order above.
+  const first = ['claude-desktop', 'claude-code', 'codex', 'vscode', 'cursor', 'antigravity'];
+  const place = (id: string) => (first.includes(id) ? first.indexOf(id) : first.length);
+  return clients
+    .map((c) => (installed[c.id] ? { ...c, detected: installed[c.id]!() } : c))
+    .sort((a, b) => place(a.id) - place(b.id));
 }

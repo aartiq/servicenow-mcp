@@ -100,8 +100,8 @@ Every package below runs the same `nowaikit` npm package in lean mode with no cr
 | Google Antigravity | `agy plugin install ./clients/antigravity/nowaikit` from a clone of this repo | `clients/antigravity/nowaikit` |
 | Continue | Copy `clients/continue/nowaikit.yaml` into `.continue/mcpServers/` | `clients/continue` |
 | Cline | Ask Cline to install from this repo; it follows `llms-install.md` | `llms-install.md` |
-| Claude Desktop, Windsurf (now Devin Desktop) | `npx nowaikit setup` writes the config for you, or see [client setup](docs/CLIENT_SETUP.md) | |
-| Zed, JetBrains, Goose, LM Studio | Add a local MCP server with the command `npx` and the arguments `-y nowaikit` | |
+| Claude Desktop, ChatGPT desktop, Devin Desktop (Windsurf), LM Studio, Junie, OpenCode, Visual Studio | `npx nowaikit setup` finds the app and writes the config for you, or see [client setup](docs/CLIENT_SETUP.md) | |
+| Zed, JetBrains AI Assistant, Goose | Add a local MCP server with the command `npx` and the arguments `-y nowaikit` | |
 
 One-click install links (paste into your browser if your markdown viewer doesn't open them):
 

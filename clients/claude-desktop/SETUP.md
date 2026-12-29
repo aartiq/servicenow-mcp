@@ -11,6 +11,8 @@ nowaikit setup     # connects to ServiceNow and writes the config for you
 nowaikit doctor    # checks the instance, sign-in, roles and config
 ```
 
+If PowerShell says that running scripts is disabled, type `nowaikit.cmd setup`.
+
 Use the steps below if you'd rather edit the config yourself. You need Node.js 20 or later.
 
 ## Edit the config yourself
@@ -18,8 +20,13 @@ Use the steps below if you'd rather edit the config yourself. You need Node.js 2
 | OS | Config file |
 |----|-------------|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows | `%APPDATA%\Claude\claude_desktop_config.json` (Microsoft Store build: open **Settings > Developer > Edit Config** to find it) |
+| Windows | `%LOCALAPPDATA%\Claude-Data\claude_...\claude_desktop_config.json` |
+| Windows, Microsoft Store version | `%LOCALAPPDATA%\Packages\Claude_...\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Windows, older installs | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Linux | `~/.config/Claude/claude_desktop_config.json` |
+
+On Windows, Claude reads only the folder it uses itself and says nothing about a file anywhere else. If more than
+one of these folders exists, use the first in the list. `nowaikit setup` finds the right one for you.
 
 The files [`claude_desktop_config.basic.json`](claude_desktop_config.basic.json) and
 [`claude_desktop_config.oauth.json`](claude_desktop_config.oauth.json) are ready to copy.
@@ -79,7 +86,7 @@ To create the OAuth app by hand, follow [ServiceNow OAuth setup](../../docs/SERV
 
 ## Check it
 
-Quit Claude Desktop fully and open it again. **Settings > Developer** should show `nowaikit` as running. Then ask:
+Quit Claude Desktop fully (on Windows, right-click its tray icon and choose Quit) and open it again. **Settings > Developer** should show `nowaikit` as running. Then ask:
 
 ```
 List my 5 most recent open incidents

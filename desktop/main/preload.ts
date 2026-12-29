@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('api', {
   readResource: (uri: string) => ipcRenderer.invoke('resources:read', uri),
   runDoctor: (instance?: string) => ipcRenderer.invoke('doctor:run', instance),
 
+  // ── AI clients on this computer ──
+  listAiClients: () => ipcRenderer.invoke('clients:list'),
+  installAiClients: (instanceName: string, ids: string[]) => ipcRenderer.invoke('clients:install', instanceName, ids),
+
   // ── Audit ──
   getAuditLogs: (limit?: number) => ipcRenderer.invoke('audit:getLogs', limit),
 

@@ -707,6 +707,8 @@ function handleClaudeCli(req, res) {
  *   POST /api/mcp/prompt    { name, arguments, instanceUrl? } -> { text }
  *   POST /api/mcp/resource  { uri, instanceUrl? } -> ReadResourceResult
  *   POST /api/mcp/doctor    { instanceUrl? } -> { checks }
+ *   POST /api/mcp/clients                    -> { clients }
+ *   POST /api/mcp/install-clients { ids, forUrl? } -> { results }
  */
 const NOWAIKIT_ROOT = path.resolve(__dirname, '..');
 const MCP_SERVER_JS = path.join(NOWAIKIT_ROOT, 'dist', 'server.js');
@@ -827,6 +829,17 @@ async function handleMcpBridge(req, res) {
       const instance = resolveInstanceName(instanceUrl) || undefined;
       const checks = await doctor.runDoctorChecks({ instance });
       return sendJson(req, res, 200, { checks, instance: instance || null });
+    }
+    if (route === 'clients' || route === 'install-clients') {
+      const { pathToFileURL } = require('url');
+      const load = (file) => import(pathToFileURL(path.join(NOWAIKIT_ROOT, 'dist', 'cli', file)).href);
+      const writers = await load('writers/index.js');
+      if (route === 'clients') return sendJson(req, res, 200, { clients: writers.installableClients() });
+      const { loadConfig } = await load('config-store.js');
+      const name = resolveInstanceName(typeof body.forUrl === 'string' ? body.forUrl : instanceUrl);
+      const instance = loadConfig().instances[name];
+      if (!instance) return sendJson(req, res, 200, { error: 'This instance is not saved on this computer yet. Run "nowaikit setup" in a terminal, it adds NowAIKit to your AI apps as well.' });
+      return sendJson(req, res, 200, { results: writers.installIntoClients(instance, Array.isArray(body.ids) ? body.ids.map(String) : []) });
     }
     const bridge = await getMcpBridge(instanceUrl);
     if (route === 'tools') return sendJson(req, res, 200, { tools: bridge.tools, instance: bridge.instance });

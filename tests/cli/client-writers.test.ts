@@ -63,12 +63,58 @@ describe('Claude Code', () => {
   });
 });
 
-describe('ChatGPT', () => {
-  it('prints the steps without the password', () => {
-    const { message } = writeClientConfig(client('chatgpt'), { ...instance, password: 'hunter2-long' });
-    expect(message).toContain('SERVICENOW_BASIC_USERNAME = svc');
-    expect(message).toContain('SERVICENOW_BASIC_PASSWORD = (the one you entered above)');
-    expect(message).not.toContain('hunter2-long');
+describe('Codex and ChatGPT desktop', () => {
+  const file = () => join(fake.home, '.codex', 'config.toml');
+  const write = (text: string) => { mkdirSync(join(fake.home, '.codex'), { recursive: true }); writeFileSync(file(), text); };
+  const run = () => writeClientConfig(client('codex'), instance);
+
+  it('writes a new config.toml that doctor reads back', () => {
+    expect(run().success).toBe(true);
+    const raw = readFileSync(file(), 'utf8');
+    expect(raw).toContain('[mcp_servers.nowaikit]\ncommand = "node"');
+    expect(raw).toContain('SERVICENOW_BASIC_PASSWORD = "p\\"a: #s\\\\s"');
+    expect(raw).toContain('MCP_TOOL_DISCOVERY = "lean"');
+    if (process.platform !== 'win32') expect(statSync(file()).mode & 0o077).toBe(0);
+    const r = inspectClientConfig(raw, 'mcp_servers');
+    expect(r).toMatchObject({ found: true, fullToolList: false });
+    expect(r.launch).toMatch(/^node .*server\.js$/);
+  });
+
+  it('keeps everything else in the file, comments and tool approvals included, however often it runs', () => {
+    const mine = '# my settings\nmodel = "gpt-6.2-sol"\n\n[mcp_servers.docs]\nurl = "https://example.com/mcp" # keep\n';
+    const approvals = '[mcp_servers.nowaikit.tools.create_incident]\napproval_mode = "prompt"\n';
+    write(`${mine}\n[mcp_servers."nowaikit"]\ncommand = "npx"\nargs = [\n  "-y",\n  "nowaikit",\n]\n[mcp_servers.nowaikit.env]\nOLD = "1"\n\n${approvals}\n[projects."/a [b]"]\ntrust_level = "trusted"\n`);
+    run(); const once = readFileSync(file(), 'utf8'); run(); const twice = readFileSync(file(), 'utf8');
+    expect(twice).toBe(once);
+    expect(once.startsWith(mine)).toBe(true);
+    expect(once).toContain(approvals);
+    expect(once).toContain('[projects."/a [b]"]\ntrust_level = "trusted"');
+    expect(once).not.toMatch(/OLD|npx/);
+    expect(once.match(/^\[mcp_servers\.nowaikit\]$/gm)).toHaveLength(1);
+  });
+
+  it('keeps Windows line endings', () => {
+    write('model = "x"\r\n');
+    run();
+    expect(readFileSync(file(), 'utf8').replace(/\r\n/g, '')).not.toContain('\n');
+  });
+
+  it.each(['mcp_servers = { nowaikit = { command = "npx" } }\n', 'mcp_servers.nowaikit.command = "npx"\n', '[mcp_servers]\nnowaikit = { command = "npx" }\n'])('leaves a file alone when the entry is written another way: %s', (text) => {
+    write(text);
+    expect(run()).toMatchObject({ success: false });
+    expect(readFileSync(file(), 'utf8')).toBe(text);
+  });
+
+  it('follows CODEX_HOME', () => {
+    process.env.CODEX_HOME = join(fake.home, 'elsewhere');
+    try { run(); expect(existsSync(join(fake.home, 'elsewhere', 'config.toml'))).toBe(true); } finally { delete process.env.CODEX_HOME; }
+  });
+
+  it('doctor reads what `codex mcp add` writes, and says when it lists every tool', () => {
+    expect(inspectClientConfig('[mcp_servers.nowaikit]\ncommand = "npx"\nargs = ["-y", "nowaikit"]\nenv = { MCP_TOOL_DISCOVERY = "lean" }\n', 'mcp_servers')).toMatchObject({ found: true, launch: 'npx -y nowaikit', fullToolList: false });
+    expect(inspectClientConfig('[mcp_servers.nowaikit]\ncommand = "npx"\nargs = ["-y", "nowaikit"]\n', 'mcp_servers')).toMatchObject({ found: true, fullToolList: true });
+    expect(inspectClientConfig('[mcp_servers.nowaikit]\nurl = "https://mcp.nowaikit.com/mcp"\n', 'mcp_servers')).toMatchObject({ launch: 'https://mcp.nowaikit.com/mcp' });
+    expect(inspectClientConfig('[mcp_servers.other]\ncommand = "x"\n', 'mcp_servers').found).toBe(false);
   });
 });
 

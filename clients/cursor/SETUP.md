@@ -14,7 +14,8 @@ Use the steps below if you'd rather edit the config yourself. You need Node.js 2
 
 ## Edit the config yourself
 
-Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for every project. The files
+Create `~/.cursor/mcp.json` (`%USERPROFILE%\.cursor\mcp.json` on Windows) for every project, or `.cursor/mcp.json` in
+one. The files
 [`mcp.basic.json`](.cursor/mcp.basic.json) and [`mcp.oauth.json`](.cursor/mcp.oauth.json) are ready to copy.
 
 ```json
@@ -81,7 +82,7 @@ Copy [`.cursorrules`](.cursorrules) into your project. It tells the assistant wh
 
 ## Check it
 
-Open **Settings > MCP**. `nowaikit` should be connected. Then ask in chat:
+Quit the app and open it again, then open **Customize > MCPs**. `nowaikit` should be connected. Then ask in chat:
 
 ```
 List my open incidents
@@ -100,4 +101,4 @@ Start with `nowaikit doctor`. It prints a fix for anything that's wrong.
 |---------|----------|
 | Server not connecting | Restart the app after editing the config, and check that `npx -y nowaikit --version` runs in a terminal |
 | Sign-in fails | Check the instance URL has no trailing slash, then run `nowaikit auth test` |
-| No MCP section in settings | Update the app to the latest version |
+| No MCPs section under Customize | Update the app to the latest version |

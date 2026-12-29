@@ -160,6 +160,9 @@ function extractFetchError(error: unknown): string {
   return error.message;
 }
 
+/** A blank username or password only fails later, as a sign-in error. */
+const filled = (v: string): true | string => v.trim() ? true : 'Type a value first';
+
 /**
  * Quick HEAD check: returns true if the URL is reachable (any HTTP response).
  * Does not throw; returns false on any network / DNS error.
@@ -666,7 +669,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     ],
   });
 
-  const authMode = await select<'service-account' | 'per-user' | 'impersonation'>({
+  const authMode = await select<'service-account' | 'per-user'>({
     message: brand('?') + ' Execution context' + brand(':'),
     choices: [
       {
@@ -676,10 +679,6 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
       {
         name: `Per-user ${dim('- each user authenticates individually (enterprise)')}`,
         value: 'per-user',
-      },
-      {
-        name: `Impersonation ${dim('- service account + X-Sn-Impersonate per user')}`,
-        value: 'impersonation',
       },
     ],
   });
@@ -705,8 +704,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   }
 
   if (authMethod === 'basic') {
-    username = await input({ message: brand('?') + ' Username' + brand(':') });
-    userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•' });
+    username = await input({ message: brand('?') + ' Username' + brand(':'), validate: filled });
+    userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•', validate: filled });
   } else {
     sectionLabel('OAuth 2.0 sign-in');
     console.log('  ' + dim('NowAIKit checks the instance for an OAuth app, so you do not have to know if one exists.'));
@@ -714,8 +713,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
 
     // Detection-first: sign in once, then look for an existing app. This sign-in doubles as the
     // setup connection-test account and, if the account is an admin, is used to create the app.
-    let signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':') });
-    let signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•' });
+    let signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':'), validate: filled });
+    let signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•', validate: filled });
 
     let detect = ora('  Checking the instance for an OAuth app…').start();
     let found: { clientId: string; clientSecret: string } | 'forbidden' | null = null;
@@ -735,8 +734,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
           ],
         });
         if (next === 'continue') { signedIn = false; break; }
-        signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':'), default: signInUser });
-        signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•' });
+        signInUser = await input({ message: brand('?') + ' ServiceNow username' + brand(':'), default: signInUser, validate: filled });
+        signInPass = await password({ message: brand('?') + ' ServiceNow password' + brand(':'), mask: '•', validate: filled });
         detect = ora('  Checking the instance for an OAuth app…').start();
       }
     }
@@ -877,13 +876,13 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     if (action === 'creds') {
       console.log('');
       if (authMethod === 'basic') {
-        username = await input({ message: brand('?') + ' Username' + brand(':') });
-        userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•' });
+        username = await input({ message: brand('?') + ' Username' + brand(':'), validate: filled });
+        userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•', validate: filled });
       } else {
         clientId = await input({ message: brand('?') + ' Client ID' + brand(':') });
         clientSecret = await password({ message: brand('?') + ' Client Secret' + brand(':'), mask: '•' });
-        username = await input({ message: brand('?') + ' Username' + brand(':') });
-        userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•' });
+        username = await input({ message: brand('?') + ' Username' + brand(':'), validate: filled });
+        userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•', validate: filled });
       }
     }
   }
@@ -1322,7 +1321,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   }
 
   const clients = detectClients();
-  const detected = clients.filter(c => c.detected);
+  const detected = clients.filter(c => c.detected && c.id !== 'dotenv');
   const notDetected = clients.filter(c => !c.detected);
 
   sectionLabel('Detected AI clients on this machine');
@@ -1342,6 +1341,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   const dotenvClient = clients.find(c => c.id === 'dotenv')!;
   const chosen = await checkbox<string>({
     message: brand('?') + ' Install into ' + dim('(space to select, enter to confirm)') + brand(':'),
+    pageSize: 18,
     choices: [
       ...selectable.map(c => ({
         name: c.detected ? c.name : `${c.name} ${dim('(not detected)')}`,
@@ -1483,7 +1483,7 @@ async function runAutoConfiguration(
   console.log(`  ${accent('▸')} ${white('Getting Started')}`);
   console.log('');
   if (mcpEnabled) {
-    console.log(`    ${brand('1.')} Restart your AI client (Claude Desktop, Cursor, etc.)`);
+    console.log(`    ${brand('1.')} Close your AI app and open it again`);
     console.log(`    ${brand('2.')} Ask: ${accent('"List my 5 most recent open incidents"')}`);
     console.log(`    ${brand('3.')} Try a slash command: ${accent('/morning-standup')}`);
   } else if (sdkEnabled) {
