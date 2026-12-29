@@ -1,6 +1,6 @@
 # NowAIKit: Usage Examples
 
-This document provides real-world examples of using the NowAIKit ServiceNow MCP server (500+ tools across all ServiceNow modules).
+This document provides real-world examples of using the NowAIKit ServiceNow MCP server (600+ tools across all ServiceNow modules).
 
 ## Table of Contents
 
@@ -2844,7 +2844,7 @@ For complex filters, pass an encoded ServiceNow query string directly:
 
 - Review [SECURITY.md](SECURITY.md) for security best practices
 - Check [CONTRIBUTING.md](CONTRIBUTING.md) to extend functionality
-- See [docs/TOOLS.md](docs/TOOLS.md) for the full tool reference (500+ tools)
+- See [docs/TOOLS.md](docs/TOOLS.md) for the full tool reference (600+ tools)
 
 ---
 

@@ -52,7 +52,7 @@ claude mcp add nowaikit \
   -- npx -y nowaikit
 ```
 
-`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the rest of the 600+ on demand. For a role package
 instead, use `-e MCP_TOOL_PACKAGE=service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
 
 ## Allow changes

@@ -26,7 +26,7 @@ function buildEnvBlock(instance: InstanceConfig): Record<string, string> {
   };
   // Expose the full catalog lazily by default: advertise a small core + search_tools so the
   // tool list stays well under client caps (e.g. Claude cloud tasks limit an MCP server to 500
-  // tools). search_tools + dynamic execution still reach every one of the 500+ tools on demand.
+  // tools). search_tools + dynamic execution still reach every one of the 600+ tools on demand.
   // Role packages are already small, so they stay eager (no discovery override).
   if ((instance.toolPackage || 'full').toLowerCase() === 'full') {
     env['MCP_TOOL_DISCOVERY'] = 'lean';

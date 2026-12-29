@@ -1,6 +1,6 @@
 # NowAIKit: AI toolkit for ServiceNow
 
-NowAIKit connects Claude Code, Codex and other AI agents to your ServiceNow instances. It gives the agent 500+ tools across ITSM, CMDB, ITOM, HRSD, CSM, SecOps, Flow Designer and scripting, plus skills for incident triage, change risk review, ACL audits, CMDB health, ATF coverage, update set review and safe deployments.
+NowAIKit connects Claude Code, Codex and other AI agents to your ServiceNow instances. It gives the agent 600+ tools across ITSM, CMDB, ITOM, HRSD, CSM, SecOps, Flow Designer and scripting, plus skills for incident triage, change risk review, ACL audits, CMDB health, ATF coverage, update set review and safe deployments.
 
 It starts in lean mode, so the agent sees a small core set of tools and searches the full catalog when it needs something else. That keeps the context small.
 

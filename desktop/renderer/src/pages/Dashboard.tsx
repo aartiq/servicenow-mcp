@@ -4,7 +4,7 @@ import { api as getApi } from '../api.js';
 import { downloadReport } from '../report-download';
 
 const PACKAGE_COUNTS: Record<string, string> = {
-  full: '500+', service_desk: '47', change_coordinator: '32',
+  full: '600+', service_desk: '47', change_coordinator: '32',
   platform_developer: '51', system_administrator: '38', itom_engineer: '29',
 };
 

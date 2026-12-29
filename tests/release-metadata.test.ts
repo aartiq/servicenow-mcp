@@ -14,7 +14,7 @@ describe('MCP Registry entry', () => {
   });
   it('opens like the npm description and carries the same version', () => {
     const pkg = JSON.parse(read('package.json'));
-    const opening = 'The #1 ServiceNow MCP server and AI app. 500+ tools and 40 AI skills for Claude, ';
+    const opening = 'The #1 ServiceNow MCP server and AI app. 600+ tools and 40 AI skills for Claude, ';
     expect(pkg.description.startsWith(opening)).toBe(true);
     expect(server.description.startsWith(opening)).toBe(true);
     expect(server.version).toBe(pkg.version);

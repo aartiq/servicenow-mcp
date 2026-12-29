@@ -219,6 +219,9 @@ function registerIpcHandlers() {
     return result;
   });
 
+  // ── AI capabilities (server prompts) ──
+  ipcMain.handle('prompts:get', async (_event, name: string, args: Record<string, string>) => serverManager.getPrompt(name, args));
+
   // ── MCP Apps views ──
   ipcMain.handle('resources:read', async (_event, uri: string) => {
     if (typeof uri !== 'string' || !uri.startsWith('ui://')) return null;
@@ -397,7 +400,7 @@ Set the limit parameter to match what user asks for (e.g. "5 most recent" → li
         return error ? { error } : answer;
       }
       if (provider === 'anthropic') {
-        const body: Record<string, unknown> = { model, max_tokens: 4096, messages };
+        const body: Record<string, unknown> = { model, max_tokens: 16000, messages };
         if (systemPrompt) body.system = systemPrompt;
         if (anthropicTools && anthropicTools.length > 0) body.tools = anthropicTools;
 
@@ -577,6 +580,9 @@ export interface InstanceConfig {
   clientSecret?: string;
   toolPackage?: string;
   writeEnabled?: boolean;
+  scriptingEnabled?: boolean;
+  cmdbWriteEnabled?: boolean;
+  atfEnabled?: boolean;
   nowAssistEnabled?: boolean;
   group?: string;
   environment?: string;

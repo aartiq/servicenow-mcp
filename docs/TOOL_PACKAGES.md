@@ -5,7 +5,7 @@ the catalog is exposed) and **packages** (which subset is in scope). They compos
 
 ## Discovery mode (`MCP_TOOL_DISCOVERY`)
 
-The full catalog is 500+ tools. Some clients cap how many an MCP server can advertise (Claude cloud
+The full catalog is 600+ tools. Some clients cap how many an MCP server can advertise (Claude cloud
 tasks cap at 500), and loading every definition also costs context. Discovery mode keeps the advertised
 list small while keeping the whole catalog reachable.
 
@@ -13,7 +13,7 @@ list small while keeping the whole catalog reachable.
 |------|------------------|----------|
 | `lean` | 17: `search_tools`, `run_tool`, `get_job` and 14 core record, schema and instance tools. The model finds anything else on demand, and `search_tools` adds what it finds to the session's tool list (clients that support `tools/list_changed` see them straight away; others call them through `run_tool`). | Recommended default. Works with every client, keeps token cost low. `nowaikit setup` writes this for the full package. |
 | `core` | 14: only the core CRUD, query and instance tools, no `search_tools`. | You want a fixed, deterministic set with no discovery round-trip. |
-| unset | The whole package (all 500+ for `full`). | A client with no tool cap where you want everything listed directly. |
+| unset | The whole package (all 600+ for `full`). | A client with no tool cap where you want everything listed directly. |
 
 ```bash
 MCP_TOOL_DISCOVERY=lean
@@ -77,7 +77,7 @@ npx -y nowaikit --persona itsm
 ## Package definitions
 
 ### full
-All 500+ tools. Default when `MCP_TOOL_PACKAGE` is not set.
+All 600+ tools. Default when `MCP_TOOL_PACKAGE` is not set.
 
 ### service_desk
 Tools for IT help desk agents handling incidents, requests, and approvals.

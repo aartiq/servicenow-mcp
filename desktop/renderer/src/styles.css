@@ -225,3 +225,25 @@ input, textarea, select { font-family: inherit; font-size: inherit; }
 /* ── Fade in ── */
 @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 .fade-in { animation: fadeIn .2s ease; }
+
+/* AI answers and reports */
+.md { line-height: 1.55; overflow-wrap: anywhere; }
+.md > *:first-child { margin-top: 0; }
+.md > *:last-child { margin-bottom: 0; }
+.md p { margin: 8px 0; white-space: pre-wrap; }
+.md h2 { font-size: 1.15rem; margin: 20px 0 8px; }
+.md h3 { font-size: 1rem; margin: 18px 0 6px; }
+.md h4, .md h5, .md h6 { font-size: .9rem; margin: 14px 0 4px; }
+.md a { color: var(--accent); text-decoration: underline; }
+.md hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+.md code { background: var(--surface3); padding: 1px 5px; border-radius: 4px; font-size: .88em; }
+.md pre { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; overflow-x: auto; margin: 10px 0; }
+.md pre code { background: none; padding: 0; }
+.md-list { margin: 8px 0; }
+.md-item { display: flex; gap: 8px; margin: 4px 0; }
+.md-item > span { color: var(--dim); flex-shrink: 0; min-width: 12px; }
+.md-item > div { min-width: 0; }
+.md-table { overflow-x: auto; margin: 10px 0; }
+.md-table table { border-collapse: collapse; width: 100%; font-size: .92em; }
+.md-table th, .md-table td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--border); overflow-wrap: normal; }
+.md-table th { color: var(--text2); font-weight: 600; }

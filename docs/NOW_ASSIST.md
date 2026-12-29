@@ -21,7 +21,7 @@ finds these tools whether you ask for Now Assist or Otto.
 
 ```env
 NOW_ASSIST_ENABLED=true
-MCP_TOOL_DISCOVERY=lean   # all 500+ tools, found on demand
+MCP_TOOL_DISCOVERY=lean   # all 600+ tools, found on demand
 ```
 
 To list only the AI tools instead, use `MCP_TOOL_PACKAGE=ai_developer` (or `SN_PERSONA=ai`).

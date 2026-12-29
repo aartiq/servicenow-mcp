@@ -16,7 +16,7 @@ The Most Comprehensive ServiceNow AI Toolkit
 
 </div>
 
-Connect Claude, Claude Code, Codex, GitHub Copilot, Grok Build (Cursor), Gemini or any MCP client to ServiceNow and work in plain English across ITSM, ITOM, CMDB, HRSD, CSM, Flow Designer, scripting and portal. Free, with 500+ tools and 40 AI skills, and no extra ServiceNow AI licence needed. Your AI finds the right tool on demand, so token use stays low. It's governed too: your ServiceNow roles, your approvals and an audit log of every write.
+Connect Claude, Claude Code, Codex, GitHub Copilot, Grok Build (Cursor), Gemini or any MCP client to ServiceNow and work in plain English across ITSM, ITOM, CMDB, HRSD, CSM, Flow Designer, scripting and portal. Free, with 600+ tools and 40 AI skills, and no extra ServiceNow AI licence needed. Your AI finds the right tool on demand, so token use stays low. It's governed too: your ServiceNow roles, your approvals and an audit log of every write.
 
 ## Connect in minutes
 
@@ -158,7 +158,7 @@ Set `SN_PERSONA` (or `--persona`) to a short name, or `MCP_TOOL_PACKAGE` to the 
 
 | `SN_PERSONA` | `MCP_TOOL_PACKAGE` | Tools |
 |--------------|--------------------|------:|
-| `full` | `full` (default) | 500+ |
+| `full` | `full` (default) | 600+ |
 | `itsm` | `service_desk` | 27 |
 | `change` | `change_coordinator` | 21 |
 | `knowledge` | `knowledge_author` | 14 |

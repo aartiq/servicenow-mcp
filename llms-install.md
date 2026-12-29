@@ -30,7 +30,7 @@ Add this entry to `cline_mcp_settings.json` under `mcpServers`:
 }
 ```
 
-`MCP_TOOL_DISCOVERY=lean` lists 17 core tools. The model reaches the rest of the 500+ tools through `search_tools` and `run_tool`, which keeps the context small.
+`MCP_TOOL_DISCOVERY=lean` lists 17 core tools. The model reaches the rest of the 600+ tools through `search_tools` and `run_tool`, which keeps the context small.
 
 ## 3. Check it works
 

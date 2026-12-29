@@ -32,7 +32,7 @@ interface FormState {
 }
 
 const PACKAGES = [
-  { value: 'full', label: 'Full: all 500+ tools' },
+  { value: 'full', label: 'Full: all 600+ tools' },
   { value: 'service_desk', label: 'Service Desk' },
   { value: 'change_coordinator', label: 'Change Coordinator' },
   { value: 'platform_developer', label: 'Platform Developer' },

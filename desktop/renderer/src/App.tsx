@@ -9,12 +9,14 @@ import Setup     from './pages/Setup.js';
 import Dashboard from './pages/Dashboard.js';
 import Instances from './pages/Instances.js';
 import Tools     from './pages/Tools.js';
+import Capabilities from './pages/Capabilities.js';
+import UpdateSets from './pages/UpdateSets.js';
 import Logs      from './pages/Logs.js';
 import Chat      from './pages/Chat.js';
 import Settings  from './pages/Settings.js';
 import Sidebar   from './components/Sidebar.js';
 
-export type Page = 'dashboard' | 'chat' | 'tools' | 'instances' | 'logs' | 'settings';
+export type Page = 'dashboard' | 'chat' | 'tools' | 'capabilities' | 'updatesets' | 'instances' | 'logs' | 'settings';
 export type ThemeMode   = 'dark' | 'light';
 export type ThemeAccent = 'teal' | 'navy' | 'blue' | 'emerald' | 'amber';
 export type AiProviderId = 'anthropic' | 'openai' | 'google' | 'groq' | 'openrouter' | 'ollama' | 'lmstudio';
@@ -28,7 +30,7 @@ export interface ProviderSettings {
 export interface AppInstance {
   name: string; url: string; active: boolean;
   group: string; environment: string;
-  toolPackage: string; writeEnabled: boolean; authMethod: 'basic' | 'oauth';
+  toolPackage: string; writeEnabled: boolean; scriptingEnabled: boolean; authMethod: 'basic' | 'oauth';
 }
 
 export interface AppSettings {
@@ -143,6 +145,7 @@ export default function App(): React.ReactElement {
         environment: (i as unknown as Record<string, unknown>)['environment'] as string || '',
         toolPackage: i.toolPackage || 'full',
         writeEnabled: Boolean(i.writeEnabled),
+        scriptingEnabled: Boolean(i.writeEnabled && i.scriptingEnabled),
         authMethod: (i.authMethod || 'basic') as 'basic' | 'oauth',
       }));
       setInstances(inst);
@@ -202,6 +205,12 @@ export default function App(): React.ReactElement {
           {page === 'tools' && (
             <Tools activeToolPackage={active?.toolPackage ?? 'full'} serverOnline={serverOnline} serverUrl={serverUrl} onRestart={loadData} />
           )}
+          {page === 'capabilities' && (
+            <Capabilities settings={settings} active={active} serverOnline={serverOnline} onServerStarted={loadData} onNavigate={setPage} />
+          )}
+          {page === 'updatesets' && (
+            <UpdateSets key={active?.name} active={active} serverOnline={serverOnline} onServerStarted={loadData} onNavigate={setPage} />
+          )}
           {page === 'instances' && (
             <Instances
               instances={instances}
@@ -216,6 +225,15 @@ export default function App(): React.ReactElement {
                 if (!fullInst) return { ok: false, message: 'Instance not found' };
                 const r = await a.testInstance(fullInst);
                 return { ok: r.success, message: r.success ? 'Connection successful' : (r.error ?? 'Failed') };
+              }}
+              onPermissions={async (name, permissions) => {
+                const saved = (await api().listInstances()).find((i: InstanceConfig) => i.name === name);
+                if (!saved) return;
+                await api().addInstance({ ...saved, ...permissions });
+                // The server reads its permissions when it starts
+                const status = await api().getServerStatus();
+                if (status?.running && status.instance === name) await api().startServer(name);
+                await loadData();
               }}
               onAddInstance={() => setFirstRun(true)}
             />

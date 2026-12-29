@@ -4,6 +4,7 @@ import { PROVIDER_ICONS } from '../components/ProviderIcons.js';
 import { api as unifiedApi } from '../api.js';
 import { useTheme } from '../App.js';
 import McpAppFrame, { viewUriOf, isAppOnlyTool } from '../components/McpAppFrame.js';
+import Markdown from '../components/Markdown.js';
 import { downloadReport } from '../report-download';
 import { installedModels, localName, pickInstalled, type LocalModels, type LocalProvider } from '../local-models';
 
@@ -47,48 +48,20 @@ function toDisplayItems(messages: ChatMessage[]): DisplayItem[] {
   return out;
 }
 
-// ── Basic markdown → React ────────────────────────────────────────────────────
-function renderMd(text: string): React.ReactNode[] {
-  const codeBlock = /```[\w]*\n?([\s\S]*?)```/g;
-  const out: React.ReactNode[] = [];
-  let last = 0, key = 0;
-  let m: RegExpExecArray | null;
-  while ((m = codeBlock.exec(text)) !== null) {
-    if (m.index > last) out.push(renderInline(text.slice(last, m.index), key++));
-    out.push(<pre key={key++} style={{ background:'var(--surface2)', border:'1px solid var(--border)', borderRadius:6, padding:'10px 14px', overflowX:'auto', fontSize:'0.8rem', margin:'8px 0' }}><code>{m[1].trim()}</code></pre>);
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push(renderInline(text.slice(last), key++));
-  return out;
-}
-
-function renderInline(text: string, key: number): React.ReactNode {
-  const parts = text.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/g);
-  return (
-    <span key={key} style={{ whiteSpace:'pre-wrap' }}>
-      {parts.map((p, i) => {
-        if (p.startsWith('`') && p.endsWith('`'))   return <code key={i} style={{ background:'var(--surface3)', padding:'1px 5px', borderRadius:4, fontSize:'0.82em' }}>{p.slice(1,-1)}</code>;
-        if (p.startsWith('**') && p.endsWith('**')) return <strong key={i}>{p.slice(2,-2)}</strong>;
-        return p;
-      })}
-    </span>
-  );
-}
-
 // ── Report export ────────────────────────────────────────────────────────────
 /** Check if text qualifies for report export (long + has markdown headings) */
 function isExportable(text: string): boolean {
   return text.length > 500 && /^#{1,3}\s/m.test(text);
 }
 
-function ExportToolbar({ text }: { text: string }) {
+export function ExportToolbar({ text, title = 'NowAIKit Chat Export' }: { text: string; title?: string }) {
   const [busy, setBusy] = useState<'pdf' | 'pptx' | 'docx' | null>(null);
   const [failed, setFailed] = useState('');
 
   async function handleExport(format: 'pdf' | 'pptx' | 'docx') {
     setBusy(format);
     setFailed('');
-    try { await downloadReport(text, 'NowAIKit Chat Export', format, `chat-export-${Date.now()}`); }
+    try { await downloadReport(text, title, format, `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`); }
     catch (e) { setFailed(e instanceof Error ? e.message : 'The report could not be made'); }
     finally { setBusy(null); }
   }
@@ -212,7 +185,7 @@ const SUGGESTIONS = [
 ];
 
 // ── Tool type (for slash-command picker + API calls) ─────────────────────────
-interface ToolDef {
+export interface ToolDef {
   name: string;
   description: string;
   inputSchema?: Record<string, unknown>;
@@ -220,7 +193,7 @@ interface ToolDef {
 }
 
 /** Flatten an MCP CallToolResult to text for the model (falls back to JSON for other shapes). */
-function toolResultText(result: unknown): string {
+export function toolResultText(result: unknown): string {
   if (typeof result === 'string') return result;
   const r = result as McpCallToolResult | undefined;
   if (r && Array.isArray(r.content)) {
@@ -309,7 +282,7 @@ function stem(word: string): string {
   return word;
 }
 
-function selectRelevantTools(allTools: ToolDef[], userMessage: string): ToolDef[] {
+export function selectRelevantTools(allTools: ToolDef[], userMessage: string): ToolDef[] {
   if (allTools.length <= MAX_TOOLS) return allTools;
 
   const q = userMessage.toLowerCase();
@@ -356,9 +329,9 @@ function selectRelevantTools(allTools: ToolDef[], userMessage: string): ToolDef[
 // ── Chat via IPC: with full tool execution loop ────────────────────────────
 // Flow: send messages + tool defs → AI responds → if tool_use → execute tools →
 //       send results back → AI responds again → repeat until no more tool calls.
-const MAX_TOOL_ROUNDS = 8; // safety limit
+const MAX_TOOL_ROUNDS = 8; // safety limit for a chat question
 
-async function callProviderApi(
+export async function callProviderApi(
   provider: string,
   apiKey: string,
   model: string,
@@ -368,6 +341,7 @@ async function callProviderApi(
   baseUrl?: string,
   authMethod?: string,
   instanceUrl?: string,
+  { maxRounds = MAX_TOOL_ROUNDS, stopped = () => false }: { maxRounds?: number; stopped?: () => boolean } = {},
 ): Promise<{ messages?: ChatMessage[]; error?: string }> {
   const subscription = provider === 'anthropic' && authMethod === 'login';
   if (!apiKey && !LOCAL_PROVIDERS.has(provider as AiProviderId) && !subscription) return { error: 'No API key configured. Go to Settings to add one.' };
@@ -377,7 +351,8 @@ async function callProviderApi(
   let currentMessages = [...messages];
 
   try {
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    for (let round = 0; round < maxRounds; round++) {
+      if (stopped()) return { messages: currentMessages, error: 'Stopped.' };
       // Build message array preserving full content structure for the API
       const apiMessages = currentMessages.map(m => ({
         role: m.role,
@@ -797,7 +772,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
             return (
               <div key={i} style={{ display:'flex', justifyContent:'flex-start', marginBottom:6 }}>
                 <div style={{ background:'var(--surface2)', borderRadius:8, padding:'10px 12px', maxWidth:'88%', fontSize:'0.85rem', lineHeight:1.5 }}>
-                  {renderMd(text)}
+                  <Markdown text={text} />
                   {isExportable(text) && <ExportToolbar text={text} />}
                 </div>
               </div>

@@ -113,7 +113,7 @@ The Tier column comes from the tier table the server enforces on every call. Wha
 
 | Tool | Tier | What it does | Parameters |
 |------|------|--------------|------------|
-| `search_tools` |  | Search the full NowAIKit tool catalog (500+ tools) by keyword to discover the right tool without loading every definition. | `query`*, `limit` |
+| `search_tools` |  | Search the full NowAIKit tool catalog by keyword to discover the right tool without loading every definition. | `query`*, `limit` |
 
 ## Core records, CMDB and instance
 

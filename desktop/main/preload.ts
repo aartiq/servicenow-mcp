@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('api', {
   executeTool: (name: string, args: Record<string, unknown>) =>
     ipcRenderer.invoke('tools:execute', name, args),
 
+  getPrompt: (name: string, args: Record<string, string>) => ipcRenderer.invoke('prompts:get', name, args),
+
   // ── MCP Apps views + doctor ──
   readResource: (uri: string) => ipcRenderer.invoke('resources:read', uri),
   runDoctor: (instance?: string) => ipcRenderer.invoke('doctor:run', instance),

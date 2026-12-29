@@ -6,6 +6,7 @@ interface Props {
   onRemove: (name: string) => Promise<void>;
   onSetDefault: (name: string) => Promise<void>;
   onTest: (name: string) => Promise<{ ok: boolean; message: string }>;
+  onPermissions: (name: string, permissions: { writeEnabled: boolean; scriptingEnabled: boolean }) => Promise<void>;
   onAddInstance: () => void;
 }
 
@@ -29,10 +30,17 @@ interface InstanceGroup {
   hasActive: boolean;
 }
 
-export default function Instances({ instances, onRemove, onSetDefault, onTest, onAddInstance }: Props): React.ReactElement {
+export default function Instances({ instances, onRemove, onSetDefault, onTest, onPermissions, onAddInstance }: Props): React.ReactElement {
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; message: string } | 'testing'>>({});
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState('');
+
+  async function setPermission(inst: AppInstance, writeEnabled: boolean, scriptingEnabled: boolean) {
+    setSaving(inst.name);
+    try { await onPermissions(inst.name, { writeEnabled, scriptingEnabled: writeEnabled && scriptingEnabled }); }
+    finally { setSaving(''); }
+  }
 
   // Build grouped data
   const groups: InstanceGroup[] = useMemo(() => {
@@ -256,7 +264,18 @@ export default function Instances({ instances, onRemove, onSetDefault, onTest, o
                             {inst.url}
                           </div>
                           <div style={{ fontSize:'0.72rem', color:'var(--dim)', marginTop:2 }}>
-                            {inst.authMethod} · {inst.toolPackage.replace(/_/g, ' ')} · {inst.writeEnabled ? 'read/write' : 'read-only'}
+                            {inst.authMethod} · {inst.toolPackage.replace(/_/g, ' ')} · {inst.scriptingEnabled ? 'read/write and scripts' : inst.writeEnabled ? 'read/write' : 'read-only'}
+                          </div>
+                          <div style={{ display:'flex', gap:16, flexWrap:'wrap', fontSize:'0.75rem', color:'var(--text2)', marginTop:6 }}>
+                            <label style={{ display:'flex', alignItems:'center', gap:6 }}>
+                              <input type="checkbox" checked={inst.writeEnabled} disabled={saving !== ''} onChange={e => setPermission(inst, e.target.checked, inst.scriptingEnabled)} />
+                              Change records
+                            </label>
+                            <label style={{ display:'flex', alignItems:'center', gap:6, opacity: inst.writeEnabled ? 1 : .5 }}>
+                              <input type="checkbox" checked={inst.scriptingEnabled} disabled={saving !== '' || !inst.writeEnabled} onChange={e => setPermission(inst, true, e.target.checked)} />
+                              Change scripts and update sets
+                            </label>
+                            {saving === inst.name && <span style={{ color:'var(--dim)' }}>Saving</span>}
                           </div>
                         </div>
 

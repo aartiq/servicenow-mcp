@@ -694,6 +694,7 @@ function handleClaudeCli(req, res) {
  *   GET  /api/mcp/status                     -> { available, instance }
  *   POST /api/mcp/tools     { instanceUrl? } -> { tools }
  *   POST /api/mcp/call      { name, arguments, instanceUrl? } -> { result: CallToolResult }
+ *   POST /api/mcp/prompt    { name, arguments, instanceUrl? } -> { text }
  *   POST /api/mcp/resource  { uri, instanceUrl? } -> ReadResourceResult
  *   POST /api/mcp/doctor    { instanceUrl? } -> { checks }
  */
@@ -823,6 +824,11 @@ async function handleMcpBridge(req, res) {
       const args = body.arguments && typeof body.arguments === 'object' ? body.arguments : {};
       const result = await bridge.client.callTool({ name, arguments: args }, undefined, { timeout: 120000 });
       return sendJson(req, res, 200, { result });
+    }
+    if (route === 'prompt') {
+      const args = body.arguments && typeof body.arguments === 'object' ? body.arguments : {};
+      const { messages } = await bridge.client.getPrompt({ name: String(body.name || ''), arguments: args });
+      return sendJson(req, res, 200, { text: messages.map((m) => (m.content && m.content.text) || '').join('\n\n') });
     }
     if (route === 'resource') {
       const uri = typeof body.uri === 'string' ? body.uri : '';

@@ -453,7 +453,7 @@ const loadUpfront = <T extends object>(tool: T) => ({ ...tool, _meta: { 'anthrop
 
 const SEARCH_TOOLS_DEF = {
   name: 'search_tools',
-  description: 'Search the full NowAIKit tool catalog (500+ tools) by keyword to discover the right tool without loading every definition. Returns matching tool names + descriptions ranked by relevance. Use this FIRST when you are unsure which tool to call. Especially useful with MCP_TOOL_DISCOVERY=lean, which exposes only a small core set plus this search.',
+  description: 'Search the full NowAIKit tool catalog by keyword to discover the right tool without loading every definition. Returns matching tool names + descriptions ranked by relevance. Use this FIRST when you are unsure which tool to call. Especially useful with MCP_TOOL_DISCOVERY=lean, which exposes only a small core set plus this search.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -466,7 +466,7 @@ const SEARCH_TOOLS_DEF = {
 
 /**
  * Executor meta-tool: run ANY catalog tool by name. Paired with search_tools, this lets a lean
- * connection reach the full 500+ catalog on demand without advertising every definition, so
+ * connection reach the full 600+ catalog on demand without advertising every definition, so
  * discovery is not a dead-end (search finds it, run_tool calls it). Capability guards (write,
  * scripting, cmdb, atf, ...) still apply because the call routes through the same tool handler.
  */

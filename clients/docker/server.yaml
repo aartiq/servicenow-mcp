@@ -14,7 +14,7 @@ meta:
     - devops
 about:
   title: NowAIKit
-  description: NowAIKit, an AI toolkit for ServiceNow. 500+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer. Read-only by default.
+  description: NowAIKit, an AI toolkit for ServiceNow. 600+ governed tools for ITSM, CMDB, HRSD, CSM, SecOps and Flow Designer. Read-only by default.
   icon: https://raw.githubusercontent.com/aartiq/servicenow-mcp/main/plugins/nowaikit/icon.png
 source:
   project: https://github.com/aartiq/servicenow-mcp

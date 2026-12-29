@@ -99,6 +99,8 @@ declare global {
     getServerStatus: () => Promise<ServerStatus>;
     listTools: () => Promise<ToolDef[]>;
     executeTool: (name: string, args: Record<string, unknown>) => Promise<{ success: boolean; result?: unknown; error?: string }>;
+    /** The instructions of one AI capability. Needs the running server. */
+    getPrompt: (name: string, args: Record<string, string>) => Promise<{ text?: string; error?: string }>;
     getAuditLogs: (limit?: number) => Promise<AuditEntry[]>;
     getVersion: () => Promise<VersionInfo>;
     openExternal: (url: string) => Promise<void>;

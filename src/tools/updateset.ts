@@ -185,7 +185,7 @@ export async function executeUpdateSetToolCall(
         table: 'sys_update_set',
         query: query || undefined,
         limit: args.limit || 25,
-        fields: 'sys_id,name,state,description,release_date,sys_updated_on,sys_updated_by',
+        fields: 'sys_id,name,state,description,application.name,release_date,sys_updated_on,sys_updated_by',
       });
       return { count: resp.count, ...more(resp), update_sets: resp.records };
     }

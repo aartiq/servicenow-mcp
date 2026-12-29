@@ -73,6 +73,9 @@ export class ServerManager {
       SERVICENOW_AUTH_METHOD: instance.authMethod,
       MCP_TOOL_PACKAGE: instance.toolPackage || 'full',
       WRITE_ENABLED: instance.writeEnabled ? 'true' : 'false',
+      SCRIPTING_ENABLED: instance.scriptingEnabled ? 'true' : 'false',
+      CMDB_WRITE_ENABLED: instance.cmdbWriteEnabled ? 'true' : 'false',
+      ATF_ENABLED: instance.atfEnabled ? 'true' : 'false',
       NOW_ASSIST_ENABLED: instance.nowAssistEnabled ? 'true' : 'false',
       // The chat renders MCP Apps views, so always list the open_* and app_* tools.
       NOWAIKIT_MCP_APPS: 'true',
@@ -361,6 +364,14 @@ export class ServerManager {
     }
 
     return [];
+  }
+
+  /** The instructions of one AI capability, as one text for the model. */
+  async getPrompt(name: string, args: Record<string, string> = {}): Promise<{ text?: string; error?: string }> {
+    const r = await this.request('prompts/get', { name, arguments: args }, 30000);
+    if (r.error) return { error: r.error.message };
+    const { messages = [] } = r.result as { messages?: Array<{ content?: { text?: string } }> };
+    return { text: messages.map(m => m.content?.text ?? '').join('\n\n') };
   }
 
   /**

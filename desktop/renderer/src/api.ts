@@ -455,6 +455,11 @@ const webApi: ElectronAPI = {
     }
     return TOOL_DEFINITIONS;
   },
+  getPrompt: async (name: string, args: Record<string, string>) => {
+    if (!(await hasMcpBridge())) return { error: 'Capabilities need the NowAIKit server. Start NowAIKit with "nowaikit web" or use the desktop app.' };
+    try { return await bridgePost<{ text: string }>('prompt', { name, arguments: args }); }
+    catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
+  },
   executeTool: async (name: string, args: Record<string, unknown>) => {
     const bridge = await hasMcpBridge();
     if (!bridge && !serverRunning) {

@@ -60,7 +60,7 @@ With OAuth:
 OAuth here signs in with a service account. To sign in as yourself, run `nowaikit setup`, choose OAuth, then
 run `nowaikit auth login`. No username or password goes in the config.
 
-`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the other 500+ on demand. For a role package
+`MCP_TOOL_DISCOVERY=lean` lists a small core of tools and finds the rest of the 600+ on demand. For a role package
 instead, set `MCP_TOOL_PACKAGE`, for example `service_desk`. See [tool packages](../../docs/TOOL_PACKAGES.md).
 
 ## Allow changes

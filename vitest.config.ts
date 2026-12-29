@@ -1,4 +1,12 @@
+import { mkdtempSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+// Tests run with an empty home folder, so none of them can read or change the real NowAIKit settings of
+// whoever runs them. The workers inherit it.
+process.env.npm_config_cache ??= join(homedir(), '.npm');
+process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), 'nowaikit-test-home-'));
 
 export default defineConfig({
   test: {

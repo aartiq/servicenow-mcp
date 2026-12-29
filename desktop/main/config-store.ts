@@ -1,5 +1,6 @@
 import { app, safeStorage } from 'electron';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, chmodSync, rmSync } from 'fs';
+import { homedir } from 'os';
 import { join } from 'path';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto';
 import type { InstanceConfig } from './index';
@@ -31,14 +32,16 @@ const SENSITIVE_SETTINGS_PATH = 'settings.providers'; // nested path in config
 const ENC_PREFIX = 'enc:';
 const ALGORITHM = 'aes-256-gcm';
 
+/** Where the command line keeps its instances. */
+const SHARED_FOLDER = join(homedir(), '.config', 'nowaikit');
+
 export class ConfigStore {
   private configPath: string;
   private auditPath: string;
   private config: AppConfig;
   private encKey: Buffer | null = null;
 
-  constructor() {
-    const userDataPath = app?.getPath?.('userData') || join(process.env.HOME || process.env.USERPROFILE || '.', '.config', 'nowaikit');
+  constructor(userDataPath: string = app?.getPath?.('userData') || SHARED_FOLDER, private readonly sharedFolder = SHARED_FOLDER) {
     if (!existsSync(userDataPath)) mkdirSync(userDataPath, { recursive: true });
 
     this.configPath = join(userDataPath, 'config.json');
@@ -48,6 +51,7 @@ export class ConfigStore {
     this.initEncryptionKey();
 
     this.config = this.load();
+    if (userDataPath !== this.sharedFolder) this.syncToMcpConfig();
   }
 
   /**
@@ -296,43 +300,34 @@ export class ConfigStore {
       this.config.activeInstance = this.config.instances[0]?.name;
     }
     this.save();
-    this.syncToMcpConfig();
+    this.syncToMcpConfig(name);
     return { success: true };
   }
 
-  // ── MCP Config Sync ──
-  // The MCP server reads ~/.config/nowaikit/instances.json (with `defaultInstance` key).
-  // The desktop app uses its own config.json (with `activeInstance` key).
-  // This method syncs desktop state → instances.json so the MCP server stays in sync.
-
-  private syncToMcpConfig(): void {
+  // ── Shared instance list ──
+  // On Linux the app's folder is also where the command line keeps its instances (~/.config/nowaikit), so
+  // the app adds its own to that list and leaves the others alone. Elsewhere nothing reads the file, and
+  // it held passwords, so a copy left by an older version is removed.
+  private syncToMcpConfig(removed?: string): void {
+    const folder = join(this.configPath, '..');
+    const path = join(folder, 'instances.json');
     try {
-      const mcpPath = join(this.configPath, '..', 'instances.json');
-      const instances: Record<string, Record<string, unknown>> = {};
-      for (const inst of this.config.instances) {
-        const raw = inst as unknown as Record<string, unknown>;
-        const pwd = typeof inst.password === 'string' ? this.decrypt(inst.password) : undefined;
-        const secret = typeof inst.clientSecret === 'string' ? this.decrypt(inst.clientSecret) : undefined;
-        instances[inst.name] = {
-          name: inst.name,
-          instanceUrl: inst.instanceUrl,
-          authMethod: inst.authMethod || 'basic',
-          username: inst.username,
-          password: pwd,
-          clientId: inst.clientId,
-          clientSecret: secret,
-          writeEnabled: inst.writeEnabled ?? true,
-          addedAt: raw.addedAt || new Date().toISOString(),
+      if (folder !== this.sharedFolder) { rmSync(path, { force: true }); return; }
+      const saved = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as { instances?: Record<string, Record<string, unknown>> } : {};
+      const instances = { ...saved.instances };
+      if (removed) delete instances[removed];
+      for (const { name, instanceUrl, authMethod, username, password, clientId, clientSecret, writeEnabled, scriptingEnabled, cmdbWriteEnabled, atfEnabled, nowAssistEnabled } of this.config.instances) {
+        instances[name] = {
+          addedAt: new Date().toISOString(), ...instances[name],
+          name, instanceUrl, authMethod: authMethod || 'basic', username, password, clientId, clientSecret,
+          writeEnabled: Boolean(writeEnabled), scriptingEnabled: Boolean(scriptingEnabled), cmdbWriteEnabled: Boolean(cmdbWriteEnabled), atfEnabled: Boolean(atfEnabled), nowAssistEnabled: Boolean(nowAssistEnabled),
         };
       }
-      const mcpConfig = {
-        version: 1,
-        defaultInstance: this.config.activeInstance || this.config.instances[0]?.name || '',
-        instances,
-      };
-      writeFileSync(mcpPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
+      const defaultInstance = this.config.activeInstance || this.config.instances[0]?.name || Object.keys(instances)[0] || '';
+      writeFileSync(path, JSON.stringify({ version: 1, ...saved, defaultInstance, instances }, null, 2), { encoding: 'utf8', mode: 0o600 });
+      chmodSync(path, 0o600);
     } catch {
-      // Non-critical: MCP config sync is best-effort
+      // A list that cannot be read is left as it is
     }
   }
 

@@ -15,6 +15,9 @@ const distTools = join(__dirname, '..', 'dist', 'tools', 'index.js');
 const { getTools } = await import(pathToFileURL(distTools).href);
 const { tiersFor } = await import(pathToFileURL(join(dirname(distTools), 'tiers.js')).href);
 const tools = getTools();
+process.env.NOWAIKIT_APEX_ENABLED = 'true';
+const { getCapabilities } = await import(pathToFileURL(join(dirname(distTools), '..', 'prompts', 'index.js')).href);
+const capabilities = (await getCapabilities()).map(({ name, title, description, category, arguments: inputs, recommendedTools }) => ({ name, title, description, category, inputs: inputs ?? [], tools: recommendedTools ?? [] }));
 
 const manifest = tools.map(t => ({
   name: t.name,
@@ -43,6 +46,18 @@ export interface ToolDefinition {
 
 /** What each tool needs switched on, from the table the server enforces. A tool that is not here only reads. */
 export const TOOL_TIERS: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(tools.map((t) => [t.name, tiersFor(t.name)]).filter(([, need]) => need.some((n) => n !== 'read'))))};
+
+export interface Capability {
+  name: string;
+  title: string;
+  description: string;
+  category: 'scan' | 'review' | 'build' | 'ops' | 'docs';
+  inputs: Array<{ name: string; description: string; required?: boolean }>;
+  tools: string[];
+}
+
+/** The AI capabilities the server offers as prompts. */
+export const CAPABILITIES: Capability[] = ${JSON.stringify(capabilities)};
 
 export const TOOL_DEFINITIONS = ${JSON.stringify(manifest)} as unknown as ToolDefinition[];
 `);

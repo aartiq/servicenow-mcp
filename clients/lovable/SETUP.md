@@ -60,7 +60,7 @@ const incidents = await callTool('query_records', { table: 'incident', query: 'a
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/health` | Health check, version and tool count |
-| `GET` | `/api/tools` | List all 500+ available tools |
+| `GET` | `/api/tools` | List all 600+ available tools |
 | `POST` | `/api/tool` | Call a tool: `{ "name": "query_records", "arguments": { "table": "incident" } }` |
 | `GET` | `/api/resources` | List @ mention resources |
 | `GET` | `/api/resource?uri=servicenow://my-incidents` | Read a resource |
