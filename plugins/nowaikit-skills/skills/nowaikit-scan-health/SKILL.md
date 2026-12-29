@@ -1,6 +1,6 @@
 ---
 name: nowaikit-scan-health
-description: "Instance Health Scan. Complete instance health assessment, plugins, scheduled jobs, logs, quotas, system diagnostics. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Instance Health Scan. Complete instance health assessment: plugins, scheduled jobs, logs, quotas, system diagnostics. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Instance Health Scan

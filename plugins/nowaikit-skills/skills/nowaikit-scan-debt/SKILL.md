@@ -35,18 +35,18 @@ Scan ALL artifact types for inactive/disabled items that are candidates for remo
 Use list_business_rules, list_client_scripts, list_ui_policies, list_ui_actions,
 list_scheduled_jobs, list_flows, and query_records to find:
 
-- **Business Rules** (sys_script), active=false; note last modified date
-- **Client Scripts** (sys_script_client), active=false
-- **UI Policies** (sys_ui_policy), active=false
-- **UI Actions** (sys_ui_action), active=false
-- **Scheduled Jobs** (sysauto_script), active=false
-- **Flows** (sys_hub_flow), active=false or draft state
-- **Workflows** (wf_workflow), active=false (legacy)
-- **Script Includes** (sys_script_include), active=false
-- **Notifications** (sysevent_email_action), active=false
-- **ACLs** (sys_security_acl), active=false
-- **Transform Maps** (sys_transform_map), active=false
-- **Data Sources** (sys_data_source), active=false
+- **Business Rules** (sys_script): active=false; note last modified date
+- **Client Scripts** (sys_script_client): active=false
+- **UI Policies** (sys_ui_policy): active=false
+- **UI Actions** (sys_ui_action): active=false
+- **Scheduled Jobs** (sysauto_script): active=false
+- **Flows** (sys_hub_flow): active=false or draft state
+- **Workflows** (wf_workflow): active=false (legacy)
+- **Script Includes** (sys_script_include): active=false
+- **Notifications** (sysevent_email_action): active=false
+- **ACLs** (sys_security_acl): active=false
+- **Transform Maps** (sys_transform_map): active=false
+- **Data Sources** (sys_data_source): active=false
 
 For each, note: name, table, last modified, last modified by, inactive duration.
 Flag items inactive for > 90 days as safe removal candidates.
@@ -136,15 +136,15 @@ Use query_records to detect:
 
 Scan ALL scriptable artifacts for deprecated API patterns:
 
-- **the Packages object (direct Java calls)**, Java package imports (removed in scoped apps, deprecated globally)
+- **the Packages object (direct Java calls)**: Java package imports (removed in scoped apps, deprecated globally)
 - **GlideRecord.getDisplayValue()** without field parameter (ambiguous behavior)
 - **current.getDisplayValue()** without field in async Business Rules
-- **gs.print()**, deprecated, use gs.info() / gs.debug()
-- **getReference()**, synchronous, use GlideRecord query instead
-- **GlideAjax synchronous calls**, getXMLWait() is deprecated
+- **gs.print()**: deprecated, use gs.info() / gs.debug()
+- **getReference()**: synchronous, use GlideRecord query instead
+- **GlideAjax synchronous calls**: getXMLWait() is deprecated
 - **g_form.getReference()** without callback
-- **GlideDialogWindow**, replaced by GlideModal
-- **gel()**, use standard DOM APIs or g_form
+- **GlideDialogWindow**: replaced by GlideModal
+- **gel()**: use standard DOM APIs or g_form
 - **jQuery and Prototype.js dollar-sign helper** patterns in UI scripts
 
 **Output:** Deprecated API usage inventory with file, line/context, and modern replacement

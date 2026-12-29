@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [5.9.0] - 2026-12-29
+
+### Added
+- **Sign in through your browser.** Setup and the desktop app open ServiceNow, you choose Allow, and that's it: no
+  password, client ID or secret to type or store. An admin switches it on once for the company.
+- **Sign in the way the ServiceNow SDK does.** Admins can use ServiceNow's own SDK sign-in, with nothing to set up first.
+- **Setup covers more AI apps** on Mac, Windows and Linux: Claude, Codex and ChatGPT desktop, VS Code and Copilot CLI,
+  Grok Build (Cursor), Antigravity, Gemini CLI, Devin Desktop, Cline, Continue, Kiro, Junie, LM Studio and OpenCode.
+- **New screens in the desktop app** for AI skills and update sets, permissions for each connection, and chat on your
+  own Claude plan through the Claude CLI.
+- **The instance audit shows failing integrations** and where the time goes: database, business rules, access rules or waiting.
+- **Tools tell you which ServiceNow product they need** when it isn't installed on your instance.
+
+Minor fixes and enhancements.
+
 ## [5.8.0] - 2026-12-28
 
 ### Added

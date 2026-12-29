@@ -26,7 +26,7 @@ that will break, degrade, or behave differently after upgrading to the target re
 The output is a migration risk matrix that tells you exactly what to fix before upgrading.
 
 CRITICAL INSTRUCTION: Scan ALL artifact types listed in each section. Upgrade issues
-hide everywhere, a single direct Java call through the Packages object in an obscure UI Page processor can
+hide everywhere: a single direct Java call through the Packages object in an obscure UI Page processor can
 block an entire upgrade.
 
 ## 0. Which release, and what changes on the way
@@ -72,7 +72,7 @@ differently in newer releases:
 - **Fix Scripts** (sys_script_fix)
 - **Scheduled Jobs** (sysauto_script)
 - **UI Actions** (sys_ui_action)
-- **UI Pages** (sys_ui_page), processing scripts + client scripts
+- **UI Pages** (sys_ui_page): processing scripts + client scripts
 - **UI Macros** (sys_ui_macro)
 - **Catalog Client Scripts** (catalog_script_client)
 - **Script Actions** (sysevent_script_action)
@@ -87,22 +87,22 @@ differently in newer releases:
 ### Deprecated Patterns to Flag
 
 **Server-Side (High Risk):**
-- the Packages object (direct Java calls), Java package imports (blocked in scoped apps, deprecated in global)
+- the Packages object (direct Java calls): Java package imports (blocked in scoped apps, deprecated in global)
 - GlideRecord.getDisplayValue() without field parameter
 - current.getDisplayValue() in async BRs (current not available)
-- GlideRecord.getRowCount(), performance issues, use getRowCount with caution
-- getReference(), synchronous reference lookup, use GlideRecord query
-- gs.print(), replaced by gs.info()
-- gs.log(), use scoped gs.debug() / gs.info() / gs.warn() / gs.error()
-- GlideHTTPClient, use sn_ws.RESTMessageV2
+- GlideRecord.getRowCount(): performance issues, use getRowCount with caution
+- getReference(): synchronous reference lookup, use GlideRecord query
+- gs.print(): replaced by gs.info()
+- gs.log(): use scoped gs.debug() / gs.info() / gs.warn() / gs.error()
+- GlideHTTPClient: use sn_ws.RESTMessageV2
 - XMLDocument / XMLDocument2 deprecated methods
-- GlideEmailOutbound direct usage, use Event + Notification pattern
+- GlideEmailOutbound direct usage: use Event + Notification pattern
 
 **Client-Side (High Risk):**
-- GlideDialogWindow, replaced by GlideModal / UI Builder modals
-- GlideAjax.getXMLWait(), synchronous, use getXML() with callback
+- GlideDialogWindow: replaced by GlideModal / UI Builder modals
+- GlideAjax.getXMLWait(): synchronous, use getXML() with callback
 - g_form.getReference() without callback (synchronous)
-- gel() / gel_dec(), legacy DOM functions
+- gel() / gel_dec(): legacy DOM functions
 - jQuery and Prototype.js dollar-sign selector helpers (removed in newer UI)
 - g_list API changes across versions
 - GlideDialogForm deprecated constructors
@@ -134,14 +134,14 @@ Scan ALL scriptable artifacts for hardcoded sys_id values (32-character hex stri
 
 Scan scripts for direct GlideRecord queries on tables that have dedicated APIs:
 
-- **sys_user_has_role**, use gs.hasRole() / GlideUser.hasRole()
-- **sys_user_group** / **sys_user_grmember**, use gs.getUser().isMemberOf()
-- **sys_properties**, use gs.getProperty() / gs.setProperty()
-- **sys_choice**, use GlideChoice API
-- **cmdb_ci** and subclasses, use CMDB APIs where available
-- **sys_attachment**, use GlideSysAttachment API
-- **sys_journal_field**, use current.work_notes.getJournalEntry()
-- **task_sla**, use SLACalculation API
+- **sys_user_has_role**: use gs.hasRole() / GlideUser.hasRole()
+- **sys_user_group** / **sys_user_grmember**: use gs.getUser().isMemberOf()
+- **sys_properties**: use gs.getProperty() / gs.setProperty()
+- **sys_choice**: use GlideChoice API
+- **cmdb_ci** and subclasses: use CMDB APIs where available
+- **sys_attachment**: use GlideSysAttachment API
+- **sys_journal_field**: use current.work_notes.getJournalEntry()
+- **task_sla**: use SLACalculation API
 
 Direct table queries bypass business logic, ACLs, and may break when table schemas change.
 
@@ -184,22 +184,22 @@ Use query_records on v_plugin and list_system_properties to check:
 Use query_records to scan UI artifacts that may break with UI framework changes:
 
 ### Classic UI → Next Experience Migration
-- **UI Pages** (sys_ui_page), Jelly-based pages will not render in Next Experience
-- **UI Macros** (sys_ui_macro), Jelly macros are Classic UI only
-- **Formatters** (sys_ui_formatter), may need workspace equivalents
-- **Homepage widgets** (sys_ui_hp_publisher), replaced by dashboard/workspace
-- **Content blocks**, Classic CMS content not compatible with Next Experience
+- **UI Pages** (sys_ui_page): Jelly-based pages will not render in Next Experience
+- **UI Macros** (sys_ui_macro): Jelly macros are Classic UI only
+- **Formatters** (sys_ui_formatter): may need workspace equivalents
+- **Homepage widgets** (sys_ui_hp_publisher): replaced by dashboard/workspace
+- **Content blocks**: Classic CMS content not compatible with Next Experience
 
 ### Service Portal → Next Experience
-- **SP Widgets** (sp_widget) using AngularJS 1.x, no path to Next Experience without rewrite
-- **Angular Providers**, will need migration to Seismic components
+- **SP Widgets** (sp_widget) using AngularJS 1.x: no path to Next Experience without rewrite
+- **Angular Providers**: will need migration to Seismic components
 - **SP Pages** with custom CSS that may conflict with Next Experience theming
-- **SP Themes** and CSS includes, not compatible with workspace theming
+- **SP Themes** and CSS includes: not compatible with workspace theming
 
 ### Navigation
 - **Custom modules** (sys_app_module) with URL-type links to Classic UI pages
 - **Application menus** relying on Classic UI navigation structure
-- **Interceptors** (sys_ui_interceptor), behavior may change
+- **Interceptors** (sys_ui_interceptor): behavior may change
 
 **Output:** UI migration risk matrix per artifact type with estimated rewrite effort
 
@@ -286,9 +286,9 @@ Compile ALL findings into this structure:
     ------------------------------------------------------------
 
     RISK DEFINITIONS
-      HIGH, Will break during or after upgrade; must fix before upgrade
-      MEDIUM, May cause issues; should fix before upgrade
-      LOW, Minor risk; can fix after upgrade
+      HIGH: Will break during or after upgrade; must fix before upgrade
+      MEDIUM: May cause issues; should fix before upgrade
+      LOW: Minor risk; can fix after upgrade
 
     BLOCKING ISSUES (must resolve before upgrade)
     1. [issue + affected artifact]

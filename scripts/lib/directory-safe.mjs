@@ -62,7 +62,7 @@ const REWORD = [
 
   // AngularJS and SCSS names start with a dollar sign.
   [/auto-approve below \$X, manager approval \$X-\$Y, VP approval above \$Y/g, 'auto-approve below a first limit, manager approval up to a second limit, VP approval above it'],
-  [/`\$j\(\)` \/ `\$\$\(\)`, Prototype\.js selectors/g, 'jQuery and Prototype.js dollar-sign selector helpers'],
+  [/`\$j\(\)` \/ `\$\$\(\)`[,:] Prototype\.js selectors/g, 'jQuery and Prototype.js dollar-sign selector helpers'],
   [/\*\*`\$j\(\)` \/ prototype\.js`\*\* patterns/g, '**jQuery and Prototype.js dollar-sign helper** patterns'],
   [/\$sce\.trustAsHtml(?:\(\))?/g, 'the AngularJS sce service (trustAsHtml)'],
   [/`\$http` calls/g, 'calls through the AngularJS http service'],

@@ -4,7 +4,7 @@
     "nowaikit": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "nowaikit@5.8.0"],
+      "args": ["-y", "nowaikit@5.9.0"],
       "env": { "MCP_TOOL_DISCOVERY": "lean" }
     }
   }

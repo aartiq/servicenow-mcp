@@ -1,6 +1,6 @@
 ---
 name: nowaikit-scan-security
-description: "Security Audit. Comprehensive security scan, ACLs, roles, scripts, APIs, compliance across ALL artifact types. Uses the NowAIKit MCP server for live ServiceNow data."
+description: "Security Audit. Comprehensive security scan: ACLs, roles, scripts, APIs, compliance across ALL artifact types. Uses the NowAIKit MCP server for live ServiceNow data."
 ---
 
 # Security Audit
@@ -24,7 +24,8 @@ get_acl_posture, get_integration_auth_posture, get_mcp_exposure, list_acls, get_
 **Focus:** Custom focus: [focus]
 
 This capability performs a comprehensive security audit covering EVERY scriptable
-and configurable artifact type in the ServiceNow instance. The audit is exhaustive, it does not stop at ACLs and roles but inspects every place where security gaps can hide.
+and configurable artifact type in the ServiceNow instance. The audit is exhaustive: 
+it does not stop at ACLs and roles but inspects every place where security gaps can hide.
 
 CRITICAL INSTRUCTION: You must scan ALL artifact types listed below, not just the
 common ones. Security gaps often hide in overlooked areas like transform map scripts,
@@ -98,16 +99,16 @@ Use list_business_rules, list_script_includes, list_scheduled_jobs, and query_re
 ALL server-side scriptable artifact types:
 
 ### Artifact Types to Scan
-- **Business Rules** (sys_script), before/after/async/display
-- **Script Includes** (sys_script_include), classPrototype, on-demand, used by BRs/flows
-- **Fix Scripts** (sys_script_fix), one-time execution scripts
-- **Scheduled Jobs** (sysauto_script), recurring server scripts
+- **Business Rules** (sys_script): before/after/async/display
+- **Script Includes** (sys_script_include): classPrototype, on-demand, used by BRs/flows
+- **Fix Scripts** (sys_script_fix): one-time execution scripts
+- **Scheduled Jobs** (sysauto_script): recurring server scripts
 - **MID Server Script Includes** (ecc_agent_script_include)
-- **Script Actions** (sysevent_script_action), event-driven scripts
-- **Processors** (sys_processor), custom URL handlers
-- **Transform Map Scripts** (sys_transform_script), onBefore/onAfter/onForeignInsert
-- **REST Message Functions** (sys_rest_message_fn), scripted HTTP methods
-- **Scripted REST Resources** (sys_ws_operation), custom API endpoints
+- **Script Actions** (sysevent_script_action): event-driven scripts
+- **Processors** (sys_processor): custom URL handlers
+- **Transform Map Scripts** (sys_transform_script): onBefore/onAfter/onForeignInsert
+- **REST Message Functions** (sys_rest_message_fn): scripted HTTP methods
+- **Scripted REST Resources** (sys_ws_operation): custom API endpoints
 
 ### Patterns to Flag
 - **Code injection:** the eval function, GlideEvaluator, GlideScopedEvaluator with dynamic input
@@ -129,11 +130,11 @@ Use list_client_scripts, list_ui_policies, list_ui_actions, and query_records to
 ALL client-side scriptable artifact types:
 
 ### Artifact Types to Scan
-- **Client Scripts** (sys_script_client), onLoad, onChange, onSubmit, onCellEdit
-- **UI Policies** (sys_ui_policy), with script actions
-- **UI Actions** (sys_ui_action), with client=true or onclick scripts
-- **UI Pages** (sys_ui_page), processing scripts, client scripts, HTML
-- **UI Macros** (sys_ui_macro), Jelly template scripts
+- **Client Scripts** (sys_script_client): onLoad, onChange, onSubmit, onCellEdit
+- **UI Policies** (sys_ui_policy): with script actions
+- **UI Actions** (sys_ui_action): with client=true or onclick scripts
+- **UI Pages** (sys_ui_page): processing scripts, client scripts, HTML
+- **UI Macros** (sys_ui_macro): Jelly template scripts
 - **Catalog Client Scripts** (catalog_script_client)
 - **Catalog UI Policies** (catalog_ui_policy)
 
@@ -154,11 +155,11 @@ ALL client-side scriptable artifact types:
 
 Use query_records on sys_hub_flow, sys_hub_action_instance, and legacy wf_workflow to scan:
 
-- **Flow Actions** with inline scripts, same script patterns as server scripts
-- **Subflows** running as System, should use least-privilege run-as
+- **Flow Actions** with inline scripts: same script patterns as server scripts
+- **Subflows** running as System: should use least-privilege run-as
 - **Legacy Workflows** (wf_workflow) with Run Script activities
 - **Flow triggers** on sensitive tables without condition filters
-- **Credential usage** in flows, plain-text vs credential alias
+- **Credential usage** in flows: plain-text vs credential alias
 - **Spoke actions** calling external systems without TLS verification
 
 **Output per finding:**
@@ -184,7 +185,7 @@ Use list_rest_messages, list_oauth_applications, and query_records to scan:
 - **API endpoints** returning sensitive fields (password, SSN, etc.)
 - **Missing rate limiting** on public-facing APIs
 - **CORS misconfiguration** (glide.rest.cors.* properties)
-- **API versioning**, deprecated API versions still active
+- **API versioning**: deprecated API versions still active
 
 **Output per finding:**
 | Finding ID | Severity | API Name | Type | Issue | Recommendation |
