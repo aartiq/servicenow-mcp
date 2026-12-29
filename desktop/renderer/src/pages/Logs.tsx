@@ -171,7 +171,7 @@ export default function Logs(): React.ReactElement {
                   <td style={td}>{statusBadge(e)}</td>
                   <td style={{ ...td, fontFamily:'monospace', fontSize:'0.75rem', color:'var(--text2)', whiteSpace:'nowrap' }}>
                     {e.inputTokens != null || e.outputTokens != null
-                      ? `${e.inputTokens ?? 0}→${e.outputTokens ?? 0}`
+                      ? `${e.inputTokens ?? 0} in, ${e.outputTokens ?? 0} out`
                       : '-'}
                   </td>
                   <td style={{ ...td, color:'var(--text2)' }}>{e.durationMs != null ? `${e.durationMs}ms` : '-'}</td>

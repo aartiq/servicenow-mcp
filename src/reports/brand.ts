@@ -119,11 +119,11 @@ const RECORD_PREFIXES: Record<string, string> = {
   TASK: 'task', PTASK: 'pm_project_task', PRJ: 'pm_project',
 };
 
-/** Markdown link: [label](http(s)://...). */
-const MARKDOWN_LINK_RE = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)/g;
+/** Markdown link: [label](http(s)://...). An address may hold one level of brackets: ServiceNow list links use gs.daysAgo(90) in the filter. */
+const MARKDOWN_LINK_RE = /\[([^\]\n]{1,200})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
 
 /** A bare http(s) URL. */
-const BARE_URL_RE = /https?:\/\/[^\s)<>\]]+/g;
+const BARE_URL_RE = /https?:\/\/(?:[^\s()<>\]]|\([^\s()<>\]]*\))+/g;
 
 /** A ServiceNow record URL: https://host/<table>.do?sys_id=<32 hex>. */
 const RECORD_URL_RE = /https?:\/\/[^\s)]+\/([a-z0-9_]+)\.do\?sys_id=([0-9a-f]{32})/i;

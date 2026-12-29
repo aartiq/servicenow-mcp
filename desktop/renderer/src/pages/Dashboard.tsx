@@ -285,14 +285,14 @@ export default function Dashboard({ instances, serverOnline, appVersion, serverU
         <div style={{ padding:'12px 16px', borderBottom:'1px solid var(--border)', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
           <span style={{ fontSize:'0.7rem', color:'var(--dim)', textTransform:'uppercase', letterSpacing:'0.07em' }}>Configured Instances</span>
           <button onClick={() => onNavigate('instances')} style={{ background:'none', border:'none', color:'var(--accent)', fontSize:'0.78rem', cursor:'pointer' }}>
-            Manage →
+            Manage
           </button>
         </div>
         {instances.length === 0 ? (
           <div style={{ padding:'32px 16px', textAlign:'center', color:'var(--dim)', fontSize:'0.875rem' }}>
             No instances configured.{' '}
             <button onClick={() => onNavigate('instances')} style={{ background:'none', border:'none', color:'var(--accent)', cursor:'pointer', fontSize:'0.875rem' }}>
-              Add one →
+              Add one
             </button>
           </div>
         ) : instances.map((inst, i) => (

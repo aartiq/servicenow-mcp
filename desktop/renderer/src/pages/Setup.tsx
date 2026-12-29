@@ -210,7 +210,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             <h1 style={styles.title}>Welcome</h1>
             <p style={styles.sub}>Connect any AI to ServiceNow.</p>
             <div style={{ display:'flex', gap:12 }}>
-              <button style={styles.btn} onClick={next}>Get Started →</button>
+              <button style={styles.btn} onClick={next}>Get Started</button>
               {onClose && <button style={styles.btnGhost} onClick={onClose}>Cancel</button>}
             </div>
           </>
@@ -275,7 +275,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
 
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
-              <button style={styles.btn} onClick={next} disabled={!form.instanceUrl.startsWith('https://')}>Next →</button>
+              <button style={styles.btn} onClick={next} disabled={!form.instanceUrl.startsWith('https://')}>Next</button>
             </div>
           </>
         )}
@@ -295,7 +295,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             </p>
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
-              <button style={styles.btn} onClick={next}>Next →</button>
+              <button style={styles.btn} onClick={next}>Next</button>
             </div>
           </>
         )}
@@ -315,7 +315,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             <input style={styles.input} type="password" value={form.password} onChange={e => update('password', e.target.value)} />
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
-              <button style={styles.btn} onClick={next}>Next →</button>
+              <button style={styles.btn} onClick={next}>Next</button>
             </div>
           </>
         )}
@@ -331,7 +331,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             {testStatus === 'fail' && <button style={styles.btnGhost} onClick={testConnection}>Test again</button>}
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
-              {(testStatus === 'ok' || testStatus === 'fail') && <button style={styles.btn} onClick={next}>Next →</button>}
+              {(testStatus === 'ok' || testStatus === 'fail') && <button style={styles.btn} onClick={next}>Next</button>}
             </div>
           </>
         )}
@@ -349,7 +349,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
             </label>
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
-              <button style={styles.btn} onClick={next}>Next →</button>
+              <button style={styles.btn} onClick={next}>Next</button>
             </div>
           </>
         )}
@@ -401,7 +401,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
               Open your AI app and ask a question about ServiceNow.
               Try: <em>"List my 5 most recent open incidents"</em>
             </p>
-            <button style={styles.btn} onClick={onComplete}>Open Dashboard →</button>
+            <button style={styles.btn} onClick={onComplete}>Open Dashboard</button>
           </>
         )}
       </div>

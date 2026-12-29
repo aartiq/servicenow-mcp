@@ -2,13 +2,13 @@ import React from 'react';
 import { api } from '../api.js';
 
 /** Draws the Markdown an AI writes: headings, lists, tables, code, links. No HTML is ever passed through. */
-const INLINE = /(`[^`\n]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+const INLINE = /(`[^`\n]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/(?:[^\s()]|\([^\s()]*\))+\))/g;
 
 function inline(text: string): React.ReactNode[] {
   return text.split(INLINE).map((p, i) => {
     if (/^`[^`]+`$/.test(p)) return <code key={i}>{p.slice(1, -1)}</code>;
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>;
-    const link = p.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    const link = p.match(/^\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)$/);
     if (link) return <a key={i} href={link[2]} onClick={e => { e.preventDefault(); void api.openExternal(link[2]); }}>{link[1]}</a>;
     return p;
   });

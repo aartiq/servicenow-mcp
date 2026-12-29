@@ -116,3 +116,12 @@ describe('handleEmbeddedMcp', () => {
     expect((res as any).result.content[0].text).toContain('boom');
   });
 });
+
+describe('embed tiers', () => {
+  it('tells a host what each tool needs, so it never has to guess from the name', async () => {
+    const { tiersFor } = await import('../src/embed.js');
+    expect(tiersFor('natural_language_update')).toEqual(['write']);
+    expect(tiersFor('execute_background_script')).toContain('scripting');
+    expect(tiersFor('query_records')).toEqual(['read']);
+  });
+});

@@ -12,13 +12,14 @@
  */
 import { modelText, capResult } from './utils/model-output.js';
 import { getTools, executeTool } from './tools/index.js';
+import { tiersFor, type Tier } from './tools/tiers.js';
 import { ServiceNowClient } from './servicenow/client.js';
 import { runWithDelegatedAuth, getDelegatedAuth, type DelegatedAuth } from './utils/request-context.js';
 import { VERSION, SERVER_NAME } from './utils/version.js';
 import { ServiceNowError } from './utils/errors.js';
 
-export { getTools, executeTool, ServiceNowClient, runWithDelegatedAuth, getDelegatedAuth };
-export type { DelegatedAuth };
+export { getTools, executeTool, tiersFor, ServiceNowClient, runWithDelegatedAuth, getDelegatedAuth };
+export type { DelegatedAuth, Tier };
 export type { ServiceNowConfig } from './servicenow/types.js';
 
 interface JsonRpcMessage {

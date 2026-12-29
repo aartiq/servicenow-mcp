@@ -49,7 +49,7 @@ const PROVIDERS: {
     signInSteps: [
       'Click "Open Anthropic Console" below',
       'Sign in with your Anthropic account',
-      'Go to Settings → API Keys',
+      'Go to Settings, then API keys',
       'Click "Create Key", copy it',
       'Paste the key in the field that appears',
     ],
@@ -62,7 +62,7 @@ const PROVIDERS: {
     keyPlaceholder: 'sk-proj-…',
     portalUrl: 'https://platform.openai.com/api-keys',
     portalLabel: 'OpenAI Platform',
-    subscriptionNote: 'ChatGPT Plus / Pro subscriptions give access to chat.openai.com but not the API. You need a separate API key from the OpenAI Platform.',
+    subscriptionNote: 'A ChatGPT subscription covers the ChatGPT app, not the API. This chat needs a separate API key from the OpenAI Platform.',
     signInSteps: [
       'Click "Open OpenAI Platform" below',
       'Sign in with your OpenAI account',
@@ -96,7 +96,7 @@ const PROVIDERS: {
     keyPlaceholder: 'gsk_…',
     portalUrl: 'https://console.groq.com/keys',
     portalLabel: 'Groq Console',
-    subscriptionNote: 'Groq offers free, ultra-fast inference for open models like Llama 3.3 and Mixtral. Generous free tier with no credit card required.',
+    subscriptionNote: 'Groq runs open models very fast. The free tier needs no credit card.',
     signInSteps: [
       'Click "Open Groq Console" below',
       'Sign up or sign in (free)',
@@ -113,7 +113,7 @@ const PROVIDERS: {
     keyPlaceholder: 'sk-or-v1-…',
     portalUrl: 'https://openrouter.ai/keys',
     portalLabel: 'OpenRouter',
-    subscriptionNote: 'OpenRouter is a unified gateway to 200+ models from OpenAI, Anthropic, Google, xAI, Meta, DeepSeek and more. Many models have free tiers: no credit card required.',
+    subscriptionNote: 'One key for hundreds of models from OpenAI, Anthropic, Google, xAI, Meta, DeepSeek and more. Many models have free tiers: no credit card required.',
     signInSteps: [
       'Click "Open OpenRouter" below',
       'Sign up or sign in (free)',
@@ -663,7 +663,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                               style={{ display:'flex', alignItems:'center', gap:10, marginBottom:16, fontSize:'0.85rem' }}
                             >
                               {currentProvider.icon} {currentProvider.portalLabel} Setup Guide
-                              <span style={{ opacity:0.7, fontSize:'0.72rem' }}>→ opens download page</span>
+                              <span style={{ opacity:0.7, fontSize:'0.72rem' }}>opens download page</span>
                             </button>
 
                             {/* Setup steps */}
@@ -740,7 +740,7 @@ export default function Settings({ settings, onSave, activeInstance, onNavigate 
                               style={{ display:'flex', alignItems:'center', gap:10, marginBottom:16, fontSize:'0.85rem' }}
                             >
                               {currentProvider.icon} Sign in to {currentProvider.label.split('(')[0].trim()}
-                              <span style={{ opacity:0.7, fontSize:'0.72rem' }}>→ opens portal</span>
+                              <span style={{ opacity:0.7, fontSize:'0.72rem' }}>opens portal</span>
                             </button>
 
                             {/* Divider */}

@@ -25,3 +25,19 @@ describe('link colour in branded reports', () => {
     expect(slide.find((r) => r.options.hyperlink)?.options.color).toBe(link.replace('#', ''));
   });
 });
+
+describe('links with brackets in the address', () => {
+  const url = 'https://example.service-now.com/a_list.do?sysparm_query=seen<javascript:gs.daysAgo(90)^ORseenISEMPTY';
+  it('stay whole in PDF and PowerPoint', () => {
+    const pdf = linkifyTextPdf(`Open [the list](${url}) now.`, 'https://example.service-now.com') as Array<{ text: string; link?: string }>;
+    expect(pdf.find((r) => r.link)).toMatchObject({ text: 'the list', link: url });
+    expect(pdf.map((r) => r.text).join('')).toBe('Open the list now.');
+    const slide = linkifyTextPptx(`Open [the list](${url}) now.`, 'https://example.service-now.com');
+    expect(slide.map((r) => r.text).join('')).toBe('Open the list now.');
+    expect(slide.find((r) => r.options.hyperlink)?.options.hyperlink).toMatchObject({ url });
+  });
+  it('a plain address in brackets does not swallow the closing one', () => {
+    const pdf = linkifyTextPdf('Read it (https://nowaikit.com/docs) first.', 'https://example.service-now.com') as Array<{ text: string; link?: string }>;
+    expect(pdf.find((r) => r.link)?.link).toBe('https://nowaikit.com/docs');
+  });
+});

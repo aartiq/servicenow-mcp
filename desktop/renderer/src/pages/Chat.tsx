@@ -725,7 +725,7 @@ export default function Chat({ settings, serverUrl, instances }: Props): React.R
       {/* No API key warning */}
       {!hasKey && !isLocal && (
         <div style={{ background:'rgba(251,191,36,0.1)', border:'1px solid rgba(251,191,36,0.3)', borderRadius:8, padding:'12px 16px', marginBottom:16, fontSize:'0.875rem', color:'var(--yellow)' }}>
-          No API key for <strong>{PROVIDER_META.find(p => p.id === provider)?.label}</strong>. Go to <strong>Settings → AI Providers</strong> to add your key.
+          No API key for <strong>{PROVIDER_META.find(p => p.id === provider)?.label}</strong>. Go to <strong>Settings, AI Providers</strong> to add your key.
         </div>
       )}
 

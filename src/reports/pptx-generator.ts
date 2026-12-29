@@ -23,7 +23,7 @@ export function textHeight(text: string, widthIn: number, fontSize: number): num
 }
 
 /** The text a reader sees: a Markdown link takes the room of its label, not of its address. */
-const shown = (text: string): string => text.replace(/\[([^\]\n]{1,200})\]\(https?:\/\/[^\s)]+\)/g, '$1');
+const shown = (text: string): string => text.replace(/\[([^\]\n]{1,200})\]\(https?:\/\/(?:[^\s()]|\([^\s()]*\))+\)/g, '$1');
 
 /** Cut at a word when a text is longer than the limit. A text that was cut keeps its words and loses its Markdown links. */
 function shorten(text: string, limit = CELL_LIMIT): string {
