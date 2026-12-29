@@ -41,7 +41,7 @@ nowaikit setup
 
 ## Get started (2 minutes)
 
-You need Node.js 20 or later. The wizard connects you to ServiceNow and writes your AI client's config. With OAuth it finds an existing OAuth app or creates one for you, so there are no manual steps in ServiceNow.
+You need Node.js 20 or later. The wizard connects you to ServiceNow and writes your AI client's config. Choose **Browser sign-in** and your browser opens ServiceNow: choose Allow, and there's nothing to type or store. An admin switches it on once for the company with [one script](https://mcp.nowaikit.com/enable). Admins can also pick the ServiceNow SDK sign-in, which needs no preparation. OAuth with your own app and user name and password still work.
 
 **1. Check everything.**
 
@@ -51,13 +51,13 @@ nowaikit doctor
 
 It tests your instance, login, roles and AI client configs and prints a fix for anything that's wrong.
 
-**2. Sign in as yourself (per-user OAuth only).** Each user runs this once. The browser opens, you approve, and your queries run in your own ServiceNow permission context. If port 8765 is busy it falls back to 8766 or 8767.
+**2. Sign in again later.** Setup signs you in the first time. Run this when a sign-in has ended or for another person. The browser opens, you choose Allow, and your queries run with your own ServiceNow roles.
 
 ```bash
 nowaikit auth login
 ```
 
-**3. Restart your AI client** (Claude Desktop, Cursor, VS Code and so on) and start asking.
+**3. Restart your AI client** (Claude, ChatGPT desktop, VS Code, Grok Build (Cursor) and so on) and start asking.
 
 **Keeping it up to date:** NowAIKit checks on startup and, when a newer version is out, asks a single **"Update now?"**. Say yes and it updates itself. You can also run `nowaikit update` any time, or `npm install -g nowaikit@latest`.
 
