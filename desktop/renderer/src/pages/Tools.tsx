@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api as unifiedApi } from '../api.js';
+import { TOOL_TIERS } from '../tools-data';
 
 interface ToolDef {
   name: string;
@@ -31,28 +32,25 @@ const MODULES = [
   { id: 'event',     label: 'Events' },
 ];
 
-// Permission tiers derived from tool descriptions
-type Tier = 'read' | 'write' | 'scripting' | 'agentic';
+// What a tool needs switched on, from the table the server enforces
+type Tier = 'read' | 'write' | 'cmdb' | 'scripting' | 'agentic' | 'atf' | 'fluent';
 
 const TIERS: { id: Tier | 'all'; label: string; color: string }[] = [
   { id: 'all',       label: 'All Tiers',  color: 'var(--dim)' },
   { id: 'read',      label: 'Read',       color: 'var(--green)' },
   { id: 'write',     label: 'Write',      color: 'var(--yellow)' },
+  { id: 'cmdb',      label: 'CMDB write', color: 'var(--yellow)' },
   { id: 'scripting', label: 'Scripting',  color: '#c084fc' },
-  { id: 'agentic',   label: 'Agentic',    color: 'var(--red)' },
+  { id: 'agentic',   label: 'Now Assist', color: 'var(--red)' },
+  { id: 'atf',       label: 'ATF',        color: 'var(--dim)' },
+  { id: 'fluent',    label: 'Fluent',     color: 'var(--dim)' },
 ];
 
-function toolTier(desc: string): Tier {
-  const d = (desc || '').toLowerCase();
-  if (d.includes('[scripting]') || d.includes('scripting')) return 'scripting';
-  if (d.includes('[agentic]') || d.includes('agentic playbook')) return 'agentic';
-  if (d.includes('[write]') || d.includes('write_enabled') || d.includes('requires write')) return 'write';
-  return 'read';
-}
+const toolTiers = (name: string): Tier[] => (TOOL_TIERS[name] as Tier[] | undefined) ?? ['read'];
 
 function tierBadge(tier: Tier): React.ReactElement {
   const meta = TIERS.find(t => t.id === tier)!;
-  return <span style={{ fontSize:'0.65rem', padding:'2px 6px', borderRadius:10, border:`1px solid ${meta.color}`, color: meta.color, fontWeight:600, textTransform:'uppercase', letterSpacing:'0.04em' }}>{meta.label}</span>;
+  return <span key={tier} style={{ fontSize:'0.65rem', padding:'2px 6px', borderRadius:10, border:`1px solid ${meta.color}`, color: meta.color, fontWeight:600, textTransform:'uppercase', letterSpacing:'0.04em' }}>{meta.label}</span>;
 }
 
 function toolModule(name: string): string {
@@ -146,7 +144,7 @@ export default function Tools({ activeToolPackage, serverOnline, serverUrl, onRe
 
   const filtered = tools.filter(t => {
     if (module !== 'all' && toolModule(t.name) !== module) return false;
-    if (tier !== 'all' && toolTier(t.description) !== tier) return false;
+    if (tier !== 'all' && !toolTiers(t.name).includes(tier)) return false;
     if (search && !t.name.toLowerCase().includes(search.toLowerCase()) && !(t.description ?? '').toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
@@ -186,7 +184,7 @@ export default function Tools({ activeToolPackage, serverOnline, serverUrl, onRe
       <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:20, alignItems:'center' }}>
         <span style={{ fontSize:'0.75rem', color:'var(--dim)', marginRight:4 }}>Tier:</span>
         {TIERS.map(t => {
-          const cnt = t.id === 'all' ? tools.length : tools.filter(tl => toolTier(tl.description) === t.id).length;
+          const cnt = t.id === 'all' ? tools.length : tools.filter(tl => toolTiers(tl.name).includes(t.id as Tier)).length;
           return (
             <button key={t.id} onClick={() => setTier(t.id)} style={{
               padding:'4px 10px', borderRadius:16, fontSize:'0.75rem', border:'1px solid',
@@ -247,8 +245,8 @@ export default function Tools({ activeToolPackage, serverOnline, serverUrl, onRe
                 {t.description || 'No description'}
               </div>
               <div style={{ marginTop:8, display:'flex', gap:6, alignItems:'center' }}>
-                <span className="badge-dim">{toolModule(t.name)}</span>
-                {tierBadge(toolTier(t.description))}
+                {toolModule(t.name) !== 'other' && <span className="badge-dim">{MODULES.find(m => m.id === toolModule(t.name))!.label}</span>}
+                {toolTiers(t.name).map(tierBadge)}
               </div>
             </button>
           ))}

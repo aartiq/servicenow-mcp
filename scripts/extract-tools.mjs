@@ -13,6 +13,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const distTools = join(__dirname, '..', 'dist', 'tools', 'index.js');
 
 const { getTools } = await import(pathToFileURL(distTools).href);
+const { tiersFor } = await import(pathToFileURL(join(dirname(distTools), 'tiers.js')).href);
 const tools = getTools();
 
 const manifest = tools.map(t => ({
@@ -39,6 +40,9 @@ export interface ToolDefinition {
     required: string[];
   };
 }
+
+/** What each tool needs switched on, from the table the server enforces. A tool that is not here only reads. */
+export const TOOL_TIERS: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(tools.map((t) => [t.name, tiersFor(t.name)]).filter(([, need]) => need.some((n) => n !== 'read'))))};
 
 export const TOOL_DEFINITIONS = ${JSON.stringify(manifest)} as unknown as ToolDefinition[];
 `);
