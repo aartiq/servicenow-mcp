@@ -46,7 +46,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const c of children) c.kill();
   await new Promise<void>((r) => stub.close(() => r()));
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 async function start(extra: Record<string, string> = {}): Promise<URL> {

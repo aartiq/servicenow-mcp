@@ -71,7 +71,7 @@ beforeAll(() => {
 
 afterAll(() => {
   for (const c of children) c.kill();
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 describe('Skills extension (2026-07-28)', () => {

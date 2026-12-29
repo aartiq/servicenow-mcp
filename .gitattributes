@@ -1,0 +1,3 @@
+# Same line endings on every system: the skills, digests and scripts are compared byte by byte.
+* text=auto eol=lf
+*.ps1 text eol=lf

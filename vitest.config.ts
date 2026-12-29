@@ -7,6 +7,11 @@ import { defineConfig } from 'vitest/config';
 // whoever runs them. The workers inherit it.
 process.env.npm_config_cache ??= join(homedir(), '.npm');
 process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), 'nowaikit-test-home-'));
+// Windows apps keep their settings here instead.
+if (process.platform === 'win32') {
+  process.env.APPDATA = join(process.env.HOME, 'AppData', 'Roaming');
+  process.env.LOCALAPPDATA = join(process.env.HOME, 'AppData', 'Local');
+}
 
 export default defineConfig({
   test: {

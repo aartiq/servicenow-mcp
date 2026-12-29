@@ -230,12 +230,17 @@ export function claudeMcpAddArgs(instance: InstanceConfig, program?: ServerProgr
   return args;
 }
 
+function startsDirectly(program: string): boolean {
+  try { execFileSync(program, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+
 /** Run `claude mcp add` for Claude Code, replacing an entry from an earlier setup. */
 function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig, program?: ServerProgram): WriteResult {
   const args = claudeMcpAddArgs(instance, program);
-  const windows = process.platform === 'win32';
-  // `claude` is a .cmd shim on Windows, which Node only runs through cmd.exe. cmd re-parses the line, so
-  // values it could reinterpret are not passed at all.
+  // On Windows Claude Code is a program (claude.exe), which Node starts directly, or with npm a .cmd shim that
+  // only runs through cmd.exe. cmd re-parses the line, so values it could reinterpret are not passed at all.
+  const exe = process.platform === 'win32' && startsDirectly('claude.exe');
+  const windows = process.platform === 'win32' && !exe;
   if (windows && args.some((a) => CMD_UNSAFE.test(a))) {
     return {
       success: false,
@@ -244,7 +249,7 @@ function writeClaudeCode(_client: DetectedClient, instance: InstanceConfig, prog
   }
   const claude = (a: string[]) => windows
     ? execFileSync('claude', a.map((v) => (/[\s]/.test(v) ? `"${v}"` : v)), { stdio: 'pipe', shell: true })
-    : execFileSync('claude', a, { stdio: 'pipe' });
+    : execFileSync(exe ? 'claude.exe' : 'claude', a, { stdio: 'pipe' });
   try {
     // `mcp add` refuses a name that exists, and an entry for this folder wins over the one for every folder.
     for (const scope of ['user', 'local']) {

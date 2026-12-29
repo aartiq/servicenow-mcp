@@ -59,8 +59,11 @@ describe('claude-cli provider', () => {
     const { join } = await import('path');
     const { tmpdir } = await import('os');
     const dir = mkdtempSync(join(tmpdir(), 'nak-cli-'));
-    const bin = join(dir, 'fake-claude.sh');
-    writeFileSync(bin, '#!/bin/sh\nprintf "ARGS:%s|" "$@"\necho\ncat\n');
+    // On Windows npm installs claude as a .cmd file.
+    const windows = process.platform === 'win32';
+    const bin = join(dir, windows ? 'fake-claude.cmd' : 'fake-claude');
+    writeFileSync(join(dir, 'fake.cjs'), "process.stdout.write(process.argv.slice(2).map((a) => 'ARGS:' + a + '|').join('') + '\\n'); process.stdin.pipe(process.stdout);");
+    writeFileSync(bin, windows ? '@node "%~dp0fake.cjs" %*\r\n' : `#!/bin/sh\nexec node '${join(dir, 'fake.cjs')}' "$@"\n`);
     chmodSync(bin, 0o755);
     const saved = process.env.NOWAIKIT_CLAUDE_BIN;
     process.env.NOWAIKIT_CLAUDE_BIN = bin;

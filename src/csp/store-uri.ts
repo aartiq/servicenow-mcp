@@ -41,7 +41,9 @@ export function parseStoreUri(input: string): StoreLocation {
     else throw new CspError('csp+file URIs must name a local absolute path', R);
     const segs = checkSegments(path);
     const encoded = '/' + segs.map((x) => encodeURIComponent(x).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)).join('/');
-    return { uri: `csp+file://${encoded}`, kind: 'file', path: '/' + segs.join('/') };
+    const local = segs.join('/');
+    // On Windows csp+file:///C:/crafts is the folder C:/crafts.
+    return { uri: `csp+file://${encoded}`, kind: 'file', path: process.platform === 'win32' && /^[A-Za-z]:(\/|$)/.test(local) ? local : `/${local}` };
   }
   if (scheme === 'csp+https') {
     const h = /^\/\/([^/?#@]+)(\/[^?#]*)$/.exec(rest);

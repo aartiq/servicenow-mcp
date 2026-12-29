@@ -56,6 +56,11 @@ jobs:
 
       - run: npm ci
 
+      - run: npm ci
+        working-directory: desktop
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
       - run: npm run build
 
       - name: Test

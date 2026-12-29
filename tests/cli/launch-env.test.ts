@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { prepareEnvironment, startsServer } from '../../src/cli/launch.js';
 import { loadEnvFile } from '../../src/utils/env-file.js';
 import { envFileCheck } from '../../src/cli/doctor.js';
@@ -104,7 +105,7 @@ describe('nowaikit mcp end to end', () => {
   /** Run the real CLI over stdio and return the get_current_instance answer. */
   async function currentInstance(cwd: string, home: string, args: string[]): Promise<string> {
     const { PATH } = process.env;
-    const child = spawn(process.execPath, ['--import', join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs'), join(root, 'src', 'cli', 'index.ts'), ...args], { cwd, env: { PATH, HOME: home, USERPROFILE: home } });
+    const child = spawn(process.execPath, ['--import', pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href, join(root, 'src', 'cli', 'index.ts'), ...args], { cwd, env: { PATH, HOME: home, USERPROFILE: home } });
     const send = (m: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
     try {
       return await new Promise<string>((resolve, reject) => {

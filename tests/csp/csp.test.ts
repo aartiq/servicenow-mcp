@@ -26,7 +26,7 @@ beforeEach(() => {
   for (const k of ENV) saved[k] = process.env[k];
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'nk-csp-')));
   storeDir = join(dir, 'store');
-  uri = `csp+file://${storeDir}`;
+  uri = parseStoreUri(`csp+file:///${storeDir.replace(/\\/g, '/').replace(/^\//, '')}`).uri;
   initStore(storeDir, uri);
   process.env.NOWAIKIT_AUDIT_LOG = join(dir, 'audit.jsonl');
 });

@@ -128,17 +128,17 @@ describe('claude mcp add', () => {
     const result = writeClientConfig(client('command', ''), instance());
     expect(result.success).toBe(true);
     expect(cp.execSync).not.toHaveBeenCalled();
-    const calls = cp.execFileSync.mock.calls;
+    const calls = cp.execFileSync.mock.calls.filter((c: any) => c[1][0] === 'mcp');
     // An entry from an earlier setup is replaced, in this folder and for every folder.
     expect(calls.slice(0, 2).map((c: any) => c[1].join(' '))).toEqual(['mcp remove --scope user nowaikit', 'mcp remove --scope local nowaikit']);
     expect(calls).toHaveLength(3);
     const [bin, args, opts] = calls[2];
-    expect(bin).toBe('claude');
+    expect(bin).toBe(posix ? 'claude' : 'claude.exe');
     expect(Array.isArray(args)).toBe(true);
     expect(args.slice(0, 6)).toEqual(['mcp', 'add', '--scope', 'user', 'nowaikit', 'node']);
     expect(args).toContain(`SERVICENOW_BASIC_PASSWORD=${NASTY}`);
     expect(args[args.indexOf(`SERVICENOW_BASIC_PASSWORD=${NASTY}`) - 1]).toBe('--env');
-    if (posix) expect(opts.shell).toBeUndefined();
+    expect(opts.shell).toBeUndefined();
   });
 
   it('builds one --env pair per variable', () => {
@@ -157,6 +157,7 @@ describe('claude mcp add', () => {
     const result = writeClientConfig(client('command', ''), instance());
     expect(result.success).toBe(false);
     expect(result.message).not.toContain(NASTY);
-    expect(result.message).toMatch(/claude mcp add failed/);
+    // With only the .cmd shim there, Windows would re-read this password, so it is never handed over.
+    expect(result.message).toMatch(posix ? /claude mcp add failed/ : /Add the server by hand/);
   });
 });

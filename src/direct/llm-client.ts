@@ -12,7 +12,7 @@
  *  - Optional token streaming via an onToken callback
  */
 
-import { spawn } from 'node:child_process';
+import spawn from 'cross-spawn'; // finds claude.cmd and codex.cmd on Windows, and quotes for them
 
 export type LlmProvider = 'anthropic' | 'openai' | 'gemini' | 'ollama' | 'lmstudio' | 'claude-cli' | 'codex-cli';
 

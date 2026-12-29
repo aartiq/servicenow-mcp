@@ -18,8 +18,8 @@ const instance: InstanceConfig = {
 const client = (id: string) => detectClients().find((c) => c.id === id)!;
 const saved = { xdg: process.env.XDG_CONFIG_HOME, appdata: process.env.APPDATA };
 
-beforeEach(() => { fake.home = mkdtempSync(join(tmpdir(), 'nwk-home-')); delete process.env.XDG_CONFIG_HOME; });
-afterEach(() => { if (saved.xdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = saved.xdg; });
+beforeEach(() => { fake.home = mkdtempSync(join(tmpdir(), 'nwk-home-')); delete process.env.XDG_CONFIG_HOME; process.env.APPDATA = join(fake.home, 'AppData', 'Roaming'); });
+afterEach(() => { if (saved.xdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = saved.xdg; if (saved.appdata === undefined) delete process.env.APPDATA; else process.env.APPDATA = saved.appdata; });
 
 describe('Continue', () => {
   it('gets its own YAML block, not the retired config.json', () => {
@@ -120,7 +120,7 @@ describe('Codex and ChatGPT desktop', () => {
 
 describe('Windsurf', () => {
   it('writes the current file, and the older one only where that version is in use', () => {
-    const current = join(fake.home, '.config', 'devin', 'mcp_config.json');
+    const current = join(fake.home, ...(process.platform === 'win32' ? ['AppData', 'Roaming'] : ['.config']), 'devin', 'mcp_config.json');
     const older = join(fake.home, '.codeium', 'windsurf', 'mcp_config.json');
     writeClientConfig(client('windsurf'), instance);
     expect(JSON.parse(readFileSync(current, 'utf8')).mcpServers.nowaikit.command).toBe('node');
@@ -130,7 +130,7 @@ describe('Windsurf', () => {
     expect(JSON.parse(readFileSync(older, 'utf8')).mcpServers.nowaikit.command).toBe('node');
   });
 
-  it('follows XDG_CONFIG_HOME', () => {
+  it.skipIf(process.platform === 'win32')('follows XDG_CONFIG_HOME', () => {
     process.env.XDG_CONFIG_HOME = join(fake.home, 'xdg');
     expect(client('windsurf').configPath).toBe(join(fake.home, 'xdg', 'devin', 'mcp_config.json'));
   });

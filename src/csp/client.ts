@@ -102,7 +102,7 @@ export class CspClient {
     for (const f of [MANIFEST_FILE, DOCUMENT_FILE]) {
       const entry = listed.find((x) => x.path === f);
       const bytes = entry ? await r.read(`${base}/${f}`) : null;
-      if (bytes) files.set(f, { bytes, executable: entry!.executable });
+      if (bytes) files.set(f, { bytes, executable: entry!.executable ?? false });
     }
     const verified = verifyRevision(files, digest, { complete: false, craftId });
     const assets = verified.manifest.assets ?? {};
@@ -113,7 +113,7 @@ export class CspClient {
     for (const [p, e] of Object.entries(assets)) {
       const f = present.get(p);
       if (!f) throw new CspError(`listed file "${p}" is missing from the store`, 'data-model.md#craft-index');
-      if (f.executable !== e.executable || f.size !== e.size) throw new CspError(`"${p}" does not match its manifest entry`, 'data-model.md#digest-and-verification');
+      if ((f.executable !== undefined && f.executable !== e.executable) || f.size !== e.size) throw new CspError(`"${p}" does not match its manifest entry`, 'data-model.md#digest-and-verification');
     }
     return verified;
   }

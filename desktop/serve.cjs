@@ -28,6 +28,8 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+// Finds claude.cmd on Windows, quotes for it, and reports a missing program the same way everywhere.
+const crossSpawn = require('cross-spawn');
 const { URL } = require('url');
 
 const PORT = parseInt(process.env.PORT || '4175', 10);
@@ -633,15 +635,15 @@ function handleClaudeCli(req, res) {
       '--allowedTools', 'mcp__nowaikit',
       '--disallowedTools', 'Bash,Edit,Write,Read,WebFetch,WebSearch',
     ];
-    // Windows starts claude through a shell, so text from the request must not be on the command line there.
-    const viaShell = process.platform === 'win32';
-    if (system && !viaShell) args.push('--append-system-prompt', system);
+    // On Windows claude can be a .cmd file, so text from the request must not be on the command line there.
+    const onWindows = process.platform === 'win32';
+    if (system && !onWindows) args.push('--append-system-prompt', system);
 
     let stdout = '';
     let stderr = '';
     let child;
     try {
-      child = spawn(bin, args, { shell: viaShell, cwd: os.tmpdir() });
+      child = crossSpawn(bin, args, { cwd: os.tmpdir() });
     } catch (e) {
       cleanup();
       res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -662,7 +664,7 @@ function handleClaudeCli(req, res) {
     res.on('close', () => { if (!res.writableEnded) child.kill(); });
     child.stdout.on('data', (d) => { stdout += d; if (stdout.length > MAX) child.kill(); });
     child.stderr.on('data', (d) => { stderr += d; });
-    try { child.stdin.end(system && viaShell ? `${system}\n\n${prompt}` : prompt); } catch { /* ignore */ }
+    try { child.stdin.end(system && onWindows ? `${system}\n\n${prompt}` : prompt); } catch { /* ignore */ }
 
     child.on('close', (code) => {
       cleanup();

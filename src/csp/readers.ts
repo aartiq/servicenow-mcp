@@ -10,7 +10,8 @@ import type { StoreLocation } from './store-uri.js';
 export const STORE_ROOT = '.csp_store';
 const FILE_LIMIT = 16777216 + 65536;
 
-export interface ListedFile { path: string; executable: boolean; size: number }
+/** `executable` is missing where the system keeps no such flag (a folder on Windows). */
+export interface ListedFile { path: string; executable?: boolean; size: number }
 
 export interface StoreReader {
   readonly location: StoreLocation;
@@ -97,7 +98,7 @@ export class FileStoreReader implements StoreReader {
         const st = await fsp.lstat(full);
         if (st.isSymbolicLink()) throw new CspError(`"${rel}" is a symbolic link`, 'data-model.md#manifests-and-paths');
         if (st.isDirectory()) await walk(full, rel);
-        else if (st.isFile()) out.push({ path: rel, executable: (st.mode & 0o111) !== 0, size: st.size });
+        else if (st.isFile()) out.push({ path: rel, executable: process.platform === 'win32' ? undefined : (st.mode & 0o111) !== 0, size: st.size });
         else throw new CspError(`"${rel}" is not a regular file`, 'data-model.md#manifests-and-paths');
       }
     };

@@ -238,7 +238,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const child of children) child.kill();
   await stub?.close();
-  if (home) rmSync(home, { recursive: true, force: true });
+  if (home) rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 describe('hasLegacyProtocolClaim (#3159 routing guard)', () => {
