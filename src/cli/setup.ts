@@ -23,6 +23,7 @@ import { writeFileSync, existsSync } from 'fs';
 import path from 'path';
 import { homedir } from 'os';
 import { addInstance, loadConfig } from './config-store.js';
+import { SIGN_IN_LOGO_URL } from './auth.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
 import { skillGroups } from './skill-list.js';
@@ -400,7 +401,8 @@ function printOAuthAppSteps(instanceUrl: string): void {
   console.log('  ' + brand('3.') + ' Name: ' + accent('NowAIKit') + dim(' (any name)   Grant type: ') + accent('Authorization Code'));
   console.log('  ' + brand('4.') + ' Redirect URL: ' + accent('http://localhost:8765/callback'));
   console.log('     ' + dim('(this is the CLI loopback; the gateway path uses its own https callback)'));
-  console.log('  ' + brand('5.') + ' Save, then open the record and copy the ' + accent('Client ID') + ' and ' + accent('Client Secret') + '.');
+  console.log('  ' + brand('5.') + ' Logo URL: ' + accent(SIGN_IN_LOGO_URL) + dim(' (optional, shown when people sign in)'));
+  console.log('  ' + brand('6.') + ' Save, then open the record and copy the ' + accent('Client ID') + ' and ' + accent('Client Secret') + '.');
   console.log('');
   console.log('  ' + dim('Already have an OAuth app? Just add the redirect URL above to it and reuse its Client ID / Secret.'));
   console.log('');
@@ -490,7 +492,7 @@ async function mapActionFabricScopes(instanceUrl: string, authz: string, appSysI
   } catch { /* scopes are an extra; the app works for the REST API without them */ }
 }
 
-async function provisionOAuthApp(
+export async function provisionOAuthApp(
   instanceUrl: string,
   adminUser: string,
   adminPass: string,
@@ -507,6 +509,8 @@ async function provisionOAuthApp(
     default_grant_type: 'authorization_code',
     // Spare loopback ports so sign-in still works when 8765 is taken on the user's machine.
     redirect_url: loopbackRedirects(redirectUrl).join(','),
+    // Shown on the instance's Allow screen. Without it ServiceNow prints a grey placeholder.
+    logo_url: SIGN_IN_LOGO_URL,
     access_token_lifespan: '1800',
     refresh_token_lifespan: '8640000',
     // JWT tokens work for the REST API AND for ServiceNow's own MCP servers and A2A agents (opaque ones don't).

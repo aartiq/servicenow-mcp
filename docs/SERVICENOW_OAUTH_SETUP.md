@@ -48,6 +48,7 @@ Fill in the following fields:
 | **Client ID** | *Auto-generated* | Will be generated automatically (save this!) |
 | **Client Secret** | *Auto-generated* | Will be generated automatically (save this!) |
 | **Active** | ✅ Checked | Must be active to use |
+| **Logo URL** | `https://nowaikit.com/assets/nowaikit-wordmark-light.svg` | Optional. ServiceNow shows it when people sign in |
 
 ### Authorization Settings
 
@@ -61,19 +62,17 @@ Fill in the following fields:
 
 Enable the following grant types:
 
-- ✅ **Password** - Required for username/password authentication
-- ✅ **Refresh Token** - Recommended for automatic token renewal
+- ✅ **Authorization Code** - Required for `nowaikit auth login`, where each person signs in as themselves
+- ✅ **Refresh Token** - Renews the sign-in automatically
+- ⬜ **Password** - Only for a shared service account
 - ⬜ Client Credentials (optional)
-- ⬜ Authorization Code (not needed for MCP server)
 
 ### Redirect URL
 
-For NowAIKit, you can leave this blank or set to:
+Set these three, separated by commas. NowAIKit uses the second or third one when port 8765 is busy:
 ```
-http://localhost:3000/callback
+http://localhost:8765/callback,http://localhost:8766/callback,http://localhost:8767/callback
 ```
-
-This is typically not used for password grant flows but may be required by some ServiceNow versions.
 
 ---
 

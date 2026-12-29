@@ -40,6 +40,25 @@ function openBrowser(url: string): void {
  * and capture the ?code= automatically so the user never pastes anything. Rejects if the port can't
  * bind or the flow times out, so the caller can fall back to the manual paste prompt.
  */
+/**
+ * The wide NowAIKit logo. ServiceNow stretches the logo on its Allow screen to a wide strip, so a square
+ * picture comes out squashed and a wide vector one doesn't.
+ */
+export const SIGN_IN_LOGO_URL = 'https://nowaikit.com/assets/nowaikit-wordmark-light.svg';
+
+/** The page the browser lands on after ServiceNow sends it back. Pass the reason when sign-in failed. */
+export function signInResultPage(failure?: string): string {
+  const title = failure ? 'Sign-in failed' : 'You are signed in';
+  const text = failure
+    ? `${failure.replace(/[^\w .,:-]/g, ' ').slice(0, 200).replace(/[.\s]+$/, '')}. Go back to your terminal and try again.`
+    : 'You can close this tab and go back to your terminal.';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${title} | NowAIKit</title></head>`
+    + '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F7FA;color:#0A1628;font-family:system-ui,-apple-system,\'Segoe UI\',sans-serif">'
+    + '<main style="background:#fff;border-radius:16px;padding:48px 40px;margin:16px;max-width:440px;text-align:center;box-shadow:0 8px 32px rgba(10,22,40,.08)">'
+    + `<img src="${SIGN_IN_LOGO_URL}" alt="NowAIKit" width="221" height="50" style="max-width:100%">`
+    + `<h1 style="font-size:24px;margin:32px 0 8px;color:${failure ? '#B42318' : '#007A62'}">${title}</h1><p style="font-size:16px;line-height:1.5;margin:0">${text}</p></main></body></html>`;
+}
+
 function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = createServer((req, res) => {
@@ -52,8 +71,8 @@ function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: s
         // CSRF guard: the state returned must match the one we sent.
         const stateOk = !expectedState || returnedState === expectedState;
         const ok = !!code && stateOk;
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(`<html><body style="font-family:sans-serif;padding:48px;color:#2b2630"><h2 style="color:#2f7256">NowAIKit</h2><p>${ok ? 'Signed in. You can close this tab and return to your terminal.' : 'Sign-in failed: ' + (err?.replace(/[^\w .,:-]/g, ' ').slice(0, 200) || (!stateOk ? 'state mismatch' : 'no authorization code returned'))}.</p></body></html>`);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' });
+        res.end(signInResultPage(ok ? undefined : err || (!stateOk ? 'state mismatch' : 'no authorization code returned')));
         // Drop the browser's keep-alive connection too, or the CLI waits for the tab to close before exiting.
         server.close();
         server.closeAllConnections?.();
