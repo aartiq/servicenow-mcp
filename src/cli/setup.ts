@@ -23,7 +23,7 @@ import { writeFileSync, existsSync } from 'fs';
 import path from 'path';
 import { homedir } from 'os';
 import { addInstance, loadConfig } from './config-store.js';
-import { SIGN_IN_LOGO_URL } from './auth.js';
+import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, browserSignIn, detectSignIns } from './auth.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
 import { skillGroups } from './skill-list.js';
@@ -517,10 +517,12 @@ export async function provisionOAuthApp(
     token_format: 'jwt',
   };
   if (opts.publicPkce) {
+    // The same id on every instance: once one admin has done this, setup offers colleagues the browser sign-in.
+    body.client_id = NOWAIKIT_CLIENT_ID;
     body.public_client = 'true';
     body.use_pkce = 'true';
   }
-  const resp = await fetch(
+  const create = () => fetch(
     `${instanceUrl}/api/now/table/oauth_entity?sysparm_fields=sys_id,client_id,client_secret`,
     {
       method: 'POST',
@@ -528,6 +530,12 @@ export async function provisionOAuthApp(
       body: JSON.stringify(body),
     },
   );
+  let resp = await create();
+  if (resp.status === 403) {
+    // ServiceNow also answers 403 when another app already has this name, and names must be unique.
+    body.name = 'NowAIKit (browser sign-in)';
+    resp = await create();
+  }
   if (resp.status === 401) throw new Error('Admin sign-in failed (401). Check the username and password.');
   if (resp.status === 403) throw new Error('This account cannot create OAuth apps (403). It needs admin with security_admin elevation.');
   if (!resp.ok) throw new Error(`Could not create the OAuth app: ${resp.status} ${resp.statusText}`);
@@ -665,15 +673,20 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   sectionLabel('Choose how to authenticate with ServiceNow');
   console.log('');
 
-  let authMethod = await select<'basic' | 'oauth'>({
+  const signIns = await detectSignIns(instanceUrl);
+  const chosenAuth = await select<'nowaikit' | 'sdk' | 'basic' | 'oauth'>({
     message: brand('?') + ' Auth method' + brand(':'),
     choices: [
+      ...(signIns.nowaikit ? [{ name: `Browser sign-in ${dim('- choose Allow in your browser, nothing to type')}`, value: 'nowaikit' as const }] : []),
+      ...(signIns.sdk ? [{ name: `ServiceNow SDK sign-in ${dim('- for admins: nothing to set up, copy one code from your browser')}`, value: 'sdk' as const }] : []),
       { name: `Basic ${dim('(username + password): good for dev/PDI')}`, value: 'basic' },
-      { name: `OAuth 2.0 ${dim('- recommended for production')}`,       value: 'oauth' },
+      { name: `OAuth 2.0 ${dim('- your own or a new OAuth app')}`,       value: 'oauth' },
     ],
   });
+  let authMethod: 'basic' | 'oauth' = chosenAuth === 'basic' ? 'basic' : 'oauth';
+  const browserClientId = chosenAuth === 'nowaikit' ? NOWAIKIT_CLIENT_ID : chosenAuth === 'sdk' ? SDK_CLIENT_ID : undefined;
 
-  const authMode = await select<'service-account' | 'per-user'>({
+  const authMode = browserClientId ? 'per-user' as const : await select<'service-account' | 'per-user'>({
     message: brand('?') + ' Execution context' + brand(':'),
     choices: [
       {
@@ -698,7 +711,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   // reading an existing app), so the separate "Testing Connection" step is redundant and can be skipped.
   let connectionVerified = false;
 
-  if (authMode === 'per-user') {
+  if (authMode === 'per-user' && !browserClientId) {
     box([
       warn('Per-user mode selected'),
       dim('Run `nowaikit auth login` separately for each user.'),
@@ -707,7 +720,20 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     console.log('');
   }
 
-  if (authMethod === 'basic') {
+  if (browserClientId) {
+    clientId = browserClientId;
+    if (chosenAuth === 'sdk') {
+      console.log('  ' + dim('ServiceNow calls this sign-in "ServiceNow SDK" and allows it for admins only. Your own roles apply.'));
+      console.log('');
+    }
+    while (!(connectionVerified = await browserSignIn({ instanceUrl, clientId }))) {
+      if (!(await confirm({ message: brand('?') + ' The sign-in did not finish. Try again' + brand('?'), default: true }))) break;
+    }
+    if (!connectionVerified) {
+      console.log('  ' + dim('You can sign in later with ') + accent('nowaikit auth login') + dim('.'));
+      console.log('');
+    }
+  } else if (authMethod === 'basic') {
     username = await input({ message: brand('?') + ' Username' + brand(':'), validate: filled });
     userPassword = await password({ message: brand('?') + ' Password' + brand(':'), mask: '•', validate: filled });
   } else {

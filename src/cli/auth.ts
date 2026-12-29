@@ -109,6 +109,40 @@ export function codeFromPaste(pasted: string, expectedState: string): { code: st
   return { code };
 }
 
+/** The id NowAIKit's own sign-in app has on every instance, so nobody has to look one up or type it. */
+export const NOWAIKIT_CLIENT_ID = 'nowaikit-cli';
+/** The sign-in app ServiceNow ships with its SDK, the default in the open source `now-sdk`. */
+export const SDK_CLIENT_ID = '543e5655f77746a28228c6009a599dfb';
+/** ServiceNow's page that shows the SDK sign-in code. ServiceNow opens it to admins only. */
+const SDK_REDIRECT = '/sdk-oauth.do';
+
+const pkcePair = () => {
+  const verifier = b64url(randomBytes(32));
+  return { verifier, challenge: b64url(createHash('sha256').update(verifier).digest()) };
+};
+
+function authorizeUrl(instanceUrl: string, clientId: string, redirectUri: string, state: string, challenge?: string): string {
+  return `${instanceUrl}/oauth_auth.do?response_type=code&client_id=${encodeURIComponent(clientId)}`
+    + `&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
+    + (challenge ? `&code_challenge=${challenge}&code_challenge_method=S256` : '');
+}
+
+/**
+ * Which browser sign-ins this instance accepts, asked without signing in: ServiceNow sends a known app on
+ * to its login page and answers 401 for one it doesn't know.
+ */
+export async function detectSignIns(instanceUrl: string): Promise<{ nowaikit: boolean; sdk: boolean }> {
+  const accepts = async (clientId: string, redirectUri: string): Promise<boolean> => {
+    try {
+      const r = await fetch(authorizeUrl(instanceUrl, clientId, redirectUri, 'check', pkcePair().challenge), { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      await r.body?.cancel();
+      return r.status >= 300 && r.status < 400;
+    } catch { return false; }
+  };
+  const [nowaikit, sdk] = await Promise.all([accepts(NOWAIKIT_CLIENT_ID, 'http://localhost:8765/callback'), accepts(SDK_CLIENT_ID, SDK_REDIRECT)]);
+  return { nowaikit, sdk };
+}
+
 async function askForAddress(message: string, state: string, stop?: AbortSignal): Promise<string> {
   const pasted = await input({
     message,
@@ -191,6 +225,95 @@ function tokenKey(instanceUrl: string): string {
   return instanceUrl.replace(/https?:\/\//, '').replace(/[^a-z0-9]/gi, '_');
 }
 
+/**
+ * Sign in through the browser and keep the token. With ServiceNow's SDK app the user copies a code from the
+ * instance; with any other app the browser hands it over by itself. Returns whether the sign-in worked.
+ */
+export async function browserSignIn(instance: { instanceUrl: string; clientId: string; clientSecret?: string }): Promise<boolean> {
+  const { instanceUrl, clientId, clientSecret } = instance;
+  const sdk = clientId === SDK_CLIENT_ID;
+  // PKCE only without a client secret, so apps set up with a secret keep the request they have today.
+  const pkce = clientSecret ? undefined : pkcePair();
+  const state = b64url(randomBytes(16));
+  let redirectUri = SDK_REDIRECT;
+  let port = 0;
+  if (!sdk) {
+    // 8765 is what the docs tell people to register. With NOWAIKIT_OAUTH_PORT the app's redirect URL must match.
+    port = Number(process.env.NOWAIKIT_OAUTH_PORT) || (await pickLoopbackPort([8765, 8766, 8767]));
+    redirectUri = `http://localhost:${port}/callback`;
+    if (port !== 8765 && !process.env.NOWAIKIT_OAUTH_PORT) {
+      console.log(chalk.dim(`Port 8765 is in use on this machine, so sign-in uses ${port}. Apps created by \`nowaikit setup\` 5.0+ allow it;`));
+      console.log(chalk.dim(`for an older OAuth app add ${redirectUri} to its Redirect URL, or free port 8765.`));
+    }
+  }
+  const authUrl = authorizeUrl(instanceUrl, clientId, redirectUri, state, pkce?.challenge);
+
+  console.log(chalk.cyan('Opening your browser to sign in…'));
+  console.log(chalk.dim('If it does not open, use this URL:'));
+  console.log(chalk.underline(authUrl));
+  console.log('');
+  let code: string;
+  if (sdk) {
+    openBrowser(authUrl);
+    code = await askForAddress('Choose Allow, copy the code ServiceNow shows and paste it here:', state);
+  } else {
+    // The browser hands the code over by itself (RFC 8252). Pasting the address works at any time, for a
+    // browser on another computer or a page that can't reach this one.
+    try {
+      code = await waitForCode(authUrl, port, state);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'ExitPromptError') throw e; // Ctrl+C
+      console.log('');
+      console.log(chalk.yellow('Could not capture the sign-in automatically.'));
+      console.log(chalk.dim('If the browser showed a ServiceNow error, this instance may not have the NowAIKit OAuth app installed.'));
+      console.log(chalk.cyan('Open the URL above in your browser to sign in, then paste the address it ends on.'));
+      console.log('');
+      code = await askForAddress('Paste the address (or leave blank to stop):', state);
+    }
+  }
+  if (!code) return false;
+
+  const spinner = ora('Finishing sign-in…').start();
+  try {
+    const body = new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri });
+    if (clientSecret) body.set('client_secret', clientSecret);
+    if (pkce) body.set('code_verifier', pkce.verifier);
+    const resp = await fetch(`${instanceUrl}/oauth_token.do`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!resp.ok) {
+      spinner.fail(chalk.red(`ServiceNow did not accept the sign-in: ${resp.status} ${resp.statusText}`));
+      return false;
+    }
+    const data = await resp.json() as { access_token: string; refresh_token: string; expires_in: number };
+
+    // Which ServiceNow user this sign-in belongs to.
+    const meResp = await fetch(`${instanceUrl}/api/now/ui/user/current_user`, {
+      headers: { Authorization: `Bearer ${data.access_token}`, Accept: 'application/json' },
+    });
+    const me = (await meResp.json() as { result?: { user_name?: string; name?: string; user_sys_id?: string; sys_id?: string } }).result;
+    const snUser = me?.user_name || me?.name || 'unknown';
+
+    const store = loadTokens();
+    store.tokens[tokenKey(instanceUrl)] = {
+      instanceUrl,
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
+      expiresAt: Date.now() + data.expires_in * 1000 * 0.9,
+      snUser,
+      snUserSysId: me?.user_sys_id || me?.sys_id || '',
+    };
+    saveTokens(store);
+    spinner.succeed(chalk.green(`Authenticated as ${snUser} on ${instanceUrl}`));
+    return true;
+  } catch (err) {
+    spinner.fail(chalk.red(`Error: ${err instanceof Error ? err.message : String(err)}`));
+    return false;
+  }
+}
+
 export async function authLogin(opts: { instance?: string; browser?: boolean } = {}): Promise<void> {
   if (opts.browser === false) process.env.NOWAIKIT_NO_BROWSER = '1';
   const instances = listInstances();
@@ -222,130 +345,15 @@ export async function authLogin(opts: { instance?: string; browser?: boolean } =
   const instance = instances.find(i => i.name === instanceName);
   if (!instance) return;
   const instanceUrl = instance.instanceUrl;
-  // Loopback port for the OAuth redirect. Defaults to 8765 (what the docs tell you to register);
-  // override with NOWAIKIT_OAUTH_PORT if 8765 is taken, but the OAuth app's redirect URL must match.
-  const port = Number(process.env.NOWAIKIT_OAUTH_PORT) || (await pickLoopbackPort([8765, 8766, 8767]));
-  const redirectUri = `http://localhost:${port}/callback`;
-  if (port !== 8765 && !process.env.NOWAIKIT_OAUTH_PORT) {
-    console.log(chalk.dim(`Port 8765 is in use on this machine, so sign-in uses ${port}. Apps created by \`nowaikit setup\` 5.0+ allow it;`));
-    console.log(chalk.dim(`for an older OAuth app add ${redirectUri} to its Redirect URL, or free port 8765.`));
-  }
-
   console.log('');
   console.log(chalk.bold('Per-user OAuth login'));
   console.log(chalk.dim('Your queries will run in your own ServiceNow permission context.'));
   console.log('');
 
   if (instance.authMethod === 'oauth' && instance.clientId) {
-    // OAuth Authorization Code flow: open browser.
-    // PKCE is added ONLY for public clients (no client secret configured), so existing
-    // confidential-client setups keep the exact same request they use today.
-    const usePkce = !instance.clientSecret;
-    const codeVerifier = usePkce ? b64url(randomBytes(32)) : '';
-    const codeChallenge = usePkce ? b64url(createHash('sha256').update(codeVerifier).digest()) : '';
-    // ServiceNow requires a state parameter on the authorize request; we also verify it on the
-    // callback as a CSRF guard.
-    const state = b64url(randomBytes(16));
-
-    const authUrl =
-      `${instanceUrl}/oauth_auth.do` +
-      `?response_type=code&client_id=${instance.clientId}` +
-      `&redirect_uri=${redirectUri}` +
-      `&state=${state}` +
-      (usePkce ? `&code_challenge=${codeChallenge}&code_challenge_method=S256` : '');
-
-    // The browser hands the code over by itself (RFC 8252). Pasting the address works at any time, for a
-    // browser on another computer or a page that can't reach this one.
-    let code: string;
-    try {
-      console.log(chalk.cyan('Opening your browser to sign in…'));
-      console.log(chalk.dim('If it does not open, use this URL:'));
-      console.log(chalk.underline(authUrl));
-      console.log('');
-      code = await waitForCode(authUrl, port, state);
-    } catch (e) {
-      if (e instanceof Error && e.name === 'ExitPromptError') throw e; // Ctrl+C
-      console.log('');
-      console.log(chalk.yellow('Could not capture the sign-in automatically.'));
-      console.log(chalk.dim('If the browser showed a ServiceNow error, this instance may not have the NowAIKit OAuth app installed.'));
-      console.log(chalk.cyan('Open this URL in your browser to sign in, then paste the address it ends on:'));
-      console.log(chalk.underline(authUrl));
-      console.log('');
-      code = await askForAddress('Paste the address (or leave blank to sign in with username and password):', state);
-    }
-
-    // No OAuth app / user gave up on the browser flow → fall back to the no-app path.
-    if (!code || !code.trim()) {
-      const useBasic = await confirm({
-        message: 'No code entered. Sign in with your ServiceNow username and password instead?',
-        default: true,
-      });
-      if (useBasic) return await basicAuthLogin(instanceUrl);
-      console.log(chalk.yellow('Sign-in cancelled.'));
-      return;
-    }
-
-    const spinner = ora('Exchanging authorization code for token…').start();
-    try {
-      const tokenBody = new URLSearchParams({
-        grant_type: 'authorization_code',
-        client_id: instance.clientId,
-        code,
-        redirect_uri: redirectUri,
-      });
-      if (instance.clientSecret) tokenBody.set('client_secret', instance.clientSecret);
-      if (usePkce) tokenBody.set('code_verifier', codeVerifier);
-      const resp = await fetch(`${instanceUrl}/oauth_token.do`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: tokenBody.toString(),
-      });
-
-      if (!resp.ok) {
-        spinner.fail(chalk.red(`Token exchange failed: ${resp.status} ${resp.statusText}`));
-        // 400/401 here usually means the OAuth app is missing or misconfigured on this instance.
-        if (resp.status === 400 || resp.status === 401) {
-          const useBasic = await confirm({
-            message: 'The OAuth app may not be set up on this instance. Sign in with username and password instead?',
-            default: true,
-          });
-          if (useBasic) return await basicAuthLogin(instanceUrl);
-        }
-        return;
-      }
-
-      const data = await resp.json() as {
-        access_token: string;
-        refresh_token: string;
-        expires_in: number;
-      };
-
-      // Identify the ServiceNow user this token belongs to via the current-user endpoint
-      // (the old sys_idINSTANCEOF query matched nothing → always "unknown").
-      const meResp = await fetch(`${instanceUrl}/api/now/ui/user/current_user`, {
-        headers: {
-          Authorization: `Bearer ${data.access_token}`,
-          Accept: 'application/json',
-        },
-      });
-      const meData = await meResp.json() as { result?: { user_name?: string; name?: string; user_sys_id?: string; sys_id?: string } };
-      const snUser = meData.result?.user_name || meData.result?.name || 'unknown';
-      const snUserSysId = meData.result?.user_sys_id || meData.result?.sys_id || '';
-
-      const store = loadTokens();
-      store.tokens[tokenKey(instanceUrl)] = {
-        instanceUrl,
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token,
-        expiresAt: Date.now() + data.expires_in * 1000 * 0.9,
-        snUser,
-        snUserSysId,
-      };
-      saveTokens(store);
-
-      spinner.succeed(chalk.green(`Authenticated as ${snUser} on ${instanceUrl}`));
-    } catch (err) {
-      spinner.fail(chalk.red(`Error: ${err instanceof Error ? err.message : String(err)}`));
+    const signedIn = await browserSignIn({ instanceUrl, clientId: instance.clientId, clientSecret: instance.clientSecret });
+    if (!signedIn && await confirm({ message: 'The browser sign-in did not finish. Sign in with your ServiceNow username and password instead?', default: false })) {
+      await basicAuthLogin(instanceUrl);
     }
   } else {
     console.log(chalk.dim('This instance is configured for basic auth. For an SSO or MFA instance, set up OAuth with `nowaikit setup` instead.'));
