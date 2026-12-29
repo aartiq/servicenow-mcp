@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SIGN_IN_LOGO_URL, signInResultPage } from '../../src/cli/auth.js';
+import { SIGN_IN_LOGO_URL, codeFromPaste, signInResultPage } from '../../src/cli/auth.js';
 import { provisionOAuthApp } from '../../src/cli/setup.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -27,5 +27,19 @@ describe('browser sign-in', () => {
     expect(bad).toContain('Sign-in failed');
     expect(bad).not.toContain('<script>');
     expect(bad).not.toContain('..');
+  });
+
+  it('takes the whole address the browser ended on, or just the code', () => {
+    expect(codeFromPaste(' http://localhost:8765/callback?code=ab-C_1&state=s1 ', 's1')).toEqual({ code: 'ab-C_1' });
+    expect(codeFromPaste('code=ab%2BC&state=s1', 's1')).toEqual({ code: 'ab+C' });
+    expect(codeFromPaste('ab-C_1', 's1')).toEqual({ code: 'ab-C_1' });
+    expect(codeFromPaste('', 's1')).toEqual({ code: '' });
+  });
+
+  it('says why an address cannot be used', () => {
+    const why = (v: string) => (codeFromPaste(v, 's1') as { problem: string }).problem;
+    expect(why('http://localhost:8765/callback?code=x&state=old')).toMatch(/earlier sign-in/);
+    expect(why('http://localhost:8765/callback?error=access_denied&state=s1')).toMatch(/refused the sign-in \(access_denied\)/);
+    expect(why('https://acme.service-now.com/oauth_auth.do?client_id=1')).toMatch(/no sign-in code/);
   });
 });

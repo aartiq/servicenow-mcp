@@ -36,11 +36,6 @@ function openBrowser(url: string): void {
 }
 
 /**
- * Loopback OAuth capture (RFC 8252): run a tiny local server on the redirect port, open the browser,
- * and capture the ?code= automatically so the user never pastes anything. Rejects if the port can't
- * bind or the flow times out, so the caller can fall back to the manual paste prompt.
- */
-/**
  * The wide NowAIKit logo. ServiceNow stretches the logo on its Allow screen to a wide strip, so a square
  * picture comes out squashed and a wide vector one doesn't.
  */
@@ -59,7 +54,15 @@ export function signInResultPage(failure?: string): string {
     + `<h1 style="font-size:24px;margin:32px 0 8px;color:${failure ? '#B42318' : '#007A62'}">${title}</h1><p style="font-size:16px;line-height:1.5;margin:0">${text}</p></main></body></html>`;
 }
 
-function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: string): Promise<string> {
+/** Long enough for single sign-on with a second factor. The user can paste the address at any time instead. */
+const SIGN_IN_WAIT_MS = 600_000;
+
+/**
+ * Loopback OAuth capture (RFC 8252): run a tiny local server on the redirect port, open the browser,
+ * and capture the ?code= automatically so the user never pastes anything. Rejects if the port can't
+ * bind or the flow times out, so the caller can fall back to the manual paste prompt.
+ */
+function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: string, stop?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = createServer((req, res) => {
       try {
@@ -82,10 +85,48 @@ function captureCodeViaLoopback(authUrl: string, port: number, expectedState?: s
     });
     server.on('error', (e) => reject(e));
     server.listen(port, '127.0.0.1', () => openBrowser(authUrl));
-    // Cleared once the server closes, so a finished sign-in doesn't keep the CLI alive for 3 minutes.
-    const timer = setTimeout(() => { try { server.close(); } catch { /* noop */ } reject(new Error('timed out waiting for browser sign-in')); }, 180_000);
+    // Cleared once the server closes, so a finished sign-in doesn't keep the CLI alive.
+    const timer = setTimeout(() => { try { server.close(); } catch { /* noop */ } reject(new Error('timed out waiting for browser sign-in')); }, SIGN_IN_WAIT_MS);
     server.on('close', () => clearTimeout(timer));
+    stop?.addEventListener('abort', () => { server.close(); server.closeAllConnections?.(); clearTimeout(timer); }, { once: true });
   });
+}
+
+/**
+ * The sign-in code from what the user pasted: the whole address the browser ended on, or just the code.
+ * Returns a message instead when the address can't be used.
+ */
+export function codeFromPaste(pasted: string, expectedState: string): { code: string } | { problem: string } {
+  const text = pasted.trim();
+  if (!/[?&=]/.test(text)) return { code: text };
+  const params = new URLSearchParams(text.slice(text.indexOf('?') + 1).replace(/#.*$/, ''));
+  const refused = params.get('error');
+  if (refused) return { problem: `ServiceNow refused the sign-in (${refused.replace(/[^\w .-]/g, ' ').slice(0, 80)}).` };
+  const code = params.get('code');
+  if (!code) return { problem: 'There is no sign-in code in that address. Copy the address after you chose Allow.' };
+  const state = params.get('state');
+  if (state && state !== expectedState) return { problem: 'That address is from an earlier sign-in. Use the link above and copy the new address.' };
+  return { code };
+}
+
+async function askForAddress(message: string, state: string, stop?: AbortSignal): Promise<string> {
+  const pasted = await input({
+    message,
+    validate: (v) => { const r = codeFromPaste(v, state); return 'problem' in r ? r.problem : true; },
+  }, stop ? { signal: stop } : undefined);
+  const r = codeFromPaste(pasted, state);
+  return 'code' in r ? r.code : '';
+}
+
+/** Wait for the browser and accept a pasted address at the same time, whichever comes first. */
+async function waitForCode(authUrl: string, port: number, state: string): Promise<string> {
+  const stop = new AbortController();
+  const fromBrowser = captureCodeViaLoopback(authUrl, port, state, stop.signal);
+  if (!process.stdin.isTTY) return fromBrowser;
+  const typed = askForAddress('Waiting for your browser. If it cannot open the last page, paste its address here:', state, stop.signal);
+  // The loser of the race ends with an error nobody waits for.
+  fromBrowser.catch(() => {}); typed.catch(() => {});
+  try { return await Promise.race([fromBrowser, typed]); } finally { stop.abort(); }
 }
 
 /** First port in the list nothing else is listening on (the OAuth callback listener needs it free). */
@@ -213,25 +254,24 @@ export async function authLogin(opts: { instance?: string; browser?: boolean } =
       `&state=${state}` +
       (usePkce ? `&code_challenge=${codeChallenge}&code_challenge_method=S256` : '');
 
-    // Preferred: loopback capture (RFC 8252), open the browser and grab the code automatically,
-    // no copy/paste. Falls back to manual paste if the local port can't bind or the flow times out.
+    // The browser hands the code over by itself (RFC 8252). Pasting the address works at any time, for a
+    // browser on another computer or a page that can't reach this one.
     let code: string;
     try {
       console.log(chalk.cyan('Opening your browser to sign in…'));
       console.log(chalk.dim('If it does not open, use this URL:'));
       console.log(chalk.underline(authUrl));
       console.log('');
-      code = await captureCodeViaLoopback(authUrl, port, state);
-    } catch {
+      code = await waitForCode(authUrl, port, state);
+    } catch (e) {
+      if (e instanceof Error && e.name === 'ExitPromptError') throw e; // Ctrl+C
       console.log('');
       console.log(chalk.yellow('Could not capture the sign-in automatically.'));
       console.log(chalk.dim('If the browser showed a ServiceNow error, this instance may not have the NowAIKit OAuth app installed.'));
-      console.log(chalk.cyan('Open this URL in your browser to authenticate, then paste the code from the redirect:'));
+      console.log(chalk.cyan('Open this URL in your browser to sign in, then paste the address it ends on:'));
       console.log(chalk.underline(authUrl));
       console.log('');
-      code = await input({
-        message: 'Paste the authorization code (or leave blank to sign in with username/password):',
-      });
+      code = await askForAddress('Paste the address (or leave blank to sign in with username and password):', state);
     }
 
     // No OAuth app / user gave up on the browser flow → fall back to the no-app path.
