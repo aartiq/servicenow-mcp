@@ -45,4 +45,10 @@ contextBridge.exposeInMainWorld('api', {
   generateReport: (params: unknown) => ipcRenderer.invoke('report:generate', params),
   listModels: (provider: string, apiKey: string) => ipcRenderer.invoke('models:list', provider, apiKey),
   sendChat: (params: unknown) => ipcRenderer.invoke('chat:send', params),
+  stopChat: (runId: string) => ipcRenderer.send('chat:stop', runId),
+  onChatStep: (listener: (runId: string, tool: string) => void) => {
+    const handler = (_event: unknown, runId: string, tool: string): void => listener(runId, tool);
+    ipcRenderer.on('chat:step', handler);
+    return () => { ipcRenderer.removeListener('chat:step', handler); };
+  },
 });

@@ -314,7 +314,9 @@ function registerIpcHandlers() {
   // ── AI Chat (proxy through main process to avoid CORS) ──
   // Supports tool definitions for function calling / tool-use across all providers.
   // The renderer handles the tool execution loop (tool_use → executeTool → tool_result → repeat).
-  ipcMain.handle('chat:send', async (_event, params: {
+  const running = new Map<string, AbortController>();
+  ipcMain.on('chat:stop', (_event, runId: string) => running.get(runId)?.abort());
+  ipcMain.handle('chat:send', async (event, params: {
     provider: string;
     apiKey: string;
     model: string;
@@ -322,8 +324,9 @@ function registerIpcHandlers() {
     tools?: Array<{ name: string; description: string; inputSchema?: Record<string, unknown> }>;
     baseUrl?: string;
     authMethod?: string;
+    runId?: string;
   }) => {
-    const { provider, apiKey, model, messages, tools: toolDefs, baseUrl, authMethod } = params;
+    const { provider, apiKey, model, messages, tools: toolDefs, baseUrl, authMethod, runId } = params;
     const isSubscription = provider === 'anthropic' && authMethod === 'login';
     const isLocalProvider = provider === 'ollama' || provider === 'lmstudio';
     if (!apiKey && !isLocalProvider && !isSubscription) return { error: 'No API key configured' };
@@ -390,11 +393,16 @@ Set the limit parameter to match what user asks for (e.g. "5 most recent" → li
       if (isSubscription) {
         // Claude Code runs the NowAIKit tools itself and comes back with the finished answer.
         // The same instance the server is running for, as it is for every other provider.
-        const running = serverManager.getStatus().instance;
+        const active = serverManager.getStatus().instance;
         const instances = configStore.getInstances();
-        const instance = instances.find(i => i.name === (running ?? configStore.get('activeInstance'))) ?? instances[0];
+        const instance = instances.find(i => i.name === (active ?? configStore.get('activeInstance'))) ?? instances[0];
         if (!instance) return { error: 'Connect a ServiceNow instance first.' };
-        const answer = await askClaude(serverManager.commandFor(instance), messages, 'You are NowAIKit, an AI assistant for ServiceNow. Answer with live data from the NowAIKit tools. Never guess a number or a record.', model);
+        const stop = new AbortController();
+        if (runId) running.set(runId, stop);
+        const answer = await askClaude(serverManager.commandFor(instance), messages, 'You are NowAIKit, an AI assistant for ServiceNow. Answer with live data from the NowAIKit tools. Never guess a number or a record.', model, {
+          signal: stop.signal,
+          onStep: tool => { if (runId && !event.sender.isDestroyed()) event.sender.send('chat:step', runId, tool); },
+        }).finally(() => { if (runId) running.delete(runId); });
         const error = answer.error ? sanitizeError(answer.error) : undefined;
         configStore.appendAuditLog({ ts: new Date().toISOString(), event: 'chat:send', provider: 'claude-cli', model, toolCount: 0, success: !error, durationMs: Date.now() - chatStart, ...(error ? { error } : {}) });
         return error ? { error } : answer;

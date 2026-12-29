@@ -12,6 +12,9 @@ import { withAuthDiagnostic } from './auth-diagnostics';
 
 const isElectron = typeof window !== 'undefined' && window.api !== undefined;
 
+/** Claude CLI requests under way, so they can be stopped. */
+const running = new Map<string, AbortController>();
+
 // ─── LocalStorage helpers ────────────────────────────────────────────────────
 
 function loadJSON<T>(key: string, fallback: T): T {
@@ -535,6 +538,7 @@ const webApi: ElectronAPI = {
   // In browser mode, uses Vite dev proxy (/api/ai/*) when running via `npm run dev:web`.
   // Falls back to direct API calls (only Google Gemini works via direct due to CORS).
   // For full provider support in browser, run `npm run dev:web` instead of `vite preview`.
+  stopChat: (runId: string) => { running.get(runId)?.abort(); },
   sendChat: async (params: {
     provider: string;
     apiKey: string;
@@ -544,8 +548,9 @@ const webApi: ElectronAPI = {
     baseUrl?: string;
     authMethod?: string;
     instanceUrl?: string;
+    runId?: string;
   }) => {
-    const { provider, apiKey, model, messages, tools: toolDefs, authMethod, instanceUrl } = params;
+    const { provider, apiKey, model, messages, tools: toolDefs, authMethod, instanceUrl, runId } = params;
     const isLocalProvider = provider === 'ollama' || provider === 'lmstudio';
     // Claude Code subscription (local claude CLI) needs no API key: the server spawns claude.
     const isSubscription = provider === 'anthropic' && authMethod === 'login';
@@ -588,11 +593,14 @@ const webApi: ElectronAPI = {
       if (isSubscription) {
         // Claude Code subscription: the local server runs the claude CLI with the NowAIKit MCP loaded,
         // so it fetches real ServiceNow data itself and returns a final answer. No tools round-trip here.
+        const stop = new AbortController();
+        if (runId) running.set(runId, stop);
         const res = await fetch('/api/ai/claude-cli', {
+          signal: stop.signal,
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-NowAIKit-Proxy': '1' },
           body: JSON.stringify({ messages, system: systemPrompt, instanceUrl: instanceUrl || '' }),
-        });
+        }).finally(() => { if (runId) running.delete(runId); });
         const data = await res.json() as { content?: Array<{ type: string; text?: string }>; stop_reason?: string; error?: string };
         if (!res.ok || data.error) {
           const e = sanitizeError(data.error || `Claude CLI error ${res.status}`);
@@ -606,7 +614,7 @@ const webApi: ElectronAPI = {
           name: t.name, description: t.description,
           input_schema: t.inputSchema || { type: 'object', properties: {} },
         }));
-        const body: Record<string, unknown> = { model, max_tokens: 4096, messages };
+        const body: Record<string, unknown> = { model, max_tokens: 16000, messages };
         if (systemPrompt) body.system = systemPrompt;
         if (anthropicTools && anthropicTools.length > 0) body.tools = anthropicTools;
 

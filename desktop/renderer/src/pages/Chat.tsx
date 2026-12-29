@@ -341,7 +341,7 @@ export async function callProviderApi(
   baseUrl?: string,
   authMethod?: string,
   instanceUrl?: string,
-  { maxRounds = MAX_TOOL_ROUNDS, stopped = () => false }: { maxRounds?: number; stopped?: () => boolean } = {},
+  { maxRounds = MAX_TOOL_ROUNDS, stopped = () => false, runId }: { maxRounds?: number; stopped?: () => boolean; runId?: string } = {},
 ): Promise<{ messages?: ChatMessage[]; error?: string }> {
   const subscription = provider === 'anthropic' && authMethod === 'login';
   if (!apiKey && !LOCAL_PROVIDERS.has(provider as AiProviderId) && !subscription) return { error: 'No API key configured. Go to Settings to add one.' };
@@ -368,6 +368,7 @@ export async function callProviderApi(
         baseUrl,
         authMethod,
         instanceUrl,
+        runId,
       });
 
       if (result.error) return { error: result.error };

@@ -45,7 +45,11 @@ const patch = (id: string, change: Partial<CapabilityRun>): void => set(runs.map
 
 export const useRuns = (): CapabilityRun[] => useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb); }; }, () => runs);
 export const removeRun = (id: string): void => set(runs.filter(r => r.id !== id));
-export function stopRun(id: string): void { stopped.add(id); patch(id, { status: 'error', error: 'Stopped.' }); }
+export function stopRun(id: string): void {
+  stopped.add(id);
+  api.stopChat(id);
+  patch(id, { status: 'error', error: 'Stopped.' });
+}
 
 const textOf = (m?: ChatMessage): string => (Array.isArray(m?.content) ? m.content.map(c => (c.type === 'text' ? c.text : '')).join('\n').trim() : '');
 const stepsOf = (msgs: ChatMessage[]): string[] => msgs.flatMap(m => (Array.isArray(m.content) ? m.content.flatMap(c => (c.type === 'tool_use' ? [c.name] : [])) : []));
@@ -62,6 +66,10 @@ export async function startRun(cap: Capability, args: Record<string, string>, se
   const id = `${cap.name}-${Date.now()}`;
   set([{ id, capability: cap.name, title: cap.title, instance: instance.name, startedAt: new Date().toISOString(), status: 'running', steps: [] }, ...runs]);
   const fail = (error: string): void => { if (!stopped.has(id)) patch(id, { status: 'error', error }); };
+
+  // The Claude CLI calls the tools itself, so its steps arrive on their own.
+  const steps: string[] = [];
+  const unfollow = api.onChatStep?.((runId, tool) => { if (runId === id && !stopped.has(id)) { steps.push(tool); patch(id, { steps: [...steps] }); } });
 
   try {
     const provider = settings.activeProvider;
@@ -83,9 +91,9 @@ export async function startRun(cap: Capability, args: Record<string, string>, se
 
     const result = await callProviderApi(
       provider, saved?.apiKey ?? '', model, [{ role: 'user', content: prompt.text }], tools,
-      msgs => { if (!stopped.has(id)) patch(id, { steps: stepsOf(msgs) }); },
+      msgs => { if (!stopped.has(id) && !steps.length) patch(id, { steps: stepsOf(msgs) }); },
       saved?.baseUrl, saved?.authMethod, instance.url,
-      { maxRounds: MAX_ROUNDS, stopped: () => stopped.has(id) },
+      { maxRounds: MAX_ROUNDS, stopped: () => stopped.has(id), runId: id },
     );
     if (result.error) return fail(result.error);
     const report = textOf(result.messages?.at(-1));
@@ -93,5 +101,7 @@ export async function startRun(cap: Capability, args: Record<string, string>, se
     if (!stopped.has(id)) patch(id, { status: 'done', report });
   } catch (e) {
     fail(e instanceof Error ? e.message : 'The run failed');
+  } finally {
+    unfollow?.();
   }
 }

@@ -586,7 +586,15 @@ function handleClaudeCli(req, res) {
     let inst = null;
     if (cfg && cfg.instances) {
       const list = Object.values(cfg.instances);
-      inst = list.find((i) => i.instanceUrl === instanceUrl) || list.find((i) => i.name === cfg.defaultInstance) || list[0] || null;
+      // Never answer from another instance than the one on screen.
+      inst = instanceUrl
+        ? list.find((i) => String(i.instanceUrl).replace(/\/+$/, '') === instanceUrl.replace(/\/+$/, '')) || null
+        : list.find((i) => i.name === cfg.defaultInstance) || list[0] || null;
+    }
+    if (!inst) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: instanceUrl ? 'This instance is not in the NowAIKit list on this computer yet. Run "nowaikit instances add", then try again.' : 'Connect a ServiceNow instance first.' }));
+      return;
     }
     const mcpEnv = { MCP_TOOL_DISCOVERY: 'lean' };
     if (inst) {
@@ -650,6 +658,8 @@ function handleClaudeCli(req, res) {
         res.end(JSON.stringify({ error: msg }));
       }
     });
+    // The browser went away or the run was stopped, so claude stops too.
+    res.on('close', () => { if (!res.writableEnded) child.kill(); });
     child.stdout.on('data', (d) => { stdout += d; if (stdout.length > MAX) child.kill(); });
     child.stderr.on('data', (d) => { stderr += d; });
     try { child.stdin.end(system && viaShell ? `${system}\n\n${prompt}` : prompt); } catch { /* ignore */ }
@@ -723,6 +733,8 @@ function resolveInstanceName(instanceUrl) {
       const preferred = entries.find(([k]) => k === pref);
       return (preferred || entries[0])[0];
     }
+    // Reading from or writing to another instance than the one on screen would be worse than stopping.
+    if (entries.length === 0 && Object.keys(cfg.instances).length) throw new Error('This instance is not in the NowAIKit list on this computer yet. Run "nowaikit instances add", then try again.');
   }
   return pref;
 }

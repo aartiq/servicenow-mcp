@@ -123,7 +123,12 @@ declare global {
       baseUrl?: string;
       authMethod?: string;
       instanceUrl?: string;
+      /** Names this request, so it can be stopped and its steps followed. */
+      runId?: string;
     }) => Promise<{ content?: Array<{ type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }>; stop_reason?: string; error?: string; usage?: { inputTokens: number; outputTokens: number } }>;
+    stopChat: (runId: string) => void;
+    /** Desktop only: the tools the Claude CLI calls, as it calls them. Returns a function that ends the listening. */
+    onChatStep?: (listener: (runId: string, tool: string) => void) => () => void;
   }
 
   interface Window {

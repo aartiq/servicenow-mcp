@@ -5,7 +5,7 @@ const capability: CapabilityDefinition = {
   name: 'scan-health',
   title: 'Instance Health Scan',
   description:
-    'Complete instance health assessment \u2014 plugins, scheduled jobs, logs, quotas, system diagnostics',
+    'Complete instance health assessment: plugins, scheduled jobs, logs, quotas, system diagnostics',
   category: 'scan',
 
   arguments: [
