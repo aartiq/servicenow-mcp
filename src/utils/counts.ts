@@ -78,15 +78,22 @@ export async function totalBehind(client: ServiceNowClient, table: string, query
  * Read every matching record up to `max`, 1000 at a time, in a stable order. `truncated` is true when
  * more records match than were read. Throws when a page is refused.
  */
-export async function queryAll(client: ServiceNowClient, params: Omit<QueryParams, 'limit' | 'offset'>, max: number): Promise<{ records: any[]; truncated: boolean }> {
+export async function queryAll(client: ServiceNowClient, params: Omit<QueryParams, 'limit' | 'offset'>, max: number, together = 1): Promise<{ records: any[]; truncated: boolean }> {
   // sys_id last keeps pages from overlapping when the caller's own order has ties.
   const query = params.query ? `${params.query}^ORDERBYsys_id` : 'ORDERBYsys_id';
   const records: any[] = [];
-  for (let offset = 0; offset < max; offset += PAGE_SIZE) {
-    const limit = Math.min(PAGE_SIZE, max - offset);
-    const page = await client.queryRecords({ ...params, query, limit, ...(offset ? { offset } : {}) });
-    records.push(...(page?.records ?? []));
-    if (!hasMore(page ?? 0, limit)) return { records, truncated: false };
+  // The first page goes alone: most reads need no second one.
+  for (let offset = 0, wide = 1; offset < max; offset += wide * PAGE_SIZE, wide = together) {
+    const offsets = Array.from({ length: wide }, (_, i) => offset + i * PAGE_SIZE).filter((o) => o < max);
+    const pages = await Promise.all(offsets.map(async (at) => {
+      const limit = Math.min(PAGE_SIZE, max - at);
+      const page = await client.queryRecords({ ...params, query, limit, ...(at ? { offset: at } : {}) });
+      return { rows: page?.records ?? [], more: hasMore(page ?? 0, limit) };
+    }));
+    for (const page of pages) {
+      records.push(...page.rows);
+      if (!page.more) return { records, truncated: false };
+    }
   }
   return { records, truncated: true };
 }

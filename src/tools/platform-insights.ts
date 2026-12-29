@@ -388,17 +388,16 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
     rows = await queryAll(client, {
       table: 'sys_atf_code_coverage',
       query: [tableFilter ? `metadata_table=${qv(tableFilter)}` : '', 'state=complete'].filter(Boolean).join('^'),
-      fields: 'metadata_table,metadata_id,coverage,total_executable_info,sys_atf_test_result',
-      displayValue: 'all',
-    }, 20_000);
+      fields: 'metadata_table,metadata_id,coverage,total_executable_info',
+    }, 20_000, 4);
   } catch (err) {
     if (/invalid table/i.test(errText(err))) throw new ServiceNowError('sys_atf_code_coverage is not available. ATF code coverage needs Australia or later.', 'PLUGIN_NOT_INSTALLED');
     throw err;
   }
   const merged = mergeCoverage(rows.records.map((r: any) => ({
-    table: String(val(r.metadata_table) ?? ''), id: String(val(r.metadata_id) ?? ''), name: String(disp(r.metadata_id) ?? ''),
-    covered: val(r.coverage), total: val(r.total_executable_info), test: String(disp(r.sys_atf_test_result) ?? '') || undefined,
-  }))).map((m) => ({ ...m, record_url: recUrl(client, m.table, m.id) }));
+    table: String(val(r.metadata_table) ?? ''), id: String(val(r.metadata_id) ?? ''), name: '',
+    covered: val(r.coverage), total: val(r.total_executable_info),
+  })));
   const byTable = new Map<string, { scripts: number; covered: number; executable: number }>();
   for (const m of merged) {
     const e = byTable.get(m.table) ?? { scripts: 0, covered: 0, executable: 0 };
@@ -424,6 +423,18 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
     countOf(client, 'sn_atf_tg_generated_test'),
     groupOf(client, 'sys_atf_test_result', 'status', `sys_created_on>=javascript:gs.daysAgoStart(${days})`, groupNotes),
   ]);
+  const lowest = [...merged].sort((a, b) => a.coverage_pct - b.coverage_pct || b.executable_lines - a.executable_lines).slice(0, max);
+  const highest = [...merged].sort((a, b) => b.coverage_pct - a.coverage_pct).slice(0, Math.min(10, max));
+  // Names are slow to read, so only the scripts in the answer get one.
+  const shown = [...new Set([...lowest, ...highest])];
+  for (let i = 0; i < shown.length; i += 10) {
+    await Promise.all(shown.slice(i, i + 10).map(async (m) => {
+      const named = (await soft(client, { table: 'sys_atf_code_coverage', query: `metadata_id=${qv(m.id)}^state=complete`, fields: 'metadata_id,sys_atf_test_result', displayValue: 'all', limit: 20 })).records;
+      m.name = String(disp(named[0]?.metadata_id) ?? '') || m.id;
+      m.tests = [...new Set(named.map((x: any) => String(disp(x.sys_atf_test_result) ?? '')).filter(Boolean))].slice(0, 5);
+    }));
+  }
+  const row = (m: typeof merged[number]) => ({ ...m, record_url: recUrl(client, m.table, m.id) });
   const totals = [...byTable.entries()].map(([table, e]) => ({ table, scripts_with_coverage: e.scripts, covered_lines: e.covered, executable_lines: e.executable, coverage_pct: e.executable ? Math.round((e.covered / e.executable) * 1000) / 10 : 0 }));
   return {
     summary: {
@@ -438,8 +449,8 @@ export async function getAtfCodeCoverage(client: ServiceNowClient, args: Record<
     },
     by_script_table: totals,
     test_results_in_window: results,
-    lowest_coverage: [...merged].sort((a, b) => a.coverage_pct - b.coverage_pct || b.executable_lines - a.executable_lines).slice(0, max),
-    highest_coverage: [...merged].sort((a, b) => b.coverage_pct - a.coverage_pct).slice(0, Math.min(10, max)),
+    lowest_coverage: lowest.map(row),
+    highest_coverage: highest.map(row),
     recently_changed_without_coverage: untested.slice(0, max),
     notes: [
       'Coverage is recorded when ATF runs with code coverage on (Australia and later). Scripts never run under coverage do not appear here at all.',

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/**']
   pull_request:
     branches: [main]
 
@@ -38,3 +38,33 @@ jobs:
       
       - name: Build
         run: npm run build
+
+  # The setup writes files in places that differ per system, so it is tested on the real ones.
+  desktop-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: 'npm'
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Test
+        run: npx vitest run
+
+      - name: Install the package the way a user does, and start it
+        shell: bash
+        run: |
+          npm pack --silent
+          npm install -g ./nowaikit-*.tgz
+          nowaikit --version
+          nowaikit --help > /dev/null

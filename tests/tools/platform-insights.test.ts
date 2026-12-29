@@ -162,6 +162,7 @@ describe('ATF code coverage', () => {
     stats.mockResolvedValue([{ stats: { count: 1 } }]);
     const r = await executePlatformInsightsToolCall(client, 'get_atf_code_coverage', { script_table: 'sys_script' });
     expect(r.by_script_table[0]).toMatchObject({ table: 'sys_script', coverage_pct: 50 });
+    expect(r.lowest_coverage[0]).toMatchObject({ name: 'BR', id: 'a' });
     expect(r.recently_changed_without_coverage.map((x: any) => x.name)).toEqual(['New BR']);
     await expect(executePlatformInsightsToolCall(client, 'get_atf_code_coverage', { script_table: 'bad table' })).rejects.toThrow(/table/);
   });
