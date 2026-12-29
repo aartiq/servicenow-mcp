@@ -24,7 +24,7 @@ import path from 'path';
 import { homedir } from 'os';
 import { addInstance, loadConfig } from './config-store.js';
 import { browserSignIn } from './auth.js';
-import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, detectSignIns } from './sign-in.js';
+import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, adminSetupUrl, detectSignIns } from './sign-in.js';
 import { detectClients } from './detect-clients.js';
 import { writeClientConfig } from './writers/index.js';
 import { skillGroups } from './skill-list.js';
@@ -675,6 +675,11 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   console.log('');
 
   const signIns = await detectSignIns(instanceUrl);
+  if (!signIns.nowaikit) {
+    console.log(dim('  A ServiceNow admin can switch on browser sign-in for everyone, once, in about two minutes:'));
+    console.log(`  ${mint(adminSetupUrl(instanceUrl))}`);
+    console.log('');
+  }
   const chosenAuth = await select<'nowaikit' | 'sdk' | 'basic' | 'oauth'>({
     message: brand('?') + ' Auth method' + brand(':'),
     choices: [

@@ -45,34 +45,18 @@ build (such as CVE-2026-138442), the permission tiers of the instance, the proxy
 settings, the AI clients you have configured and the ServiceNow SDK. Every problem comes with the fix. Add
 `--instance <name>` to check one instance or `--json` for scripts.
 
-The wizard walks you through:
+The wizard asks for your instance, how you want to sign in, what NowAIKit may do, and which AI apps to add it
+to. It looks at the instance first and offers the sign-ins that work there:
 
-```
-Welcome to nowaikit
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+| Sign-in | What you do | Good to know |
+|---|---|---|
+| Browser sign-in | Choose Allow in your browser | An admin switches it on once for the whole company at [mcp.nowaikit.com/enable](https://mcp.nowaikit.com/enable) |
+| ServiceNow SDK sign-in | Choose Allow and paste one code | Nothing to set up. ServiceNow allows it for admins only |
+| Username and password | Type them | Good for a personal developer instance |
+| Your own OAuth app | Paste its client ID and secret | See [OAuth setup](SERVICENOW_OAUTH_SETUP.md) |
 
-Step 1/5: ServiceNow instance
-  > Instance URL: https://yourcompany.service-now.com
-  > Auth method: (1) Basic  (2) OAuth 2.0  [1]
-
-Step 2/5: Credentials
-  > Username: admin
-  > Password: ••••••••
-
-Step 3/5: Testing connection...
-  ✓ Connected to yourcompany.service-now.com (Brazil)
-  ✓ User: admin (System Administrator)
-
-Step 4/5: Permissions and role
-  > Tool package: (1) full  (2) service_desk  (3) platform_developer  ... [1]
-  > Enable writes? (y/N): n
-
-Step 5/5: Install into AI client
-  Detected: ✓ Claude Desktop  ✓ Cursor  ✗ VS Code (not found)
-  > Install into: (1) Claude Desktop  (2) Cursor  (3) Both  (4) .env only
-  ✓ Written: ~/Library/Application Support/Claude/claude_desktop_config.json
-  ✓ Restart Claude Desktop to activate
-```
+With the first two there is no client ID, secret or password to type, and none is saved. The desktop app offers
+the same choices.
 
 **Additional commands:**
 

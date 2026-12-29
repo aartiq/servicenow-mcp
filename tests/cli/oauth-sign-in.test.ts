@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, codeFromPaste, detectSignIns, signInResultPage } from '../../src/cli/sign-in.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOWAIKIT_CLIENT_ID, SDK_CLIENT_ID, SIGN_IN_LOGO_URL, codeFromPaste, detectSignIns, freshToken, signInResultPage, startBrowserSignIn } from '../../src/cli/sign-in.js';
 import { provisionOAuthApp } from '../../src/cli/setup.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -71,5 +74,46 @@ describe('browser sign-in', () => {
     expect(await detectSignIns('https://acme.service-now.com')).toEqual({ nowaikit: true, sdk: true });
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
     expect(await detectSignIns('https://acme.service-now.com')).toEqual({ nowaikit: false, sdk: false });
+  });
+});
+
+describe('a whole sign-in', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nwk-signin-'));
+  beforeEach(() => { vi.stubEnv('HOME', home); vi.stubEnv('USERPROFILE', home); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+  const url = 'https://acme.service-now.com';
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it('takes a pasted SDK code, saves the token and renews it without a secret', async () => {
+    const bodies: URLSearchParams[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init?: { body?: string }) => {
+      if (!u.endsWith('/oauth_token.do')) return answer({ result: { user_name: 'abel' } });
+      const b = new URLSearchParams(init?.body); bodies.push(b);
+      if (b.get('code') === 'old') return answer({}, 401);
+      return answer({ access_token: b.get('grant_type') === 'refresh_token' ? 'a2' : 'a1', refresh_token: 'r', expires_in: b.get('grant_type') === 'refresh_token' ? 1800 : 1 });
+    }));
+    const signIn = await startBrowserSignIn({ instanceUrl: url, clientId: SDK_CLIENT_ID });
+    expect(signIn.needsCode).toBe(true);
+    await expect(signIn.finish('old')).rejects.toThrow('did not accept the sign-in (401).');
+    expect(await signIn.finish('new')).toBe('abel');
+    expect(bodies[1].get('code_verifier')).toBeTruthy();
+    expect((await freshToken(url, SDK_CLIENT_ID))?.accessToken).toBe('a2');
+    expect(bodies[2].has('client_secret')).toBe(false);
+  });
+
+  it('starts the server on that sign-in from plain settings, and keeps asking for a secret without one', async () => {
+    vi.resetModules();
+    const { InstanceManager } = await import('../../src/servicenow/instances.js');
+    vi.stubEnv('SERVICENOW_INSTANCE_URL', url); vi.stubEnv('SERVICENOW_AUTH_METHOD', 'oauth');
+    vi.stubEnv('SERVICENOW_OAUTH_CLIENT_ID', SDK_CLIENT_ID);
+    for (const k of ['SERVICENOW_OAUTH_CLIENT_SECRET', 'SERVICENOW_OAUTH_PASSWORD', 'SERVICENOW_CLIENT_SECRET', 'SERVICENOW_PASSWORD', 'SN_INSTANCES_CONFIG']) vi.stubEnv(k, '');
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: { headers?: Record<string, string> }) => { sent.push(new Headers(init?.headers).get('authorization') ?? ''); return answer({ result: [] }); }));
+    const read = () => new InstanceManager().getClient().queryRecords({ table: 'incident', limit: 1 });
+    await read();
+    expect(sent).toEqual(['Bearer a2']);
+    // Nobody signed in to this one here.
+    vi.stubEnv('SERVICENOW_INSTANCE_URL', 'https://other.service-now.com');
+    await expect(read()).rejects.toThrow(/secret/);
   });
 });

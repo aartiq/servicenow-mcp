@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('api', {
   listAiClients: () => ipcRenderer.invoke('clients:list'),
   installAiClients: (instanceName: string, ids: string[]) => ipcRenderer.invoke('clients:install', instanceName, ids),
 
+  // ── Browser sign-in ──
+  signInOptions: (instanceUrl: string) => ipcRenderer.invoke('signin:options', instanceUrl),
+  startSignIn: (instanceUrl: string, kind: string) => ipcRenderer.invoke('signin:start', instanceUrl, kind),
+  finishSignIn: (code: string) => ipcRenderer.invoke('signin:finish', code),
+  stopSignIn: () => ipcRenderer.invoke('signin:stop'),
+
   // ── Audit ──
   getAuditLogs: (limit?: number) => ipcRenderer.invoke('audit:getLogs', limit),
 

@@ -2,7 +2,7 @@
  * First-run setup wizard (GUI version of `nowaikit setup`).
  * Multi-step form: URL → Auth → Credentials → Test → Role → Client selection → Done.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api as unifiedApi } from '../api.js';
 import BrandLogo from '../components/BrandLogo.js';
 
@@ -14,6 +14,8 @@ interface Props {
 
 type Step = 'welcome' | 'url' | 'auth' | 'creds' | 'test' | 'role' | 'clients' | 'done';
 type AuthMethod = 'basic' | 'oauth';
+/** A sign-in in the browser: NowAIKit's own app, or the one ServiceNow ships with its SDK. */
+type SignInKind = 'nowaikit' | 'sdk';
 
 interface FormState {
   instanceUrl: string;
@@ -63,6 +65,13 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
     const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle');
   const [testMsg, setTestMsg] = useState('');
   const [saveMsg, setSaveMsg] = useState('');
+  const [signIns, setSignIns] = useState<{ nowaikit: boolean; sdk: boolean; adminUrl?: string } | null>(null);
+  const [signInKind, setSignInKind] = useState<SignInKind | null>(null);
+  const [signInState, setSignInState] = useState<'idle' | 'waiting' | 'code' | 'checking'>('idle');
+  const [signInError, setSignInError] = useState('');
+  const [signInCode, setSignInCode] = useState('');
+  const [signedInAs, setSignedInAs] = useState('');
+  const signInTry = useRef(0);
   const [aiApps, setAiApps] = useState<Array<{ id: string; name: string; detected: boolean }> | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
@@ -77,6 +86,52 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
       if (error) setSaveMsg(error);
     });
   }, [step, aiApps]);
+
+  // Ask the instance which browser sign-ins it accepts, and preselect the easiest one.
+  useEffect(() => {
+    if (step !== 'auth' || signIns) return;
+    let current = true;
+    const found = unifiedApi.signInOptions?.(form.instanceUrl) ?? Promise.resolve({ nowaikit: false, sdk: false });
+    void found.then(options => {
+      if (!current) return;
+      setSignIns(options);
+      if (options.nowaikit) chooseAuth('oauth', 'nowaikit');
+    });
+    return () => { current = false; };
+  }, [step, signIns]);
+  useEffect(() => () => { void unifiedApi.stopSignIn?.(); }, []);
+
+  function chooseAuth(method: AuthMethod, kind: SignInKind | null) {
+    signInTry.current++;
+    setSignInKind(kind);
+    setSignedInAs('');
+    setSignInState('idle');
+    setSignInError('');
+    setForm(f => ({ ...f, authMethod: method, clientId: '', clientSecret: '', ...(kind ? { username: '', password: '' } : {}) }));
+  }
+
+  async function startSignIn() {
+    if (!signInKind) return;
+    setSignInError('');
+    setSignInCode('');
+    setSignInState('waiting');
+    const mine = ++signInTry.current;
+    const r = await unifiedApi.startSignIn?.(form.instanceUrl, signInKind) ?? { error: 'The browser sign-in needs the desktop app.' };
+    if (mine !== signInTry.current) return; // Started again or stopped in the meantime.
+    if (r.clientId) update('clientId', r.clientId);
+    setSignInError(r.error ?? '');
+    setSignedInAs(r.user ?? '');
+    setSignInState(r.needsCode ? 'code' : 'idle');
+  }
+
+  async function finishSignIn() {
+    setSignInError('');
+    setSignInState('checking');
+    const r = await unifiedApi.finishSignIn?.(signInCode) ?? { error: 'The browser sign-in needs the desktop app.' };
+    if (r.error) setSignInError(`${r.error} The code lasts about a minute, so open the page again for a new one.`);
+    setSignedInAs(r.user ?? '');
+    setSignInState(r.user ? 'idle' : 'code');
+  }
 
   const next = () => {
     const idx = STEPS.indexOf(step);
@@ -228,6 +283,8 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
                 onChange={e => {
                   const company = e.target.value.replace(/[^a-zA-Z0-9-]/g, '');
                   update('instanceUrl', `https://${company}.service-now.com`);
+                  setSignIns(null);
+                  if (signInKind) chooseAuth('basic', null);
                 }}
                 placeholder="yourcompany"
               />
@@ -284,14 +341,21 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
           <>
             <h2 style={styles.title}>Authentication</h2>
             <label style={styles.label}>Method</label>
-            {(['basic', 'oauth'] as AuthMethod[]).map(m => (
-              <label key={m} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, cursor: 'pointer' }}>
-                <input type="radio" checked={form.authMethod === m} onChange={() => update('authMethod', m)} />
-                <span style={{ fontSize: '0.9rem' }}>{m === 'basic' ? 'Basic Auth (username + password)' : 'OAuth 2.0 (recommended for production)'}</span>
+            {!signIns && <p style={{ color: 'var(--dim)', fontSize: '0.85rem' }}>Checking what this instance supports…</p>}
+            {([
+              signIns?.nowaikit && { method: 'oauth', kind: 'nowaikit', label: 'Browser sign-in', hint: 'Choose Allow in your browser. Nothing to type.' },
+              signIns?.sdk && { method: 'oauth', kind: 'sdk', label: 'ServiceNow SDK sign-in', hint: 'For admins. Nothing to set up, copy one code from your browser.' },
+              { method: 'basic', kind: null, label: 'Username and password', hint: '' },
+              { method: 'oauth', kind: null, label: 'Your own OAuth app', hint: 'Needs its client ID and secret.' },
+            ] as Array<false | undefined | { method: AuthMethod; kind: SignInKind | null; label: string; hint: string }>).map(o => o && (
+              <label key={o.label} style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10, cursor: 'pointer' }}>
+                <input type="radio" name="sign-in" checked={form.authMethod === o.method && signInKind === o.kind} onChange={() => chooseAuth(o.method, o.kind)} />
+                <span style={{ fontSize: '0.9rem' }}>{o.label}{o.hint && <span style={{ display: 'block', color: 'var(--text2)', fontSize: '0.8rem' }}>{o.hint}</span>}</span>
               </label>
             ))}
             <p style={{ color: 'var(--text2)', fontSize: '0.85rem', margin: '16px 0 0' }}>
-              NowAIKit works with the roles of the account you enter next, and sees nothing that account cannot see.
+              {signIns?.adminUrl && !signIns.nowaikit && <>A ServiceNow admin can <a href={signIns.adminUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>switch on browser sign-in</a> for everyone, once, in about two minutes. </>}
+              NowAIKit works with the roles of the account you use, and sees nothing that account cannot see.
             </p>
             <div style={styles.row}>
               <button style={styles.btnGhost} onClick={back}>← Back</button>
@@ -300,7 +364,35 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
           </>
         )}
 
-        {step === 'creds' && (
+        {step === 'creds' && signInKind && (
+          <>
+            <h2 style={styles.title}>Sign in to ServiceNow</h2>
+            <p style={styles.sub}>{signInKind === 'sdk'
+              ? 'Your browser opens ServiceNow. Choose Allow, copy the code it shows and paste it here. ServiceNow calls this sign-in "ServiceNow SDK" and allows it for admins only.'
+              : 'Your browser opens ServiceNow. Sign in if it asks, then choose Allow.'}</p>
+            {signedInAs
+              ? <p style={{ color: 'var(--green)', marginBottom: 16 }} role="status">✓ Signed in as {signedInAs}</p>
+              : <button style={signInState === 'code' ? styles.btnGhost : styles.btn} onClick={() => void startSignIn()} disabled={signInState === 'checking'}>
+                  {signInState === 'idle' ? 'Open the sign-in page' : 'Open the page again'}
+                </button>}
+            {signInState === 'waiting' && signInKind === 'nowaikit' && <p style={{ color: 'var(--dim)', marginTop: 16 }} role="status">Waiting for your browser…</p>}
+            {(signInState === 'code' || signInState === 'checking') && (
+              <div style={{ marginTop: 20 }}>
+                <label style={styles.label} htmlFor="sign-in-code">Code from ServiceNow</label>
+                <input id="sign-in-code" style={styles.input} value={signInCode} autoComplete="off" spellCheck={false} onChange={e => setSignInCode(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && signInCode.trim()) void finishSignIn(); }} />
+                <button style={styles.btn} onClick={() => void finishSignIn()} disabled={!signInCode.trim() || signInState === 'checking'}>{signInState === 'checking' ? 'Checking…' : 'Sign in'}</button>
+              </div>
+            )}
+            {signInError && <p style={{ color: 'var(--red)', marginTop: 16 }} role="alert">{signInError}</p>}
+            <div style={styles.row}>
+              <button style={styles.btnGhost} onClick={() => { void unifiedApi.stopSignIn?.(); if (!signedInAs) chooseAuth('oauth', signInKind); setStep('auth'); }}>← Back</button>
+              {signedInAs && <button style={styles.btn} onClick={() => setStep('role')}>Next</button>}
+            </div>
+          </>
+        )}
+
+        {step === 'creds' && !signInKind && (
           <>
             <h2 style={styles.title}>Credentials</h2>
             {form.authMethod === 'oauth' && (<>
@@ -348,7 +440,7 @@ export default function Setup({ onComplete, onClose, existingGroups = [] }: Prop
               <span style={{ fontSize: '0.9rem' }}>Enable write operations (create/update/delete)</span>
             </label>
             <div style={styles.row}>
-              <button style={styles.btnGhost} onClick={back}>← Back</button>
+              <button style={styles.btnGhost} onClick={signInKind ? () => setStep('creds') : back}>← Back</button>
               <button style={styles.btn} onClick={next}>Next</button>
             </div>
           </>

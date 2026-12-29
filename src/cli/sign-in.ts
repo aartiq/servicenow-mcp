@@ -33,6 +33,8 @@ export function signInResultPage(failure?: string): string {
 /** The id NowAIKit's own sign-in app has on every instance, so nobody has to look one up or type it. */
 export const NOWAIKIT_CLIENT_ID = 'nowaikit-cli';
 /** The sign-in app ServiceNow ships with its SDK, the default in the open source `now-sdk`. */
+/** Where an admin switches the browser sign-in on for everyone at their company. */
+export const adminSetupUrl = (instanceUrl: string): string => `https://mcp.nowaikit.com/enable?instance=${new URL(instanceUrl).hostname}`;
 export const SDK_CLIENT_ID = '543e5655f77746a28228c6009a599dfb';
 /** ServiceNow's page that shows the SDK sign-in code. ServiceNow opens it to admins only. */
 const SDK_REDIRECT = '/sdk-oauth.do';
@@ -181,6 +183,36 @@ export function tokenKey(instanceUrl: string): string {
   return instanceUrl.replace(/https?:\/\//, '').replace(/[^a-z0-9]/gi, '_');
 }
 
+/** The saved token for an instance, renewed first when it is about to run out. Never throws. */
+export async function freshToken(instanceUrl: string, clientId?: string, clientSecret?: string): Promise<UserToken | undefined> {
+  const store = loadTokens();
+  const key = tokenKey(instanceUrl);
+  const t = store.tokens[key];
+  if (!t) return undefined;
+  // Basic-auth stored creds (no refresh token) or a token that is still fresh: use as-is.
+  if (!t.refreshToken || Date.now() < t.expiresAt - 60_000) return t;
+  if (!clientId) return t; // cannot refresh without the OAuth client id
+  try {
+    const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: clientId, refresh_token: t.refreshToken });
+    if (clientSecret) body.set('client_secret', clientSecret);
+    const resp = await fetch(`${instanceUrl}/oauth_token.do`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!resp.ok) return t;
+    const data = await resp.json() as { access_token: string; refresh_token?: string; expires_in?: number };
+    t.accessToken = data.access_token;
+    if (data.refresh_token) t.refreshToken = data.refresh_token;
+    t.expiresAt = Date.now() + (data.expires_in ? data.expires_in * 1000 * 0.9 : 25 * 60 * 1000);
+    store.tokens[key] = t;
+    saveTokens(store);
+    return t;
+  } catch {
+    return t;
+  }
+}
+
 export interface BrowserSignIn {
   /** The ServiceNow address to open in the browser. */
   url: string;
@@ -219,7 +251,7 @@ export async function startBrowserSignIn(instance: { instanceUrl: string; client
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
       });
-      if (!resp.ok) throw new Error(`ServiceNow did not accept the sign-in: ${resp.status} ${resp.statusText}`.trim());
+      if (!resp.ok) throw new Error(`ServiceNow did not accept the sign-in (${resp.status}).`);
       const data = await resp.json() as { access_token: string; refresh_token: string; expires_in: number };
 
       // Which ServiceNow user this sign-in belongs to.

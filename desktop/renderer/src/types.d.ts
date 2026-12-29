@@ -114,6 +114,12 @@ declare global {
     listAiClients: () => Promise<{ clients?: Array<{ id: string; name: string; detected: boolean }>; error?: string }>;
     /** Write the connection of this instance into the chosen AI apps. */
     installAiClients: (instanceName: string, ids: string[]) => Promise<{ results?: Array<{ id: string; name: string; success: boolean; message: string; note?: string }>; error?: string }>;
+    /** Desktop only: which browser sign-ins the instance accepts. Asked without signing in. */
+    signInOptions?: (instanceUrl: string) => Promise<{ nowaikit: boolean; sdk: boolean; adminUrl?: string }>;
+    /** Desktop only: open the sign-in page. Resolves when the user has signed in, or with needsCode when they have to paste a code. */
+    startSignIn?: (instanceUrl: string, kind: 'nowaikit' | 'sdk') => Promise<{ clientId?: string; user?: string; needsCode?: boolean; error?: string }>;
+    finishSignIn?: (code: string) => Promise<{ user?: string; error?: string }>;
+    stopSignIn?: () => Promise<void>;
     /** Desktop only: build a branded report in the main process. The web version asks its server. */
     generateReport?: (params: { markdown: string; title: string; format: 'pdf' | 'pptx' | 'docx' }) => Promise<{ data?: Uint8Array; error?: string }>;
     /** Desktop only: the raw model list of a hosted AI provider, for the picker. */

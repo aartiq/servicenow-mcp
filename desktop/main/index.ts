@@ -267,6 +267,52 @@ function registerIpcHandlers() {
     }
   });
 
+  // ── Browser sign-in, the same code `nowaikit setup` uses ──
+  interface BrowserSignIn { url: string; needsCode: boolean; state: string; waitForBrowser: (open: () => void, stop?: AbortSignal) => Promise<string>; finish: (code: string) => Promise<string> }
+  interface SignInModule {
+    NOWAIKIT_CLIENT_ID: string;
+    SDK_CLIENT_ID: string;
+    detectSignIns: (url: string) => Promise<{ nowaikit: boolean; sdk: boolean }>;
+    adminSetupUrl: (url: string) => string;
+    startBrowserSignIn: (instance: { instanceUrl: string; clientId: string }) => Promise<BrowserSignIn>;
+    codeFromPaste: (text: string, state: string) => { code: string } | { problem: string };
+  }
+  const signInModule = (): Promise<SignInModule> => {
+    const esmImport = new Function('p', 'return import(p)') as (p: string) => Promise<SignInModule>;
+    return esmImport(pathToFileURL(join(serverManager.getServerPath(), '..', 'cli', 'sign-in.js')).href);
+  };
+  const problem = (err: unknown): { error: string } => ({ error: err instanceof Error ? err.message : String(err) });
+  let signIn: BrowserSignIn | null = null;
+  let stopWaiting: AbortController | null = null;
+  ipcMain.handle('signin:options', async (_event, instanceUrl: string) => {
+    if (!isValidInstanceUrl(instanceUrl)) return { nowaikit: false, sdk: false };
+    try { const m = await signInModule(); return { ...await m.detectSignIns(instanceUrl), adminUrl: m.adminSetupUrl(instanceUrl) }; } catch { return { nowaikit: false, sdk: false }; }
+  });
+  ipcMain.handle('signin:start', async (_event, instanceUrl: string, kind: string) => {
+    if (!isValidInstanceUrl(instanceUrl)) return { error: 'Instance URL must use HTTPS' };
+    stopWaiting?.abort();
+    const stop = stopWaiting = new AbortController();
+    try {
+      const m = await signInModule();
+      const clientId = kind === 'sdk' ? m.SDK_CLIENT_ID : m.NOWAIKIT_CLIENT_ID;
+      const started = signIn = await m.startBrowserSignIn({ instanceUrl, clientId });
+      const open = (): void => { void shell.openExternal(started.url); };
+      if (started.needsCode) { open(); return { clientId, needsCode: true }; }
+      const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(new Error('The sign-in was stopped.')), { once: true }));
+      const code = await Promise.race([started.waitForBrowser(open, stop.signal), stopped]);
+      return { clientId, user: await started.finish(code) };
+    } catch (err) { return problem(err); }
+  });
+  ipcMain.handle('signin:finish', async (_event, pasted: string) => {
+    if (!signIn) return { error: 'Start the sign-in again.' };
+    try {
+      const read = (await signInModule()).codeFromPaste(String(pasted), signIn.state);
+      if ('problem' in read) return { error: read.problem };
+      return { user: await signIn.finish(read.code) };
+    } catch (err) { return problem(err); }
+  });
+  ipcMain.handle('signin:stop', () => { stopWaiting?.abort(); });
+
   // ── Reports ──
   ipcMain.handle('report:generate', async (_event, params: { markdown?: string; title?: string; format?: string }) => {
     const { markdown, title, format } = params ?? {};

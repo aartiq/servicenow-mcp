@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'url';
 import { ChildProcess, spawn, execSync } from 'child_process';
 import { join } from 'path';
 import { existsSync, readFileSync } from 'fs';
@@ -258,6 +259,12 @@ export class ServerManager {
       if (instance.authMethod === 'basic') {
         const creds = Buffer.from(`${instance.username}:${instance.password}`).toString('base64');
         headers['Authorization'] = `Basic ${creds}`;
+      } else if (instance.clientId && !instance.clientSecret && !instance.password) {
+        // Signed in through the browser: the token is saved on this computer.
+        const esmImport = new Function('p', 'return import(p)') as (p: string) => Promise<{ freshToken: (url: string, clientId?: string) => Promise<{ accessToken: string } | undefined> }>;
+        const saved = await (await esmImport(pathToFileURL(join(this.getServerPath(), '..', 'cli', 'sign-in.js')).href)).freshToken(instance.instanceUrl, instance.clientId);
+        if (!saved) return { success: false, error: 'You are not signed in to this instance on this computer. Add it again and sign in.' };
+        headers['Authorization'] = `Bearer ${saved.accessToken}`;
       } else {
         const signIn = await fetch(`${instance.instanceUrl}/oauth_token.do`, {
           method: 'POST',

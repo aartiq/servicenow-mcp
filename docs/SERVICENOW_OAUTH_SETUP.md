@@ -1,5 +1,9 @@
 # ServiceNow OAuth 2.0 Setup Guide
 
+> **You may not need this page.** An admin can switch on browser sign-in for everyone with one script at
+> [mcp.nowaikit.com/enable](https://mcp.nowaikit.com/enable), and admins can use the ServiceNow SDK sign-in with
+> no setup at all. `nowaikit setup` offers both when your instance supports them.
+
 > **The fast way:** run `nowaikit setup` and choose OAuth. The wizard signs in once, detects an existing
 > OAuth app, or creates one for you (with an admin sign-in), or falls back to username/password. On newer
 > ServiceNow releases it creates a public client with PKCE (no secret). Most people never need the manual

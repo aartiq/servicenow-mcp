@@ -10,7 +10,7 @@ import chalk from 'chalk';
 import ora from 'ora';
 import { spawn } from 'node:child_process';
 import { listInstances } from './config-store.js';
-import { codeFromPaste, loadTokens, saveTokens, startBrowserSignIn, tokenKey, type BrowserSignIn, type UserToken } from './sign-in.js';
+import { codeFromPaste, freshToken, loadTokens, saveTokens, startBrowserSignIn, tokenKey, type BrowserSignIn, type UserToken } from './sign-in.js';
 
 /** Open a URL in the user's default browser (best-effort, cross-platform). */
 function openBrowser(url: string): void {
@@ -331,33 +331,8 @@ export function getStoredToken(instanceUrl: string): UserToken | undefined {
  * so the caller can still try, and the client will refresh reactively on a 401).
  */
 export async function getValidUserToken(instanceUrl: string): Promise<UserToken | undefined> {
-  const store = loadTokens();
-  const key = tokenKey(instanceUrl);
-  const t = store.tokens[key];
-  if (!t) return undefined;
-  // Basic-auth stored creds (no refresh token) or a token that is still fresh: use as-is.
-  if (!t.refreshToken || Date.now() < t.expiresAt - 60_000) return t;
   const inst = listInstances().find(i => i.instanceUrl === instanceUrl);
-  if (!inst?.clientId) return t; // cannot refresh without the OAuth client id
-  try {
-    const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: inst.clientId, refresh_token: t.refreshToken });
-    if (inst.clientSecret) body.set('client_secret', inst.clientSecret);
-    const resp = await fetch(`${instanceUrl}/oauth_token.do`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    if (!resp.ok) return t;
-    const data = await resp.json() as { access_token: string; refresh_token?: string; expires_in?: number };
-    t.accessToken = data.access_token;
-    if (data.refresh_token) t.refreshToken = data.refresh_token;
-    t.expiresAt = Date.now() + (data.expires_in ? data.expires_in * 1000 * 0.9 : 25 * 60 * 1000);
-    store.tokens[key] = t;
-    saveTokens(store);
-    return t;
-  } catch {
-    return t;
-  }
+  return freshToken(instanceUrl, inst?.clientId, inst?.clientSecret);
 }
 
 /** Persist a refreshed per-user token (used as the client's onTokenRefreshed callback). */
