@@ -32,6 +32,23 @@ describe('get_instance_audit', () => {
     expect(r.status).toBe('attention');
     expect(r.items.map((x: any) => x.what)).toEqual(['/incident_list.do', 'Business Rule: Slow rule']);
   });
+  it('names the systems that keep failing, who calls them and why, and never prints the address', async () => {
+    const f = (value: string, display_value = value) => ({ value, display_value });
+    const c = base({
+      runStats: vi.fn(async () => [row(90, ['hostname', 'api.example.com'], ['response_status', '200']), row(40, ['hostname', 'api.example.com'], ['response_status', '401']), row(2, ['hostname', 'other.example.com'], ['response_status', '-1']), row(500, ['hostname', 'fine.example.com'], ['response_status', '201'])]),
+      queryRecords: vi.fn(async () => ({ records: [{ sys_id: f('a'), sys_created_on: f('2026-12-29 02:28:06'), method: f('GET'), transaction_name: f('Pull results - '), source_record: f('UNKNOWN') }] })),
+    });
+    const r = (await run(c, 'get_instance_audit', { checks: ['failing_integrations'] })).checks[0];
+    expect(r).toMatchObject({ status: 'attention', summary: '42 calls to 2 other systems failed in the last 7 days.' });
+    expect(r.items).toEqual([{ host: 'api.example.com', failed_calls: 40, all_calls: 130, answer: 'HTTP 401', meaning: expect.stringContaining('refused the sign-in'), called_by: 'Pull results', last_failure: '2026-12-29 02:28:06', url: 'https://x/sys_outbound_http_log/a' }]);
+    expect(c.queryRecords.mock.calls[0][0].fields).not.toMatch(/url|path|query|body|headers/);
+  });
+  it('shows where the time went, costliest kind first', async () => {
+    const t = (type: string, count: number, sum: Record<string, string>) => ({ ...row(count, ['type', type]), stats: { count: String(count), sum } });
+    const c = base({ runStats: vi.fn(async () => [t('rest', 100, { response_time: '10000', sql_time: '2500' }), t('scheduler', 10, { response_time: '90000', sql_time: '45000', business_rule_time: '9000' })]) });
+    const day = (await run(c, 'get_instance_audit', { checks: ['slow_work'] })).checks[0].last_24_hours;
+    expect(day.by_kind.map((k: any) => [k.kind, k.average_ms, k.share_of_time.database])).toEqual([['scheduler', 9000, '50%'], ['rest', 100, '25%']]);
+  });
   it('refuses an unknown check', async () => { await expect(run(base(), 'get_instance_audit', { checks: ['x'] })).rejects.toThrow('Unknown check'); });
 });
 

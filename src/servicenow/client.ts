@@ -19,6 +19,7 @@ import { readLocalUploadFile } from '../utils/local-files.js';
 import { gateOutgoing } from '../utils/write-gate.js';
 import { enforceUpdateSet } from '../utils/update-set-guard.js';
 import { JOURNAL_FIELDS, unsavedValuesWarning } from './write-check.js';
+import { refuseIgnoredFields } from './query-check.js';
 import { getToolCall, withInternalWrites } from '../utils/call-context.js';
 import { requireScripting } from '../utils/permissions.js';
 import { TABLE_NAME_PATTERN } from '../utils/table-tiers.js';
@@ -794,6 +795,24 @@ export class ServiceNowClient {
   }
 
   /** One page of a list. `has_more` says whether further rows match. */
+  /**
+   * Check the caller's own query while it runs. Queries the server writes itself are left alone.
+   * The answer is only used once the check has passed.
+   */
+  private async checked<T>(table: string, query: string | undefined, sort: string | undefined, run: Promise<T>): Promise<T> {
+    const asked = getToolCall();
+    // As conditions of its own. The same text inside a value ("nameLIKE...") is only text.
+    const at = asked?.query && query ? query.indexOf(asked.query) : -1;
+    const own = [
+      ...(asked?.query && (at === 0 || (at > 0 && /\^(OR|NQ)?$/.test(query!.slice(0, at)))) ? [asked.query] : []),
+      ...(asked?.sort && asked.sort === sort ? [`ORDERBY${sort}`] : []),
+    ].join('^');
+    if (!own) return run;
+    run.catch(() => { /* reported below, after the check */ });
+    await refuseIgnoredFields(this, table, own);
+    return run;
+  }
+
   private async listPage(url: string, limit: number, offset = 0): Promise<{ rows: ServiceNowRecord[]; has_more: boolean }> {
     // X-Total-Count is how many rows the query matches before access rules hide any, so it is right
     // for "is there another page" (a page can be short of its limit and still not be the last one),
@@ -880,7 +899,7 @@ export class ServiceNowClient {
     logger.debug(`Query: ${params.query || 'none'}`);
 
     try {
-      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')), params.offset ?? 0);
+      const page = await this.checked(params.table, params.query, params.orderBy?.replace(/^-/, ''), this.listPage(url, Number(queryParams.get('sysparm_limit')), params.offset ?? 0));
 
       return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
@@ -1185,7 +1204,7 @@ export class ServiceNowClient {
     logger.info('Searching CMDB CIs');
 
     try {
-      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')));
+      const page = await this.checked('cmdb_ci', query, undefined, this.listPage(url, Number(queryParams.get('sysparm_limit'))));
 
       return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
@@ -1320,7 +1339,7 @@ export class ServiceNowClient {
     logger.info('Listing active events');
 
     try {
-      const page = await this.listPage(url, Number(queryParams.get('sysparm_limit')));
+      const page = await this.checked('em_event', query, undefined, this.listPage(url, Number(queryParams.get('sysparm_limit'))));
 
       return { count: page.rows.length, has_more: page.has_more, records: page.rows };
     } catch (error) {
@@ -1700,7 +1719,7 @@ export class ServiceNowClient {
     if (opts.minCount && opts.groupBy) params.set('sysparm_having', `count^${opts.groupBy.split(',')[0]!.trim()}^>^${opts.minCount - 1}`);
     if (opts.query) params.set('sysparm_query', opts.query);
     const url = `${this.baseUrl}/api/now/stats/${table}?${params.toString()}`;
-    const response = await this.request<any>(url);
+    const response = await this.checked(table, opts.query, undefined, this.request<any>(url));
     const result = response && (response as any).result;
     return Array.isArray(result) ? result : result ? [result] : [];
   }
@@ -1720,7 +1739,7 @@ export class ServiceNowClient {
     params.set('sysparm_count', 'true');
     const url = `${this.baseUrl}/api/now/stats/${table}?${params.toString()}`;
     try {
-      const response = await this.request<any>(url);
+      const response = await this.checked(table, query, undefined, this.request<any>(url));
       return response.result;
     } catch (error) {
       if (error instanceof ServiceNowError) throw error;

@@ -238,6 +238,8 @@ export async function runGated<T>(
   const ctx = contextFor(client, tool, via ?? outer?.tool);
   // A step of a playbook inherits the opt-out of the call around it.
   ctx.skipUpdateSet = outer?.skipUpdateSet;
+  if (typeof args['query'] === 'string') ctx.query = args['query'].trim();
+  if (typeof args['orderBy'] === 'string') ctx.sort = args['orderBy'].replace(/^-/, '').trim();
   const tiers = tiersFor(tool, args);
   const started = Date.now();
   // A confirm token is bound to the arguments as they were sent, skip_update_set included.

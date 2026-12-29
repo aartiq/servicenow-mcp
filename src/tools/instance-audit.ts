@@ -2,7 +2,8 @@
  * Two read-only looks at a whole instance.
  *
  * get_instance_audit: flows that stopped moving, certificates about to expire, public pages, people
- * with more access than they need, how many changes go in as emergencies, and what runs slowly.
+ * with more access than they need, how many changes go in as emergencies,
+ * calls to other systems that fail, and what runs slowly.
  *
  * get_product_usage: what is subscribed, what is used, and what nobody touched.
  *
@@ -13,6 +14,7 @@ import type { ServiceNowClient } from '../servicenow/client.js';
 import { ServiceNowError } from '../utils/errors.js';
 import { listUrl } from './platform-insights.js';
 import { countRecords, queryAll } from '../utils/counts.js';
+import { qv } from '../utils/query.js';
 
 const val = (v: any): string => String((v && typeof v === 'object' && 'value' in v ? v.value : v) ?? '');
 const disp = (v: any): string => String((v && typeof v === 'object' ? v.display_value ?? v.value : v) ?? '');
@@ -21,16 +23,16 @@ const num = (v: unknown, def: number, max: number) => { const n = Math.floor(Num
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 type Status = 'ok' | 'attention' | 'not_available';
-interface Section { check: string; title: string; status: Status; summary: string; items?: unknown[]; url?: string; next_step?: string }
+interface Section { check: string; title: string; status: Status; summary: string; items?: unknown[]; url?: string; next_step?: string; last_24_hours?: unknown }
 
-export const AUDIT_CHECKS = ['stalled_flows', 'failed_flows', 'certificates', 'public_pages', 'role_sprawl', 'dormant_admins', 'emergency_changes', 'slow_work'] as const;
+export const AUDIT_CHECKS = ['stalled_flows', 'failed_flows', 'certificates', 'public_pages', 'role_sprawl', 'dormant_admins', 'emergency_changes', 'failing_integrations', 'slow_work'] as const;
 type Check = typeof AUDIT_CHECKS[number];
 
 export function getInstanceAuditToolDefinitions() {
   return [
     {
       name: 'get_instance_audit',
-      description: 'Audit an instance for things that go wrong quietly: flows that stopped moving or keep failing, certificates that expired or are about to, public pages added after install, people given many roles directly, admins who have not signed in for months, and the share of emergency changes, and slow pages, scripts and queries. Each check says ok, attention or not_available, with the records behind it. For code quality use run_instance_scan, for ACLs get_acl_posture. Read-only.',
+      description: 'Audit an instance for things that go wrong quietly: flows that stopped moving or keep failing, certificates that expired or are about to, public pages added after install, people given many roles directly, admins who have not signed in for months, the share of emergency changes, calls to other systems that fail (sign-in refused, no answer, too many calls), and slow pages, scripts and queries with where the time goes (database, business rules, access rules, waiting). Each check says ok, attention or not_available, with the records behind it. For code quality use run_instance_scan, for ACLs get_acl_posture. Read-only.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -156,6 +158,35 @@ const CHECKS: Record<Check, { title: string; run: (c: ServiceNowClient, o: Opts)
       return { status: total >= 10 && share > 10 ? 'attention' : 'ok', summary: total ? `${em} of ${plural(total, 'change')} in the last ${o.change} days ${em === 1 ? 'was an emergency' : 'were emergencies'} (${share}%).${total < 10 ? ' Too few changes to draw a conclusion.' : share > 10 ? ' Above 10% usually means normal changes are planned too late or take too long to approve.' : ''}` : `No changes were created in the last ${o.change} days.`, items: by.map((g) => ({ type: g.keys[0] || '(empty)', changes: g.count })), url: listUrl(c, 'change_request', `type=emergency^sys_created_on>=javascript:gs.daysAgoStart(${o.change})`) };
     },
   },
+  failing_integrations: {
+    title: 'Calls to other systems that fail',
+    async run(c, o) {
+      // Calls made by test steps often fail on purpose.
+      const q = 'sys_created_on>=javascript:gs.daysAgoStart(7)^source_table!=sys_atf_step^ORsource_tableISEMPTY';
+      const failed = (code: string) => code !== '' && (Number(code) < 0 || Number(code) >= 400);
+      const by = await groups(c, 'sys_outbound_http_log', 'hostname,response_status', q);
+      const hosts = [...new Set(by.map((g) => g.keys[0]!))].map((host) => {
+        const mine = by.filter((g) => g.keys[0] === host);
+        const bad = mine.filter((g) => failed(g.keys[1]!));
+        return { host, calls: mine.reduce((n, g) => n + g.count, 0), failed: bad.reduce((n, g) => n + g.count, 0), code: bad[0]?.keys[1] ?? '' };
+      }).filter((h) => h.failed).sort((a, b) => b.failed - a.failed);
+      const often = hosts.filter((h) => h.failed >= 3);
+      const shown = (often.length ? often : hosts).slice(0, o.limit);
+      const total = hosts.reduce((n, h) => n + h.failed, 0);
+      // The address is left out on purpose: some systems put a key in it.
+      const items = await Promise.all(shown.map(async (h) => {
+        const last = (await c.queryRecords({ table: 'sys_outbound_http_log', query: `${q}^hostname=${qv(h.host)}^response_status=${h.code}^ORDERBYDESCsys_created_on`, fields: 'sys_id,sys_created_on,method,transaction_name,source_table,source_record', limit: 1, displayValue: 'all' }).catch(() => ({ records: [] as any[] }))).records[0] as any;
+        const caller = last && [disp(last.source_record), val(last.transaction_name).replace(/[\s-]+$/, '')].find((x) => x && x !== 'UNKNOWN');
+        return { host: h.host, failed_calls: h.failed, all_calls: h.calls, answer: h.code.startsWith('-') ? 'no answer' : `HTTP ${h.code}`, meaning: whyCallFails(Number(h.code)), called_by: caller || undefined, last_failure: last ? val(last.sys_created_on) : undefined, url: last ? c.recordUrl('sys_outbound_http_log', val(last.sys_id)) : undefined };
+      }));
+      return {
+        status: often.length ? 'attention' : 'ok',
+        summary: total ? `${plural(total, 'call')} to ${plural(hosts.length, 'other system')} failed in the last 7 days.${often.length ? '' : ' None failed more than twice.'}` : 'No logged call to another system failed in the last 7 days.',
+        items, url: listUrl(c, 'sys_outbound_http_log', `${q}^response_status>=400^ORresponse_status<0`),
+        next_step: often.length ? 'Open the last failure to see the call, and check the REST message or connection of the caller.' : undefined,
+      };
+    },
+  },
   slow_work: {
     title: 'Slow pages, scripts and queries',
     async run(c, o) {
@@ -164,6 +195,7 @@ const CHECKS: Record<Check, { title: string; run: (c: ServiceNowClient, o: Opts)
       const read = async (table: string, kind: string, fields: string, extra = '') => (await c.queryRecords({ table, query: `${extra}${recent}`, fields: `sys_id,label,url,average,count,last${fields}`, limit: o.limit, displayValue: 'all' })).records
         .map((r: any) => ({ kind, what: (disp(r.script_source) || disp(r.label) || disp(r.url)).replace(/\s+/g, ' ').slice(0, 160), table: val(r.table) || undefined, average_ms: Math.round(Number(val(r.average)) || 0), times: Number(val(r.count)) || 0, last_seen: val(r.last), url: c.recordUrl(table, val(r.sys_id)) }));
       const all = (await Promise.all([read('sys_transaction_pattern', 'page or request', ',table', 'type!=scheduler^'), read('sys_script_pattern', 'script', ',script_source'), read('sys_query_pattern', 'database query', '')])).flat();
+      const day = await whereTimeGoes(c).catch(() => undefined);
       const bad = all.filter((x) => x.average_ms >= 1000 && x.times >= 10);
       const rank = (x: { average_ms: number; times: number }) => x.average_ms * x.times;
       return {
@@ -172,10 +204,35 @@ const CHECKS: Record<Check, { title: string; run: (c: ServiceNowClient, o: Opts)
           : all.length ? 'Nothing that runs often takes a second or more on average.' : 'ServiceNow logged no slow work in the last 30 days.',
         items: (bad.length ? bad : all).sort((a, b) => rank(b) - rank(a)).slice(0, o.limit),
         next_step: bad.length ? 'Open the script behind it, or use trace_table_operation on its table to see everything that runs there.' : undefined,
+        last_24_hours: day,
       };
     },
   },
 };
+
+function whyCallFails(code: number): string {
+  if (code < 0) return 'The other system could not be reached or did not answer in time. Check the address, the network and its certificate.';
+  if (code === 401 || code === 403) return 'The other system refused the sign-in. The key or password is wrong or expired, or the account may not do this.';
+  if (code === 404 || code === 410) return 'The address no longer exists on the other system.';
+  if (code === 429) return 'Too many calls in a short time. Call it less often or ask for a higher limit.';
+  if (code >= 500) return 'The other system had an error of its own.';
+  return 'The other system did not accept the request.';
+}
+
+/** Where pages, API calls and jobs spent their time during the last day, costliest kind first. */
+async function whereTimeGoes(c: ServiceNowClient) {
+  const PARTS = { database: 'sql_time', business_rules: 'business_rule_time', access_rules: 'acl_time', waiting_for_a_free_slot: 'semaphore_wait_time', waiting_for_the_same_session: 'session_wait_time' };
+  const by = await groups(c, 'syslog_transaction', 'type', 'sys_created_on>=javascript:gs.daysAgo(1)', false, ['response_time', ...Object.values(PARTS)]);
+  const kinds = by.filter((g) => g.sum.response_time).sort((a, b) => b.sum.response_time! - a.sum.response_time!).slice(0, 6);
+  if (!kinds.length) return undefined;
+  return {
+    by_kind: kinds.map((g) => ({
+      kind: g.keys[0] || 'other', times: g.count, average_ms: Math.round(g.sum.response_time! / g.count),
+      share_of_time: Object.fromEntries(Object.entries(PARTS).map(([name, f]) => [name, `${Math.round((100 * (g.sum[f] ?? 0)) / g.sum.response_time!)}%`])),
+    })),
+    note: 'The parts can overlap and do not cover everything (other scripts, building the page), so they do not add up to 100%.',
+  };
+}
 
 /** Run one section. A failure says why, and is never shown as a pass. */
 async function section<T>(run: () => Promise<T>): Promise<T | { status: 'not_available'; summary: string }> {

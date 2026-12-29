@@ -409,6 +409,14 @@ and any write to a script table or a `cmdb_*` table through the generic record t
 - Change an `http://` instance URL to `https://`. NowAIKit refuses plain http because credentials go
   out with every request. Only for a local mock server, set `NOWAIKIT_ALLOW_INSECURE_HTTP=true`.
 
+### Issue 5d: "The query was not run. ServiceNow does not know ..."
+
+**Cause**: A filter or sort names a field the table does not have, often a small typing error. ServiceNow would
+leave that part out and return records that don't match, so NowAIKit stops instead.
+
+**Solution**: Use the field name in the message, or ask for the fields of the table (`get_table_schema`). A filter
+on a table's child fields needs the child table, for example `incident` rather than `task` for `category`.
+
 ### Issue 6: "Request timeout" or Slow Responses
 
 **Cause**: Network latency or complex queries

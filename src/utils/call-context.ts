@@ -56,6 +56,9 @@ export interface ToolCallContext {
   skipUpdateSet?: boolean;
   /** What the update set guard found during this call. */
   updateSet?: UpdateSetState;
+  /** The query and sort field the caller sent, checked against the table they run on (servicenow/query-check.ts). */
+  query?: string;
+  sort?: string;
   /** Values that writes in this call did not save (servicenow/write-check.ts). */
   writeWarnings?: string[];
 }

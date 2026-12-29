@@ -74,7 +74,7 @@ function installFetch(): void {
     const url = new URL(String(input));
     urls.push(decodeURIComponent(url.pathname + url.search));
     methods.push(String(init.method || 'GET').toUpperCase());
-    const rec = { sys_id: SID, name: 'x', number: 'INC1', value: 'v', state: '1', active: 'true', script: 'gs.info(1)', sys_class_name: 'incident', element: 'x', internal_type: 'string', label: 'x', user_name: 'u', stats: { count: '1' } };
+    const rec = { sys_id: SID, name: 'x', number: 'INC1', value: 'v', state: '1', active: 'true', script: 'gs.info(1)', sys_class_name: 'incident', element: 'x', internal_type: 'string', label: 'x', user_name: 'u', sys_created_on: '2026-12-01 10:00:00', stats: { count: '1' } };
     const single = /\/[0-9a-f]{32}$/.test(url.pathname) || (init.method || 'GET') !== 'GET';
     return new Response(JSON.stringify({ result: single ? rec : [rec] }), { status: 200, headers: { 'content-type': 'application/json' } });
   });
@@ -148,7 +148,7 @@ describe('path and parameter injection in the client', () => {
     expect(await code(executeTool(client(), 'query_records', { table: 'incident', query: js }))).toBe('VALIDATION_ERROR');
     expect(urls).toEqual([]);
     await executeTool(client(), 'search_cmdb_ci', { query: 'sys_created_on>=javascript:gs.daysAgoStart(7)' });
-    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('sys_created_on>=javascript:gs.daysAgoStart(7)');
   });
 
   it('list_relationships and service_mapping_summary take a sys_id and nothing else', async () => {
