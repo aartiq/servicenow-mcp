@@ -89,7 +89,7 @@ describe('reading a file store', () => {
     await expect(client().getCraft(`${uri}#${id}`)).rejects.toThrow(/not listed in the manifest/);
   });
 
-  it('rejects an asset whose executable state differs from the manifest', async () => {
+  it.skipIf(process.platform === 'win32')('rejects an asset whose executable state differs from the manifest', async () => {
     const { id, rev } = publish(storeDir, 'exec-flip', { assets: { 'scripts/check.sh': { text: 'echo ok\n' } } });
     chmodSync(join(storeDir, '.csp_store', 'crafts', id, 'revisions', rev.hex, 'scripts', 'check.sh'), 0o755);
     await expect(client().getCraft(`${uri}#${id}`)).rejects.toThrow(/does not match its manifest entry/);

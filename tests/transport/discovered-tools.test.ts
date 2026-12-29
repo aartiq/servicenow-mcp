@@ -3,6 +3,7 @@
  * tools are listed and callable in the session that discovered them, directly and through run_tool, and
  * go through the same permission gate as every other tool.
  */
+import { stopServers } from '../stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -44,7 +45,7 @@ beforeAll(async () => {
   stubUrl = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
 });
 afterAll(async () => {
-  for (const c of children) c.kill();
+  await stopServers(children);
   await new Promise<void>((r) => stub.close(() => r()));
   rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });

@@ -4,6 +4,7 @@
  * the bytes resources/read serves, 2025-era initialize never names it, and NOWAIKIT_MCP_SKILLS=false
  * turns it off. ServiceNow is never called: skills are static.
  */
+import { stopServers } from '../stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -69,8 +70,8 @@ beforeAll(() => {
   home = mkdtempSync(join(tmpdir(), 'nowaikit-skills-'));
 }, 180_000);
 
-afterAll(() => {
-  for (const c of children) c.kill();
+afterAll(async () => {
+  await stopServers(children);
   rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 

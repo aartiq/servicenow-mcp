@@ -24,7 +24,7 @@ describe('the instance list the desktop app shares with the command line', () =>
     const saved = JSON.parse(readFileSync(list, 'utf8'));
     expect(Object.keys(saved.instances)).toEqual(['other', 'mine']);
     expect(saved.instances.mine).toMatchObject({ writeEnabled: true, scriptingEnabled: true, cmdbWriteEnabled: false });
-    expect(statSync(list).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(list).mode & 0o777).toBe(0o600);
     store.removeInstance('mine');
     expect(Object.keys(JSON.parse(readFileSync(list, 'utf8')).instances)).toEqual(['other']);
   });

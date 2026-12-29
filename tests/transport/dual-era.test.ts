@@ -6,6 +6,7 @@
  * No live ServiceNow: SERVICENOW_INSTANCE_URL points at a local stub that answers the few REST calls
  * these tools make and records them, so destructive calls never leave the machine.
  */
+import { stopServers } from '../stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, execSync, type ChildProcess } from 'node:child_process';
 import { createServer, type Server as HttpServer } from 'node:http';
@@ -236,7 +237,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  for (const child of children) child.kill();
+  await stopServers(children);
   await stub?.close();
   if (home) rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
