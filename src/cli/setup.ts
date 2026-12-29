@@ -707,7 +707,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   });
 
   // ─── Step 3: Credentials ──────────────────────────────────────────────────
-  step(3, 'Credentials');
+  step(3, 'Sign-in');
 
   let username: string | undefined;
   let userPassword: string | undefined;
@@ -1050,8 +1050,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     step(7, 'AI Provider');
 
     sectionLabel('Configure the LLM for Apex AI capabilities (direct mode)');
-    console.log(dim('  Apex capabilities like scan-health need an LLM for analysis.'));
-    console.log(dim('  MCP mode (Claude Desktop, Cursor) uses the host AI: no key needed there.'));
+    console.log(dim('  AI skills like scan-health need a model when you run them from the terminal.'));
+    console.log(dim('  Inside your AI app its own model does this, with no key.'));
     console.log('');
 
     const detectSpinner = ora({ text: dim('  Detecting local AI providers…'), color: 'cyan' }).start();
@@ -1227,7 +1227,7 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
   console.log(`                       ${dim('no scripts needed. Filter, aggregate, group, sort.')}`);
   console.log('');
   console.log(`    ${brand('batch_request')}      ${dim('Bundle up to 50 API calls in one request.')}`);
-  console.log(`                       ${dim('Dramatically faster for bulk operations.')}`);
+  console.log(`                       ${dim('Much faster when there are many records.')}`);
   console.log('');
   console.log(`    ${brand('execute_script')}     ${dim('Run server-side JavaScript directly on your instance.')}`);
   console.log(`                       ${dim('Requires scripting permission (Step 5).')}`);
@@ -1247,7 +1247,8 @@ export async function runSetup(options: { add?: boolean } = {}): Promise<void> {
     console.log(dim('  Run any capability with: ') + brand('npx nowaikit run <capability>'));
     console.log(dim('  Supports: markdown, ') + accent('PDF (branded)') + dim(', ') + accent('PPTX (slide deck)') + dim(', ') + accent('DOCX (Word)') + dim(' output'));
     console.log(dim('  Generate reports:      ') + brand('npx nowaikit report scan-health --format pdf'));
-    console.log(dim('  Supports: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Ollama') + dim(' (BYOK, bring your own key)'));
+    console.log(dim('  Works with: ') + accent('Anthropic') + dim(', ') + accent('OpenAI') + dim(', ') + accent('Gemini') + dim(', ') + accent('Ollama') + dim(', ') + accent('LM Studio'));
+    console.log(dim('              or your own Claude Code or Codex plan'));
     console.log('');
 
     console.log(dim('  See them all in detail any time: ') + brand('npx nowaikit capabilities'));
