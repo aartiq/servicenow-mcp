@@ -3,7 +3,7 @@
  * tools are listed and callable in the session that discovered them, directly and through run_tool, and
  * go through the same permission gate as every other tool.
  */
-import { stopServers } from '../stop-servers.js';
+import { stopServers } from '../helpers/stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer, type Server } from 'node:http';

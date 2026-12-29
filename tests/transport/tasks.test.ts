@@ -7,7 +7,7 @@
  *
  * ServiceNow is a local stub with a CI/CD API that runs an "ATF suite" over a few polls.
  */
-import { stopServers } from '../stop-servers.js';
+import { stopServers } from '../helpers/stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, execSync, type ChildProcess } from 'node:child_process';
 import { createServer, type Server as HttpServer } from 'node:http';

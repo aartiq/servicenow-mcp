@@ -4,7 +4,7 @@
  * the bytes resources/read serves, 2025-era initialize never names it, and NOWAIKIT_MCP_SKILLS=false
  * turns it off. ServiceNow is never called: skills are static.
  */
-import { stopServers } from '../stop-servers.js';
+import { stopServers } from '../helpers/stop-servers.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
